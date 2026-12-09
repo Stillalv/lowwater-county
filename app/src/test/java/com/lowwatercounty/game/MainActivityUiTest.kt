@@ -1,0 +1,242 @@
+package com.lowwatercounty.game
+
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.lowwatercounty.game.sim.ContestedCrateState
+import com.lowwatercounty.game.sim.FacilityId
+import com.lowwatercounty.game.sim.GameState
+import com.lowwatercounty.game.sim.ItemId
+import com.lowwatercounty.game.sim.LocationId
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xxhdpi")
+class MainActivityUiTest {
+
+    private fun collectViews(root: View): List<View> {
+        val out = mutableListOf<View>()
+        fun walk(v: View) {
+            out.add(v)
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    walk(v.getChildAt(i))
+                }
+            }
+        }
+        walk(root)
+        return out
+    }
+
+    private fun findTextView(root: View, predicate: (String) -> Boolean): TextView? =
+        collectViews(root).filterIsInstance<TextView>().firstOrNull { predicate(it.text?.toString().orEmpty()) }
+
+    private fun findByContentDesc(root: View, predicate: (String) -> Boolean): View? =
+        collectViews(root).firstOrNull { predicate(it.contentDescription?.toString().orEmpty()) }
+
+    private fun layoutAtDp(activity: MainActivity, widthDp: Int, heightDp: Int) {
+        val root = activity.testWindowRoot()
+        val d = activity.resources.displayMetrics.density
+        val wPx = (widthDp * d).toInt()
+        val hPx = (heightDp * d).toInt()
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(wPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(hPx, View.MeasureSpec.EXACTLY)
+        )
+        root.layout(0, 0, wPx, hPx)
+    }
+
+    @Test
+    fun toastHostIsAboveModalBackdropAndDisplaysModalConflictFeedback() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val root = activity.testWindowRoot()
+        val modal = activity.testModalBackdrop()
+        val toast = activity.testToastHost()
+
+        assertTrue(
+            "toastHost must be layered above modalBackdrop so modal actions show visible feedback",
+            root.indexOfChild(toast) > root.indexOfChild(modal)
+        )
+
+        // Enter mandatory Contested Crate encounter at Rail Yard
+        activity.testApplyGameState(
+            GameState(
+                day = 2,
+                location = LocationId.RAIL_YARD,
+                flags = setOf("tutorial.guide_seen"),
+                pendingConflict = ContestedCrateState(spotIndex = 0)
+            )
+        )
+        assertEquals(View.VISIBLE, modal.visibility)
+
+        val talkBtn = findTextView(modal) { it.contains("Talk (Negotiate", ignoreCase = true) }
+        assertNotNull("Expected Talk button inside contested crate modal", talkBtn)
+        talkBtn!!.performClick()
+
+        assertEquals(View.VISIBLE, toast.visibility)
+        val toastText = collectViews(toast).filterIsInstance<TextView>().joinToString(" ") { it.text?.toString().orEmpty() }
+        assertTrue("Expected negotiation toast above modal, got: $toastText", toastText.contains("Ration", ignoreCase = true))
+
+        // Back press during mandatory encounter must keep modal open and display warning toast on top
+        activity.onBackPressedDispatcher.onBackPressed()
+        assertEquals(View.VISIBLE, modal.visibility)
+        assertEquals(View.VISIBLE, toast.visibility)
+    }
+
+    @Test
+    fun tutorialWalkthroughCompletesAndPersistsSeenFlag() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val modal = activity.testModalBackdrop()
+        assertEquals(View.VISIBLE, modal.visibility)
+        assertNotNull(findTextView(modal) { it.contains("Step 1 of 4") })
+
+        repeat(3) {
+            val nextBtn = findTextView(modal) { it.contains("Next") }
+            assertNotNull("Expected Next button on tutorial step ${it + 1}", nextBtn)
+            nextBtn!!.performClick()
+        }
+        assertNotNull(findTextView(modal) { it.contains("Step 4 of 4") })
+
+        val finishBtn = findTextView(modal) { it.contains("Start Playing") }
+        assertNotNull(finishBtn)
+        finishBtn!!.performClick()
+
+        assertEquals(View.GONE, modal.visibility)
+        assertTrue("tutorial.guide_seen" in activity.testGameState().flags)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun allThreeResidentsAtGarageEveningAreVisibleAndClickableOnNarrowPhone() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        // Dismiss tutorial first
+        findTextView(activity.testModalBackdrop()) { it.contains("Skip") }?.performClick()
+
+        // 8:00 PM at Mercer Garage -> June, Eli, AND Mae are all present simultaneously!
+        activity.testApplyGameState(
+            GameState(
+                day = 1,
+                minuteOfDay = 20 * 60,
+                location = LocationId.GARAGE,
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard")
+            )
+        )
+        layoutAtDp(activity, 320, 640)
+
+        val root = activity.testWindowRoot()
+        for (name in listOf("June Mercer", "Eli Reed", "Mae Collins")) {
+            val chip = findByContentDesc(root) { it == "Talk to $name" }
+            assertNotNull("Missing resident chip for $name", chip)
+            assertTrue("$name chip must have positive width", chip!!.width > 0)
+            assertTrue("$name chip must have positive height", chip.height > 0)
+        }
+
+        // Tap Mae -> opens Dialogue Modal immediately without scrolling
+        val maeChip = findByContentDesc(root) { it == "Talk to Mae Collins" }!!
+        maeChip.performClick()
+        val modal = activity.testModalBackdrop()
+        assertEquals(View.VISIBLE, modal.visibility)
+        assertNotNull(findTextView(modal) { it.contains("Mae Collins") })
+    }
+
+    @Test
+    fun backpackGridShowsStackCapSourceHintAndSnapsSelectionAfterUnload() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        findTextView(activity.testModalBackdrop()) { it.contains("Skip") }?.performClick()
+
+        activity.testApplyGameState(
+            GameState(
+                location = LocationId.GARAGE,
+                flags = setOf("tutorial.guide_seen"),
+                pack = mapOf(ItemId.LUMBER to 6, ItemId.SCRAP to 2),
+                stash = mapOf(ItemId.SEED_PACKET to 2)
+            )
+        )
+
+        // Open Pack tab
+        val packTab = findByContentDesc(activity.testBottomNav()) { it.startsWith("Pack") }
+        assertNotNull(packTab)
+        packTab!!.performClick()
+        layoutAtDp(activity, 360, 780)
+
+        val root = activity.testWindowRoot()
+        // Verify stack splitting: Lumber 6 -> slot 5 + slot 1; Scrap 2 -> slot 2
+        val scrapSlot = findByContentDesc(root) { it.startsWith("Scrap, stack of 2 of 8") }
+        assertNotNull("Expected Scrap stack slot in 4-column grid", scrapSlot)
+        assertTrue("Grid slot cell must have positive dimensions", scrapSlot!!.width > 0 && scrapSlot.height > 0)
+
+        // Tap Scrap slot -> inspect details including sourceHint ("Where:") and max stack ("×8/slot")
+        scrapSlot.performClick()
+        assertNotNull(findTextView(root) { it.contains("×8/slot") })
+        assertNotNull(findTextView(root) { it.startsWith("Where:") })
+
+        // Unload entire Scrap stack -> selection must auto-snap to remaining Lumber (NOT Empty Backpack Slot!)
+        val unloadStackBtn = findTextView(root) { it.contains("Unload Stack (×2)") }
+        assertNotNull(unloadStackBtn)
+        unloadStackBtn!!.performClick()
+
+        assertNull("Scrap should be moved out of pack", activity.testGameState().pack[ItemId.SCRAP])
+        assertNull(
+            "Inspector should snap to remaining Lumber instead of showing Empty Backpack Slot",
+            findTextView(root) { it.contains("Empty Backpack Slot") }
+        )
+        assertNotNull(findTextView(root) { it == "Lumber" })
+
+        // Switch to Garage Stash tab -> verify Stash grid & Pack button render cleanly
+        val stashTabBtn = findTextView(root) { it.startsWith("Garage Stash") }
+        assertNotNull(stashTabBtn)
+        stashTabBtn!!.performClick()
+        assertNotNull(findTextView(root) { it.startsWith("Pack 1") })
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun cutoutInsetsAndAllTabsRenderSafelyAt320dpAnd200PercentFontScale() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        activity.resources.configuration.fontScale = 2.0f
+        findTextView(activity.testModalBackdrop()) { it.contains("Skip") }?.performClick()
+
+        // Dispatch realistic notch + gesture nav bar WindowInsets
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 96, 0, 48))
+            .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(12, 96, 12, 0))
+            .build()
+        ViewCompat.dispatchApplyWindowInsets(activity.testWindowRoot(), insets)
+
+        assertTrue("Top HUD must clear status bar + cutout", activity.testTopBar().paddingTop >= 96)
+        assertTrue("Bottom nav must clear gesture bar", activity.testBottomNav().paddingBottom >= 48)
+        assertTrue("Toast host must clear status bar + cutout", activity.testToastHost().paddingTop >= 96)
+
+        // Render and measure Quarry, Market, Rail Yard, Map, Pack, and Hero at 320dp + 200% font scale
+        for (loc in listOf(LocationId.QUARRY, LocationId.MARKET, LocationId.RAIL_YARD, LocationId.GARAGE)) {
+            activity.testApplyGameState(
+                GameState(
+                    day = 1,
+                    minuteOfDay = 10 * 60,
+                    location = loc,
+                    flags = setOf("tutorial.guide_seen", "tutorial.radio_heard"),
+                    facilities = setOf(FacilityId.GARDEN_BED, FacilityId.WORKBENCH),
+                    pack = mapOf(ItemId.LUMBER to 3, ItemId.PRODUCE to 2)
+                )
+            )
+            layoutAtDp(activity, 320, 640)
+            assertTrue(activity.testWindowRoot().width > 0)
+        }
+
+        // Switch through Map, Pack, and Hero tabs
+        for (prefix in listOf("Map", "Pack", "Hero")) {
+            val tab = findByContentDesc(activity.testBottomNav()) { it.startsWith(prefix) }
+            assertNotNull("Expected bottom tab starting with $prefix", tab)
+            tab!!.performClick()
+            layoutAtDp(activity, 320, 640)
+        }
+    }
+}

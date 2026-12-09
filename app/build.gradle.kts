@@ -3,8 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val appVersionCode = (project.findProperty("lowwater.versionCode") as String?)?.toIntOrNull() ?: 2
-val appVersionName = (project.findProperty("lowwater.versionName") as String?) ?: "1.1.0"
+val appVersionCode = (project.findProperty("lowwater.versionCode") as String?)?.toIntOrNull() ?: 3
+val appVersionName = (project.findProperty("lowwater.versionName") as String?) ?: "1.1.1"
 
 android {
     namespace = "com.lowwatercounty.game"
@@ -91,6 +91,10 @@ android {
         }
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     lint {
         abortOnError = true
         warningsAsErrors = false
@@ -106,4 +110,5 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

@@ -185,4 +185,78 @@ class InventoryAndObjectivesTest {
         val decoded = GameStateCodec.decode(GameStateCodec.encode(seen))
         assertEquals(seen, decoded)
     }
+
+    @Test
+    fun exchangeProduceForRationEnforcesBackpackSlotLimitCorrectly() {
+        // 7 Pump Bearings (7 slots, 14 lb) + 2 Produce (1 slot, 2 lb) = 8/8 slots, 16/16 lb
+        val fullWith2Produce = GameState(
+            location = LocationId.MARKET,
+            minuteOfDay = 10 * 60, // Mae staffs Market
+            pack = mapOf(ItemId.PUMP_BEARING to 7, ItemId.PRODUCE to 2)
+        )
+        assertEquals(8, GameRules.packSlotsUsed(fullWith2Produce))
+        assertFalse(GameRules.canExchangeProduceForRation(fullWith2Produce))
+        val blocked = GameEngine.exchangeProduceForRation(fullWith2Produce)
+        assertFalse(blocked.success)
+        assertTrue(blocked.message.contains("slot", ignoreCase = true))
+        assertEquals(fullWith2Produce.pack, blocked.state.pack)
+
+        // With only 1 Produce (replaces slot 1-for-1 -> still 8/8 slots, same 1 lb weight) -> MUST SUCCEED!
+        val fullWith1Produce = fullWith2Produce.copy(
+            pack = mapOf(ItemId.PUMP_BEARING to 7, ItemId.PRODUCE to 1)
+        )
+        assertTrue(GameRules.canExchangeProduceForRation(fullWith1Produce))
+        val swapped = GameEngine.exchangeProduceForRation(fullWith1Produce)
+        assertTrue(swapped.success)
+        assertNull(swapped.state.pack[ItemId.PRODUCE])
+        assertEquals(1, swapped.state.pack[ItemId.RATION])
+        assertEquals(8, GameRules.packSlotsUsed(swapped.state))
+
+        // With 2 Produce + existing partial Ration stack (6 bearings + 2 produce + 1 ration = 8/8 slots) -> MUST SUCCEED!
+        val fullWithExistingRation = fullWith2Produce.copy(
+            pack = mapOf(ItemId.PUMP_BEARING to 6, ItemId.PRODUCE to 2, ItemId.RATION to 1)
+        )
+        assertEquals(8, GameRules.packSlotsUsed(fullWithExistingRation))
+        assertTrue(GameRules.canExchangeProduceForRation(fullWithExistingRation))
+        val stacked = GameEngine.exchangeProduceForRation(fullWithExistingRation)
+        assertTrue(stacked.success)
+        assertEquals(1, stacked.state.pack[ItemId.PRODUCE])
+        assertEquals(2, stacked.state.pack[ItemId.RATION])
+        assertEquals(8, GameRules.packSlotsUsed(stacked.state))
+    }
+
+    @Test
+    fun objectivesDistinguishBearingInPackVsStashAndTrackRailYardLowWaterWindow() {
+        // At Rail Yard at 11:30 AM (30 min left, search takes 15 min) -> pump_bearing must STILL be current objective!
+        val atRailLate = GameState(
+            day = 1,
+            minuteOfDay = 11 * 60 + 30,
+            location = LocationId.RAIL_YARD,
+            flags = setOf("tutorial.radio_heard")
+        )
+        assertEquals("pump_bearing", ObjectiveTracker.currentObjective(atRailLate).id)
+
+        // Bearing in Pack vs Bearing in Stash progress copy
+        val inPack = GameState(pack = mapOf(ItemId.PUMP_BEARING to 1))
+        val packStep = ObjectiveTracker.milestones(inPack).first { it.id == "pump_bearing" }
+        assertTrue(packStep.progressText.contains("Pack", ignoreCase = true))
+
+        val inStash = GameState(questStash = setOf(ItemId.PUMP_BEARING))
+        val stashStep = ObjectiveTracker.milestones(inStash).first { it.id == "pump_bearing" }
+        assertTrue(stashStep.progressText.contains("Stored", ignoreCase = true))
+    }
+
+    @Test
+    fun staleUnfinishedJuneSharePromiseClearsOnNextDayWithoutTrustPenalty() {
+        var state = GameState(day = 1, minuteOfDay = 8 * 60, location = LocationId.RAIL_YARD)
+        state = GameEngine.handleDialogueOutcome(state, "june.share.accept").state
+        assertTrue(state.activePromises.any { it.id == "june_share_promise" && it.status == PromiseStatus.ACTIVE })
+
+        // Return home and sleep to Day 2 without having searched the boxcar
+        state = GameEngine.travelTo(state, LocationId.GARAGE).state
+        state = GameEngine.sleepAtHome(state).state
+        assertEquals(2, state.day)
+        assertFalse(state.activePromises.any { it.id == "june_share_promise" && it.status == PromiseStatus.ACTIVE })
+        assertEquals(0, state.npcTrust[NpcId.JUNE]) // No unfair trust penalty
+    }
 }

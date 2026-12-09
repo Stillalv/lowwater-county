@@ -87,9 +87,9 @@ class SceneCanvasView(
         val capH = if (maxHeightPx > 0) {
             maxHeightPx
         } else {
-            (resources.displayMetrics.density * 176f).toInt()
+            (resources.displayMetrics.density * 144f).toInt()
         }
-        val minH = (resources.displayMetrics.density * 120f).toInt()
+        val minH = (resources.displayMetrics.density * 108f).toInt().coerceAtMost(capH)
         val h = idealH.coerceAtMost(capH).coerceAtLeast(minH)
         setMeasuredDimension(w, h)
     }

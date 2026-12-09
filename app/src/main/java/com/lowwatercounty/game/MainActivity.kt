@@ -16,6 +16,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -36,6 +38,7 @@ import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.NpcId
 import com.lowwatercounty.game.sim.ObjectiveTracker
 import com.lowwatercounty.game.sim.SfxCue
+import com.lowwatercounty.game.ui.CountyMapCanvasView
 import com.lowwatercounty.game.ui.GuideAndTutorialBuilder
 import com.lowwatercounty.game.ui.LocationScreenBuilder
 import com.lowwatercounty.game.ui.MapAndPackScreenBuilder
@@ -100,6 +103,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bottomNavContainer: LinearLayout
     private lateinit var modalBackdrop: FrameLayout
     private lateinit var persistentSceneView: SceneCanvasView
+    private lateinit var persistentMapView: CountyMapCanvasView
+    private var activeModalScroll: ScrollView? = null
+    private var lastRenderedModalKey: String? = null
 
     private var insetTopPx: Int = 0
     private var insetBottomPx: Int = 0
@@ -109,6 +115,10 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val launchStartMs = SystemClock.elapsedRealtime()
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
 
         prefs = UserPrefs(this)
         saveRepo = SaveRepository(this)
@@ -116,9 +126,17 @@ class MainActivity : AppCompatActivity() {
         sound = SoundController(this, prefs)
         ui = UiKit(this, assetsStore)
         persistentSceneView = SceneCanvasView(this, assetsStore)
+        persistentMapView = CountyMapCanvasView(this, assetsStore) { loc ->
+            sound.playSfx(SfxCue.UI_CONFIRM)
+            selectedMapDest = loc
+            renderScreen(preserveScroll = true)
+        }
         updater = GitHubApkUpdater(this, prefs) { newState ->
             updateUiState = newState
-            renderScreen(preserveScroll = true)
+            renderTopBar()
+            if (currentOverlay is OverlayScreen.Settings) {
+                renderModalOverlay()
+            }
         }
 
         buildShellLayout()
@@ -135,9 +153,13 @@ class MainActivity : AppCompatActivity() {
         renderScreen(preserveScroll = false)
     }
 
+    private fun isModalVisible(): Boolean =
+        (migrationError == null && (gameState.pendingShareDecision || gameState.pendingConflict != null)) ||
+            currentOverlay !is OverlayScreen.None
+
     override fun onResume() {
         super.onResume()
-        persistentSceneView.setPaused(currentTab != MainTab.AREA)
+        persistentSceneView.setPaused(currentTab != MainTab.AREA || isModalVisible())
         updater.onActivityResumed(this)
         if (migrationError == null) {
             sound.onResume(gameState.location)
@@ -209,7 +231,7 @@ class MainActivity : AppCompatActivity() {
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP
             )
-            setPadding(ui.dp(10), ui.dp(6), ui.dp(10), 0)
+            elevation = ui.dp(16).toFloat()
             visibility = View.GONE
         }
 
@@ -220,7 +242,6 @@ class MainActivity : AppCompatActivity() {
                 1f
             )
             addView(contentScroll)
-            addView(toastHost)
         }
 
         bottomNavContainer = LinearLayout(this).apply {
@@ -246,9 +267,11 @@ class MainActivity : AppCompatActivity() {
 
         windowRoot.addView(mainShell)
         windowRoot.addView(modalBackdrop)
+        // Toast sits ABOVE modalBackdrop so Loot, Conflict, Dialogue & Settings feedback is NEVER hidden behind a dialog!
+        windowRoot.addView(toastHost)
         setContentView(windowRoot)
 
-        // Respect status bars, navigation bars, AND display cutouts (notch/punch-hole) across API 24–35
+        // Deterministic single-source-of-truth insets for status bar, nav bar, and display cutouts (API 24–35)
         ViewCompat.setOnApplyWindowInsetsListener(windowRoot) { _, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
@@ -258,8 +281,10 @@ class MainActivity : AppCompatActivity() {
             insetLeftPx = bars.left
             insetRightPx = bars.right
             applySafeInsets()
-            insets
+            WindowInsetsCompat.CONSUMED
         }
+        applySafeInsets()
+        ViewCompat.requestApplyInsets(windowRoot)
     }
 
     private fun applySafeInsets() {
@@ -281,6 +306,12 @@ class MainActivity : AppCompatActivity() {
             insetTopPx + ui.dp(12),
             insetRightPx + ui.dp(12),
             insetBottomPx + ui.dp(12)
+        )
+        toastHost.setPadding(
+            insetLeftPx + ui.dp(10),
+            insetTopPx + ui.dp(8),
+            insetRightPx + ui.dp(10),
+            0
         )
     }
 
@@ -330,7 +361,7 @@ class MainActivity : AppCompatActivity() {
                     currentOverlay !is OverlayScreen.None -> {
                         sound.playSfx(SfxCue.UI_BACK)
                         currentOverlay = OverlayScreen.None
-                        renderScreen(preserveScroll = true)
+                        updateModalOnly()
                     }
                     currentTab != MainTab.AREA -> {
                         sound.playSfx(SfxCue.UI_BACK)
@@ -353,7 +384,13 @@ class MainActivity : AppCompatActivity() {
             saveRepo.commitState(gameState, "tutorial_guide_seen")
         }
         currentOverlay = OverlayScreen.None
-        renderScreen(preserveScroll = true)
+        updateModalOnly()
+    }
+
+    private fun updateModalOnly() {
+        renderModalOverlay()
+        renderBottomNav()
+        persistentSceneView.setPaused(currentTab != MainTab.AREA || isModalVisible())
     }
 
     private fun showToast(message: String?, subtitle: String?, isWarning: Boolean) {
@@ -431,7 +468,7 @@ class MainActivity : AppCompatActivity() {
         renderFloatingToast()
         renderModalOverlay()
 
-        persistentSceneView.setPaused(currentTab != MainTab.AREA || currentOverlay !is OverlayScreen.None)
+        persistentSceneView.setPaused(currentTab != MainTab.AREA || isModalVisible())
 
         if (!preserveScroll) {
             contentScroll.post { contentScroll.scrollTo(0, 0) }
@@ -475,28 +512,28 @@ class MainActivity : AppCompatActivity() {
         }
         row1.addView(timePill)
 
-        // '?' Smart Hint & Tutorial Button
+        // '?' Smart Hint & Tutorial Button (comfortable 40x38dp touch target)
         val hintBtn = TextView(this).apply {
             text = "?"
             gravity = Gravity.CENTER
             setTextColor(ui.amber)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
             setTypeface(null, Typeface.BOLD)
             background = ui.rippleBox(ui.cardDark, ui.amber, radiusDp = 7, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
             contentDescription = "Hints, Objectives and Tutorial"
-            layoutParams = LinearLayout.LayoutParams(ui.dp(36), ui.dp(34)).apply {
+            layoutParams = LinearLayout.LayoutParams(ui.dp(40), ui.dp(38)).apply {
                 marginEnd = ui.dp(5)
             }
             setOnClickListener {
                 ui.haptic(it)
                 sound.playSfx(SfxCue.UI_CONFIRM)
                 currentOverlay = if (currentOverlay is OverlayScreen.QuickHint) OverlayScreen.None else OverlayScreen.QuickHint()
-                renderScreen(preserveScroll = true)
+                updateModalOnly()
             }
         }
         row1.addView(hintBtn)
 
-        // Settings / Update Icon Button (compact — never overflows narrow phones!)
+        // Settings / Update Icon Button (compact & easy to tap — never overflows narrow phones!)
         val updateBadge = updateUiState is UpdateUiState.Available || updateUiState is UpdateUiState.ReadyToInstall
         val settingsBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -508,7 +545,7 @@ class MainActivity : AppCompatActivity() {
                 strokeWidthDp = 1
             )
             contentDescription = if (updateBadge) "Settings. Update available." else "Settings and game updates"
-            layoutParams = LinearLayout.LayoutParams(ui.dp(if (updateBadge) 46 else 36), ui.dp(34))
+            layoutParams = LinearLayout.LayoutParams(ui.dp(if (updateBadge) 50 else 40), ui.dp(38))
             addView(ui.pixelIcon("runtime/ui/ic_settings_24.png", 18))
             if (updateBadge) {
                 addView(TextView(this@MainActivity).apply {
@@ -523,7 +560,7 @@ class MainActivity : AppCompatActivity() {
                 ui.haptic(it)
                 sound.playSfx(SfxCue.UI_CONFIRM)
                 currentOverlay = if (currentOverlay is OverlayScreen.Settings) OverlayScreen.None else OverlayScreen.Settings
-                renderScreen(preserveScroll = true)
+                updateModalOnly()
             }
         }
         row1.addView(settingsBtn)
@@ -576,11 +613,12 @@ class MainActivity : AppCompatActivity() {
         hudRow.addView(
             hudStatCell(
                 icon = "runtime/ui/ic_weight_24.png",
-                label = "${GameClock.formatWeightHalfLb(curW)}/${GameClock.formatWeightHalfLb(capW)}lb",
+                label = "${GameClock.formatWeightHalfLb(curW)}/${GameClock.formatWeightHalfLb(capW)}",
                 color = wtColor,
                 ratio = wtRatio,
                 barColor = wtColor,
                 marginEndDp = 0,
+                contentDesc = "Pack weight ${GameClock.formatWeightHalfLb(curW)} of ${GameClock.formatWeightHalfLb(capW)} pounds",
                 onClick = {
                     sound.playSfx(SfxCue.UI_CONFIRM)
                     currentOverlay = OverlayScreen.None
@@ -656,7 +694,7 @@ class MainActivity : AppCompatActivity() {
                 ui.haptic(it)
                 sound.playSfx(SfxCue.UI_CONFIRM)
                 currentOverlay = OverlayScreen.QuickHint()
-                renderScreen(preserveScroll = true)
+                updateModalOnly()
             }
         }
         topBarContainer.addView(goalStrip)
@@ -669,6 +707,7 @@ class MainActivity : AppCompatActivity() {
         ratio: Float?,
         barColor: Int,
         marginEndDp: Int,
+        contentDesc: String? = null,
         onClick: (() -> Unit)? = null
     ): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -678,8 +717,9 @@ class MainActivity : AppCompatActivity() {
         } else {
             ui.roundedBox(ui.cardDark, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
         }
-        setPadding(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(4))
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+        if (contentDesc != null) contentDescription = contentDesc
+        setPadding(ui.dp(5), ui.dp(4), ui.dp(5), ui.dp(4))
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
             if (marginEndDp > 0) marginEnd = ui.dp(marginEndDp)
         }
 
@@ -687,12 +727,12 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(ui.pixelIcon(icon, 14).apply {
-                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(3)
             })
             addView(TextView(this@MainActivity).apply {
                 text = label
                 setTextColor(color)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 setTypeface(null, Typeface.BOLD)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -759,7 +799,7 @@ class MainActivity : AppCompatActivity() {
                         text = msg
                         setTextColor(ui.paper)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                        maxLines = 3
+                        maxLines = 4
                         ellipsize = TextUtils.TruncateAt.END
                     })
                 }
@@ -782,8 +822,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderContent() {
-        // Safely detach persistentSceneView before clearing contentColumn so it is reused smoothly
+        // Safely detach persistent canvas views before clearing contentColumn so they are reused smoothly
         (persistentSceneView.parent as? ViewGroup)?.removeView(persistentSceneView)
+        (persistentMapView.parent as? ViewGroup)?.removeView(persistentMapView)
         contentColumn.removeAllViews()
 
         // 0. Save migration recovery screen (never silently resets!)
@@ -837,11 +878,14 @@ class MainActivity : AppCompatActivity() {
                     })
                     addView(TextView(this@MainActivity).apply {
                         text = "OK"
+                        gravity = Gravity.CENTER
                         setTextColor(ui.riverInk)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                         setTypeface(null, Typeface.BOLD)
-                        background = ui.roundedBox(ui.recovery, null, radiusDp = 5, strokeWidthDp = 0)
-                        setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4))
+                        minWidth = ui.dp(44)
+                        minHeight = ui.dp(36)
+                        background = ui.roundedBox(ui.recovery, null, radiusDp = 6, strokeWidthDp = 0)
+                        setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
                         setOnClickListener {
                             activeHint = null
                             applyOutcome(GameEngine.dismissHint(gameState, hint), "dismiss_hint_${hint.id}")
@@ -860,7 +904,7 @@ class MainActivity : AppCompatActivity() {
                     MapAndPackScreenBuilder.buildMapScreen(
                         context = this,
                         ui = ui,
-                        assets = assetsStore,
+                        mapCanvas = persistentMapView,
                         state = gameState,
                         selectedDest = selectedMapDest,
                         onSelectDestination = { loc ->
@@ -895,21 +939,27 @@ class MainActivity : AppCompatActivity() {
                                 renderScreen(preserveScroll = false)
                             },
                             onEatRation = {
+                                packUiState = packUiState.copy(allowEmptySelection = false)
                                 applyOutcome(GameEngine.eatRation(gameState), "eat_ration")
                             },
                             onUnloadItem = { item, qty ->
+                                packUiState = packUiState.copy(allowEmptySelection = false)
                                 applyOutcome(GameEngine.unloadToStash(gameState, item, qty), "unload_${item.id}")
                             },
                             onUnloadAll = {
+                                packUiState = packUiState.copy(allowEmptySelection = false, selectedSlotIndex = 0)
                                 applyOutcome(GameEngine.unloadAllToStash(gameState), "unload_all")
                             },
                             onLoadFromStash = { item, qty ->
+                                packUiState = packUiState.copy(allowEmptySelection = false)
                                 applyOutcome(GameEngine.loadFromStash(gameState, item, qty), "load_${item.id}")
                             },
                             onDropFromPack = { item, qty ->
+                                packUiState = packUiState.copy(allowEmptySelection = false)
                                 applyOutcome(GameEngine.dropFromPack(gameState, item, qty), "drop_${item.id}")
                             },
                             onSellFromPack = { item, qty ->
+                                packUiState = packUiState.copy(allowEmptySelection = false)
                                 applyOutcome(GameEngine.sellToMarket(gameState, item, qty), "sell_${item.id}")
                             },
                             onReturnHome = {
@@ -944,7 +994,7 @@ class MainActivity : AppCompatActivity() {
                         onReplayTutorial = {
                             sound.playSfx(SfxCue.UI_CONFIRM)
                             currentOverlay = OverlayScreen.Tutorial(step = 0)
-                            renderScreen(preserveScroll = true)
+                            updateModalOnly()
                         }
                     )
                 )
@@ -954,48 +1004,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderAreaTab() {
         val cb = createLocationCallbacks()
-        val wideEnoughForRail = ui.screenWidthDp() >= 340f && ui.fontScale() < 1.35f
-        val sceneMaxH = ui.dp(if (ui.screenHeightDp() < 640f) 142 else 164)
+        val sceneMaxH = ui.dp(if (ui.screenHeightDp() < 640f) 124 else 140)
         persistentSceneView.setMaxHeightPx(sceneMaxH)
         persistentSceneView.bind(gameState, prefs.reduceMotion)
 
-        if (wideEnoughForRail) {
-            // Side-by-side compact 4:3 Scene + Quick Resident/Radio/Home Rail (fits in ~164dp total!)
-            val sceneRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    sceneMaxH
-                ).apply { bottomMargin = ui.dp(6) }
-            }
-            val sceneFrame = ui.wrapInRoundedFrame(persistentSceneView, ui.borderDim).apply {
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.85f).apply {
-                    marginEnd = ui.dp(6)
-                }
-            }
-            val rail = LocationScreenBuilder.buildSceneQuickRail(this, ui, gameState, horizontalStrip = false, cb = cb).apply {
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-            }
-            sceneRow.addView(sceneFrame)
-            sceneRow.addView(rail)
-            contentColumn.addView(sceneRow)
-        } else {
-            // Compact stacked mode for narrow 320dp or large-font accessibility screens
-            val sceneFrame = ui.wrapInRoundedFrame(persistentSceneView, ui.borderDim).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    ui.dp(144)
-                ).apply { bottomMargin = ui.dp(5) }
-            }
-            contentColumn.addView(sceneFrame)
-            val strip = LocationScreenBuilder.buildSceneQuickRail(this, ui, gameState, horizontalStrip = true, cb = cb).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = ui.dp(6) }
-            }
-            contentColumn.addView(strip)
+        // Compact 4:3 pixel scene followed directly by the zero-clip horizontal Resident & Quick Action Bar
+        val sceneFrame = ui.wrapInRoundedFrame(persistentSceneView, ui.borderDim).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                sceneMaxH
+            ).apply { bottomMargin = ui.dp(5) }
         }
+        contentColumn.addView(sceneFrame)
+        contentColumn.addView(LocationScreenBuilder.buildSceneQuickRail(this, ui, gameState, cb = cb))
 
         contentColumn.addView(
             LocationScreenBuilder.buildLocationActions(
@@ -1009,10 +1030,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderModalOverlay() {
-        modalBackdrop.removeAllViews()
-
         // Mandatory encounters (June Share / Contested Crate) ALWAYS take priority in a modal card!
         val cb = createLocationCallbacks()
+        val modalKey: String? = when {
+            migrationError == null && gameState.pendingShareDecision -> "mandatory_share"
+            migrationError == null && gameState.pendingConflict != null -> "mandatory_conflict"
+            currentOverlay is OverlayScreen.None -> null
+            else -> currentOverlay::class.simpleName
+        }
+        val prevModalScrollY = if (modalKey != null && modalKey == lastRenderedModalKey) {
+            activeModalScroll?.scrollY ?: 0
+        } else {
+            0
+        }
+        lastRenderedModalKey = modalKey
+
+        modalBackdrop.removeAllViews()
+        activeModalScroll = null
+
         val mandatoryView: View? = when {
             migrationError == null && gameState.pendingShareDecision ->
                 LocationScreenBuilder.buildJuneShareModal(this, ui, gameState, cb)
@@ -1064,6 +1099,13 @@ class MainActivity : AppCompatActivity() {
                         heroSubTab = 0
                         renderScreen(preserveScroll = false)
                     },
+                    onOpenSkillsTab = {
+                        sound.playSfx(SfxCue.UI_CONFIRM)
+                        currentOverlay = OverlayScreen.None
+                        currentTab = MainTab.HERO
+                        heroSubTab = 1
+                        renderScreen(preserveScroll = false)
+                    },
                     onReplayTutorial = {
                         sound.playSfx(SfxCue.UI_CONFIRM)
                         currentOverlay = OverlayScreen.Tutorial(0)
@@ -1072,7 +1114,7 @@ class MainActivity : AppCompatActivity() {
                     onClose = {
                         sound.playSfx(SfxCue.UI_BACK)
                         currentOverlay = OverlayScreen.None
-                        renderScreen(preserveScroll = true)
+                        updateModalOnly()
                     }
                 )
                 is OverlayScreen.Dialogue -> LocationScreenBuilder.buildDialogueOverlay(
@@ -1082,14 +1124,25 @@ class MainActivity : AppCompatActivity() {
                     state = gameState,
                     npc = ov.npc,
                     onChoice = { node, outcomeKey ->
-                        val outcome = GameEngine.handleDialogueOutcome(gameState, outcomeKey)
-                        currentOverlay = OverlayScreen.None
-                        applyOutcome(outcome, "dialogue_${node.id}_$outcomeKey")
+                        if (outcomeKey == "dialogue.close") {
+                            sound.playSfx(SfxCue.UI_BACK)
+                            currentOverlay = OverlayScreen.None
+                            updateModalOnly()
+                        } else {
+                            if (outcomeKey == "market.trade") {
+                                val hasSellable = listOf(ItemId.PRODUCE, ItemId.LUMBER, ItemId.SCRAP, ItemId.STONE)
+                                    .any { (gameState.pack[it] ?: 0) > 0 }
+                                areaUiState = areaUiState.copy(marketSubTab = if (hasSellable) 0 else 1)
+                            }
+                            val outcome = GameEngine.handleDialogueOutcome(gameState, outcomeKey)
+                            currentOverlay = OverlayScreen.None
+                            applyOutcome(outcome, "dialogue_${node.id}_$outcomeKey")
+                        }
                     },
                     onBack = {
                         sound.playSfx(SfxCue.UI_BACK)
                         currentOverlay = OverlayScreen.None
-                        renderScreen(preserveScroll = true)
+                        updateModalOnly()
                     }
                 )
                 is OverlayScreen.Loot -> LocationScreenBuilder.buildLootModal(
@@ -1102,7 +1155,7 @@ class MainActivity : AppCompatActivity() {
                     onClose = {
                         sound.playSfx(SfxCue.UI_BACK)
                         currentOverlay = OverlayScreen.None
-                        renderScreen(preserveScroll = true)
+                        updateModalOnly()
                     }
                 )
                 is OverlayScreen.Settings -> SettingsScreenBuilder.build(
@@ -1115,7 +1168,7 @@ class MainActivity : AppCompatActivity() {
                         onBack = {
                             sound.playSfx(SfxCue.UI_BACK)
                             currentOverlay = OverlayScreen.None
-                            renderScreen(preserveScroll = true)
+                            updateModalOnly()
                         },
                         onCheckUpdates = {
                             sound.playSfx(SfxCue.UI_CONFIRM)
@@ -1166,7 +1219,7 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     sound.playSfx(SfxCue.UI_BACK)
                     currentOverlay = OverlayScreen.None
-                    renderScreen(preserveScroll = true)
+                    updateModalOnly()
                 }
             }
         }
@@ -1185,7 +1238,11 @@ class MainActivity : AppCompatActivity() {
             )
             addView(modalBody)
         }
+        activeModalScroll = modalCard
         modalBackdrop.addView(modalCard)
+        if (prevModalScrollY > 0) {
+            modalCard.post { modalCard.scrollTo(0, prevModalScrollY) }
+        }
     }
 
     private fun renderBottomNav() {
@@ -1269,7 +1326,7 @@ class MainActivity : AppCompatActivity() {
         onOpenDialogue = { npc ->
             sound.playSfx(SfxCue.UI_CONFIRM)
             currentOverlay = OverlayScreen.Dialogue(npc)
-            renderScreen(preserveScroll = true)
+            updateModalOnly()
         },
         onRest = { applyOutcome(GameEngine.restAtHome(gameState), "rest") },
         onSleep = { applyOutcome(GameEngine.sleepAtHome(gameState), "sleep") },
@@ -1303,7 +1360,7 @@ class MainActivity : AppCompatActivity() {
         onOpenLootModal = { fromBoxcar, idx ->
             sound.playSfx(SfxCue.UI_CONFIRM)
             currentOverlay = OverlayScreen.Loot(fromBoxcar, idx)
-            renderScreen(preserveScroll = true)
+            updateModalOnly()
         },
         onInsightBestSpot = { applyOutcome(GameEngine.useInsightRevealBestSpot(gameState), "insight_best_spot") },
         onTakeLoot = { fromBoxcar, idx, item, qty ->
@@ -1350,4 +1407,16 @@ class MainActivity : AppCompatActivity() {
         onReturnHome = { applyOutcome(GameEngine.travelTo(gameState, LocationId.GARAGE), "travel_garage") },
         onRescue = { applyOutcome(GameEngine.executeRescue(gameState), "rescue") }
     )
+
+    // Package-internal test inspection helpers (never surfaced in UI)
+    internal fun testWindowRoot(): FrameLayout = windowRoot
+    internal fun testToastHost(): FrameLayout = toastHost
+    internal fun testModalBackdrop(): FrameLayout = modalBackdrop
+    internal fun testTopBar(): LinearLayout = topBarContainer
+    internal fun testBottomNav(): LinearLayout = bottomNavContainer
+    internal fun testGameState(): GameState = gameState
+    internal fun testApplyGameState(state: GameState) {
+        gameState = state
+        renderScreen(preserveScroll = false)
+    }
 }

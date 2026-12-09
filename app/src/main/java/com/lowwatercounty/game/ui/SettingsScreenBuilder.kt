@@ -1,8 +1,11 @@
 package com.lowwatercounty.game.ui
 
 import android.content.Context
+import android.graphics.Typeface
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -44,89 +47,123 @@ object SettingsScreenBuilder {
             )
         }
 
-        // Header with Back button
-        root.addView(ui.panel().apply {
-            addView(ui.iconTextRow("runtime/ui/ic_settings_24.png", "Settings & Updates", ui.amber, bold = true))
-            addView(
-                ui.bodyText(
-                    "Installed version: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Save schema v${state.schemaVersion}",
-                    ui.recovery
-                )
-            )
-            addView(ui.secondaryButton("Back to game") { cb.onBack() })
-        })
+        // Clean Modal Header with Close button (no nested double-panel borders)
+        val headerRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = ui.dp(8) }
+            addView(ui.pixelIcon("runtime/ui/ic_settings_24.png", 20).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(7)
+            })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = ui.dp(6)
+                }
+                addView(TextView(context).apply {
+                    text = "Settings & Updates"
+                    setTextColor(ui.amber)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    setTypeface(null, Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+                addView(TextView(context).apply {
+                    text = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Save v${state.schemaVersion}"
+                    setTextColor(ui.recovery)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+            })
+            addView(TextView(context).apply {
+                text = "✕"
+                gravity = Gravity.CENTER
+                setTextColor(ui.paper)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                setTypeface(null, Typeface.BOLD)
+                contentDescription = "Close Settings"
+                background = ui.rippleBox(ui.deepSlot, ui.borderDim, radiusDp = 7, strokeWidthDp = 1)
+                layoutParams = LinearLayout.LayoutParams(ui.dp(38), ui.dp(38))
+                setOnClickListener {
+                    ui.haptic(it)
+                    cb.onBack()
+                }
+            })
+        }
+        root.addView(headerRow)
 
         // Game Updates Card (PRD Section 11)
-        root.addView(ui.panel().apply {
+        root.addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 10, paddingV = 8, bottomMarginDp = 8).apply {
             addView(ui.sectionHeader("Game updates"))
 
             val online = isOnline(context)
             val netIcon = if (online) "runtime/ui/ic_update_24.png" else "runtime/ui/ic_offline_24.png"
             val netLabel = if (online) {
-                "Online · Channel: GitHub (${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO})"
+                "Online · GitHub (${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO})"
             } else {
                 "Offline · You can keep playing offline anytime."
             }
-            addView(ui.iconTextRow(netIcon, netLabel, if (online) ui.recovery else ui.alert))
+            addView(ui.iconTextRow(netIcon, netLabel, if (online) ui.recovery else ui.alert, iconSizeDp = 18, textSizeSp = 12.5f))
 
             when (updateState) {
                 is UpdateUiState.Idle -> {
                     addView(
-                        ui.bodyText(
-                            "Current build: v${updateState.installedVersionName} (versionCode ${updateState.installedVersionCode}). Signed APK updates install over your existing save without uninstalling."
+                        ui.smallText(
+                            "Signed APK updates install directly over your existing save without uninstalling.",
+                            ui.paper
                         )
                     )
-                    addView(ui.primaryButton("Check for updates") { cb.onCheckUpdates() })
-                    addView(ui.secondaryButton("Later") { cb.onBack() })
+                    addView(ui.primaryButton("Check for updates", compact = true) { cb.onCheckUpdates() })
                 }
 
                 is UpdateUiState.Checking -> {
-                    addView(ui.bodyText("Checking for updates…", ui.amber, bold = true))
+                    addView(ui.smallText("Checking for updates…", ui.amber, bold = true))
                     addView(ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
                         isIndeterminate = true
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
-                            ui.dp(16)
-                        ).apply { bottomMargin = ui.dp(8) }
+                            ui.dp(14)
+                        ).apply { bottomMargin = ui.dp(6) }
                     })
-                    addView(ui.secondaryButton("Later") { cb.onCancelOrLater() })
+                    addView(ui.secondaryButton("Cancel", compact = true) { cb.onCancelOrLater() })
                 }
 
                 is UpdateUiState.UpToDate -> {
                     addView(
                         ui.iconTextRow(
                             "runtime/ui/ic_check_24.png",
-                            "You have the latest version (v${updateState.installedVersionName}, Build ${updateState.installedVersionCode}).",
+                            "Up to date (v${updateState.installedVersionName}, Build ${updateState.installedVersionCode}).",
                             ui.recovery,
-                            bold = true
+                            bold = true,
+                            iconSizeDp = 18,
+                            textSizeSp = 13f
                         )
                     )
-                    addView(ui.primaryButton("Check for updates") { cb.onCheckUpdates() })
-                    addView(ui.secondaryButton("Later") { cb.onBack() })
+                    addView(ui.primaryButton("Check again", compact = true) { cb.onCheckUpdates() })
                 }
 
                 is UpdateUiState.Available -> {
                     val m = updateState.manifest
-                    addView(ui.iconTextRow("runtime/ui/ic_update_24.png", "Update available", ui.amber, bold = true))
-                    addView(
-                        ui.bodyText(
-                            "Version ${m.versionName} (Build ${m.versionCode}) · ${m.sizeMbFormatted()} MB",
-                            ui.paper,
-                            bold = true
-                        )
-                    )
+                    addView(ui.iconTextRow("runtime/ui/ic_update_24.png", "Update available: v${m.versionName} (Build ${m.versionCode}) · ${m.sizeMbFormatted()} MB", ui.amber, bold = true, iconSizeDp = 18, textSizeSp = 13f))
                     if (m.releaseNotes.isNotBlank()) {
-                        addView(ui.bodyText("Release notes:\n${m.releaseNotes}", ui.recovery))
+                        addView(ui.smallText("Release notes:\n${m.releaseNotes}", ui.recovery))
                     }
-                    addView(ui.primaryButton("Update · ${m.sizeMbFormatted()} MB") { cb.onStartUpdate() })
-                    addView(ui.secondaryButton("Later") { cb.onCancelOrLater() })
+                    addView(ui.twoColumnRow(
+                        ui.primaryButton("Update · ${m.sizeMbFormatted()} MB", compact = true) { cb.onStartUpdate() },
+                        ui.secondaryButton("Later", compact = true) { cb.onCancelOrLater() },
+                        bottomMarginDp = 0
+                    ))
                 }
 
                 is UpdateUiState.Downloading -> {
                     val dlMb = String.format(java.util.Locale.US, "%.1f", updateState.bytesDownloaded / (1024.0 * 1024.0))
                     val totMb = updateState.manifest.sizeMbFormatted()
                     addView(
-                        ui.bodyText(
+                        ui.smallText(
                             "Downloading update… ${updateState.percent}% ($dlMb / $totMb MB)",
                             ui.amber,
                             bold = true
@@ -137,22 +174,22 @@ object SettingsScreenBuilder {
                         progress = updateState.percent
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
-                            ui.dp(18)
-                        ).apply { bottomMargin = ui.dp(8) }
+                            ui.dp(16)
+                        ).apply { bottomMargin = ui.dp(6) }
                     })
-                    addView(ui.secondaryButton("Cancel") { cb.onCancelOrLater() })
+                    addView(ui.secondaryButton("Cancel", compact = true) { cb.onCancelOrLater() })
                 }
 
                 is UpdateUiState.Verifying -> {
-                    addView(ui.bodyText("Checking the download… Verifying signature, SHA-256, and signing certificate.", ui.amber, bold = true))
+                    addView(ui.smallText("Verifying ECDSA signature, SHA-256, and signing certificate…", ui.amber, bold = true))
                     addView(ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
                         isIndeterminate = true
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
-                            ui.dp(16)
-                        ).apply { bottomMargin = ui.dp(8) }
+                            ui.dp(14)
+                        ).apply { bottomMargin = ui.dp(6) }
                     })
-                    addView(ui.secondaryButton("Cancel") { cb.onCancelOrLater() })
+                    addView(ui.secondaryButton("Cancel", compact = true) { cb.onCancelOrLater() })
                 }
 
                 is UpdateUiState.PermissionNeeded -> {
@@ -161,16 +198,17 @@ object SettingsScreenBuilder {
                             "runtime/ui/ic_warning_24.png",
                             "Allow installation from this source in Android settings to continue.",
                             ui.amber,
-                            bold = true
+                            bold = true,
+                            iconSizeDp = 18,
+                            textSizeSp = 13f
                         )
                     )
-                    addView(
-                        ui.bodyText(
-                            "After enabling \"Allow from this source\", press Back to return to Lowwater County and the verified update will resume."
-                        )
-                    )
-                    addView(ui.primaryButton("Open settings") { cb.onOpenInstallSettings() })
-                    addView(ui.secondaryButton("Later") { cb.onCancelOrLater() })
+                    addView(ui.smallText("After enabling \"Allow from this source\", press Back to resume the verified update.", ui.paper))
+                    addView(ui.twoColumnRow(
+                        ui.primaryButton("Open settings", compact = true) { cb.onOpenInstallSettings() },
+                        ui.secondaryButton("Later", compact = true) { cb.onCancelOrLater() },
+                        bottomMarginDp = 0
+                    ))
                 }
 
                 is UpdateUiState.ReadyToInstall -> {
@@ -179,22 +217,21 @@ object SettingsScreenBuilder {
                             "runtime/ui/ic_check_24.png",
                             "Ready to install v${updateState.manifest.versionName} (Build ${updateState.manifest.versionCode})",
                             ui.recovery,
-                            bold = true
+                            bold = true,
+                            iconSizeDp = 18,
+                            textSizeSp = 13f
                         )
                     )
-                    if (updateState.awaitingForegroundResume) {
-                        addView(ui.bodyText("Tap Continue update to open Android's installation confirmation."))
-                        addView(ui.primaryButton("Continue update") { cb.onContinueInstall() })
-                    } else {
-                        addView(ui.bodyText("Opening Android's package installer…"))
-                        addView(ui.primaryButton("Continue update") { cb.onContinueInstall() })
-                    }
-                    addView(ui.secondaryButton("Later") { cb.onCancelOrLater() })
+                    addView(ui.twoColumnRow(
+                        ui.primaryButton("Continue update", compact = true) { cb.onContinueInstall() },
+                        ui.secondaryButton("Later", compact = true) { cb.onCancelOrLater() },
+                        bottomMarginDp = 0
+                    ))
                 }
 
                 is UpdateUiState.Installing -> {
-                    addView(ui.bodyText("Confirm installation in Android's prompt for v${updateState.manifest.versionName}.", ui.amber, bold = true))
-                    addView(ui.secondaryButton("Later") { cb.onCancelOrLater() })
+                    addView(ui.smallText("Confirm installation in Android's prompt for v${updateState.manifest.versionName}.", ui.amber, bold = true))
+                    addView(ui.secondaryButton("Later", compact = true) { cb.onCancelOrLater() })
                 }
 
                 is UpdateUiState.Declined -> {
@@ -202,26 +239,36 @@ object SettingsScreenBuilder {
                         ui.iconTextRow(
                             "runtime/ui/ic_warning_24.png",
                             "Installation was declined. Continue playing or try again later.",
-                            ui.alert
+                            ui.alert,
+                            iconSizeDp = 18,
+                            textSizeSp = 12.5f
                         )
                     )
-                    addView(ui.primaryButton("Retry") { cb.onCheckUpdates() })
-                    addView(ui.secondaryButton("Later") { cb.onCancelOrLater() })
+                    addView(ui.twoColumnRow(
+                        ui.primaryButton("Retry", compact = true) { cb.onCheckUpdates() },
+                        ui.secondaryButton("Later", compact = true) { cb.onCancelOrLater() },
+                        bottomMarginDp = 0
+                    ))
                 }
 
                 is UpdateUiState.Failed -> {
                     val icon = if (updateState.isOffline) "runtime/ui/ic_offline_24.png" else "runtime/ui/ic_warning_24.png"
-                    addView(ui.iconTextRow(icon, updateState.message, ui.alert, bold = true))
+                    addView(ui.iconTextRow(icon, updateState.message, ui.alert, bold = true, iconSizeDp = 18, textSizeSp = 12.5f))
                     if (updateState.canRetry) {
-                        addView(ui.primaryButton("Retry") { cb.onCheckUpdates() })
+                        addView(ui.twoColumnRow(
+                            ui.primaryButton("Retry", compact = true) { cb.onCheckUpdates() },
+                            ui.secondaryButton("Later", compact = true) { cb.onCancelOrLater() },
+                            bottomMarginDp = 0
+                        ))
+                    } else {
+                        addView(ui.secondaryButton("Later", compact = true) { cb.onCancelOrLater() })
                     }
-                    addView(ui.secondaryButton("Later") { cb.onCancelOrLater() })
                 }
             }
         })
 
         // Accessibility, Help & Audio Controls
-        root.addView(ui.panel().apply {
+        root.addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 10, paddingV = 8, bottomMarginDp = 8).apply {
             addView(ui.sectionHeader("Help, display and sound"))
             addView(ui.secondaryButton("Replay Quick-Start Tutorial", compact = true) {
                 cb.onReplayTutorial()
@@ -241,11 +288,12 @@ object SettingsScreenBuilder {
         })
 
         // Opt-in Local Diagnostics & Privacy
-        root.addView(ui.panel().apply {
+        root.addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
             addView(ui.sectionHeader("Save & privacy"))
             addView(
-                ui.bodyText(
-                    "Offline single-profile SQLite save. No account, no ads, no location access, and no background telemetry. Network is only used when you tap Check for updates."
+                ui.smallText(
+                    "Offline SQLite save. No account, no ads, no tracking. Network is only used when you tap Check for updates.",
+                    ui.paper
                 )
             )
             addView(toggleRow(context, ui, "Local performance logs (opt-in)", "Record save timings locally for playtesting.", prefs.perfLoggingEnabled) {
@@ -253,9 +301,11 @@ object SettingsScreenBuilder {
                 cb.onPrefsChanged()
             })
             if (prefs.perfLoggingEnabled) {
-                addView(ui.secondaryButton("Export local performance log") { cb.onExportPerfLog() })
+                addView(ui.secondaryButton("Export local performance log", compact = true) { cb.onExportPerfLog() })
             }
         })
+
+        root.addView(ui.primaryButton("Done", compact = true) { cb.onBack() })
 
         return root
     }
@@ -276,13 +326,13 @@ object SettingsScreenBuilder {
         val textCol = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = ui.dp(12)
+                marginEnd = ui.dp(10)
             }
-            addView(ui.bodyText(title, ui.paper, bold = true))
+            addView(ui.smallText(title, ui.paper, bold = true))
             addView(TextView(context).apply {
                 text = subtitle
                 setTextColor(ui.recovery)
-                textSize = 14f
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             })
         }
 

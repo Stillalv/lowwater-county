@@ -51,10 +51,13 @@ object GuideAndTutorialBuilder {
                 addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
                 addView(TextView(context).apply {
                     text = "Skip ×"
+                    gravity = Gravity.CENTER
                     setTextColor(ui.recovery)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                     setTypeface(null, Typeface.BOLD)
-                    setPadding(ui.dp(8), ui.dp(4), ui.dp(4), ui.dp(4))
+                    minHeight = ui.dp(36)
+                    minWidth = ui.dp(56)
+                    setPadding(ui.dp(10), ui.dp(6), ui.dp(6), ui.dp(6))
                     setOnClickListener {
                         ui.haptic(it)
                         onFinish()
@@ -116,6 +119,7 @@ object GuideAndTutorialBuilder {
         onSelectRefIdx: (Int) -> Unit,
         onJumpToLocation: (LocationId) -> Unit,
         onOpenObjectivesTab: () -> Unit,
+        onOpenSkillsTab: () -> Unit,
         onReplayTutorial: () -> Unit,
         onClose: () -> Unit
     ): View {
@@ -160,6 +164,10 @@ object GuideAndTutorialBuilder {
                 if (target != null && target != state.location) {
                     addView(ui.primaryButton("Show ${target.displayName} on Map ›", compact = true) {
                         onJumpToLocation(target)
+                    })
+                } else if (target == null && state.cp > 0) {
+                    addView(ui.primaryButton("Spend ${state.cp} CP in Skills ›", compact = true) {
+                        onOpenSkillsTab()
                     })
                 }
             })

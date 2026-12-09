@@ -1220,9 +1220,9 @@ object GameEngine {
         if (!GameRules.isMarketStaffed(state)) {
             return fail(state, "${GameRules.marketChalkboardText(state)} No time passed.")
         }
-        val produce = state.pack[ItemId.PRODUCE] ?: 0
-        if (produce <= 0) {
-            return fail(state, "Bring at least 1 Produce in your pack to exchange for 1 Ration. No time passed.")
+        val exchangeErr = GameRules.exchangeProduceFailureReason(state)
+        if (exchangeErr != null) {
+            return fail(state, "$exchangeErr No time passed.")
         }
         val newPack = state.pack.toMutableMap()
         removeFromMap(newPack, ItemId.PRODUCE, 1)
@@ -1957,11 +1957,16 @@ object GameEngine {
             1 to SearchSpotState(1)
         )
 
+        val cleanedPromises = state.activePromises.filterNot { p ->
+            p.id == "june_share_promise" && p.status == PromiseStatus.ACTIVE && p.deadlineDay < newDay
+        }
+
         var next = state.copy(
             garden = garden,
             yardSpots = freshSpots,
             boxcarRemainingItems = emptyMap(),
             bestSpotIndex = null,
+            activePromises = cleanedPromises,
             // Clear stale unaccepted day-specific Low Water share flag
             flags = state.flags - "june.share.accept"
         )

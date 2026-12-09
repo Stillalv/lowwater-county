@@ -7,10 +7,10 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.lowwatercounty.game.media.PixelAssetStore
 import com.lowwatercounty.game.sim.GameClock
 import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
@@ -27,6 +27,7 @@ object MapAndPackScreenBuilder {
     data class PackUiState(
         val storageTab: PackStorageTab = PackStorageTab.BACKPACK,
         val selectedSlotIndex: Int = 0,
+        val allowEmptySelection: Boolean = false,
         val inspectTools: Boolean = false,
         val sortByWeight: Boolean = false,
         val categoryFilter: ItemCategory? = null
@@ -35,7 +36,7 @@ object MapAndPackScreenBuilder {
     fun buildMapScreen(
         context: Context,
         ui: UiKit,
-        assets: PixelAssetStore,
+        mapCanvas: CountyMapCanvasView,
         state: GameState,
         selectedDest: LocationId,
         onSelectDestination: (LocationId) -> Unit,
@@ -81,9 +82,7 @@ object MapAndPackScreenBuilder {
             }
             addView(header)
 
-            val mapCanvas = CountyMapCanvasView(context, assets) { tapped ->
-                onSelectDestination(tapped)
-            }
+            (mapCanvas.parent as? ViewGroup)?.removeView(mapCanvas)
             mapCanvas.bind(state, selectedDest)
             addView(ui.wrapInRoundedFrame(mapCanvas, ui.borderDim))
         })
@@ -383,6 +382,22 @@ object MapAndPackScreenBuilder {
             addView(metaRow)
         })
 
+        // 1b. Over-capacity alert if Bruised or Cart expired while carrying heavy/many stacks
+        if (GameRules.isPackOverCapacity(state)) {
+            root.addView(ui.subCard(ui.cardDark, ui.alert, paddingH = 9, paddingV = 6, bottomMarginDp = 6).apply {
+                addView(
+                    ui.iconTextRow(
+                        "runtime/ui/ic_warning_24.png",
+                        "Over carry limit (${GameClock.formatWeightHalfLb(curW)}/${GameClock.formatWeightHalfLb(capW)} lb · $usedSlots/$capSlots slots). Nothing was lost — unload at Mercer Garage or drop items to pick up more.",
+                        ui.alert,
+                        bold = true,
+                        iconSizeDp = 16,
+                        textSizeSp = 11.5f
+                    )
+                )
+            })
+        }
+
         // 2. Backpack vs Garage Stash Segmented Toggle
         val storageIdx = if (packUi.storageTab == PackStorageTab.BACKPACK) 0 else 1
         root.addView(
@@ -394,7 +409,14 @@ object MapAndPackScreenBuilder {
                 selectedIndex = storageIdx
             ) { idx ->
                 val newTab = if (idx == 0) PackStorageTab.BACKPACK else PackStorageTab.STASH
-                cb.onUpdateUiState(packUi.copy(storageTab = newTab, selectedSlotIndex = 0, inspectTools = false))
+                cb.onUpdateUiState(
+                    packUi.copy(
+                        storageTab = newTab,
+                        selectedSlotIndex = 0,
+                        allowEmptySelection = false,
+                        inspectTools = false
+                    )
+                )
             }
         )
 
@@ -444,7 +466,14 @@ object MapAndPackScreenBuilder {
                     ).apply { marginEnd = ui.dp(4) }
                     setOnClickListener {
                         ui.haptic(it)
-                        cb.onUpdateUiState(packUi.copy(categoryFilter = cat, selectedSlotIndex = 0, inspectTools = false))
+                        cb.onUpdateUiState(
+                            packUi.copy(
+                                categoryFilter = cat,
+                                selectedSlotIndex = 0,
+                                allowEmptySelection = false,
+                                inspectTools = false
+                            )
+                        )
                     }
                 })
             }
@@ -463,9 +492,19 @@ object MapAndPackScreenBuilder {
                 setTypeface(null, Typeface.BOLD)
                 background = ui.rippleBox(ui.deepSlot, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
                 setPadding(ui.dp(7), ui.dp(5), ui.dp(7), ui.dp(5))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = ui.dp(4) }
                 setOnClickListener {
                     ui.haptic(it)
-                    cb.onUpdateUiState(packUi.copy(sortByWeight = !packUi.sortByWeight, selectedSlotIndex = 0))
+                    cb.onUpdateUiState(
+                        packUi.copy(
+                            sortByWeight = !packUi.sortByWeight,
+                            selectedSlotIndex = 0,
+                            allowEmptySelection = false
+                        )
+                    )
                 }
             })
         }
@@ -478,7 +517,13 @@ object MapAndPackScreenBuilder {
         } else {
             GameRules.buildStashGridSlots(state, packUi.sortByWeight, packUi.categoryFilter)
         }
-        val safeSelectedIdx = packUi.selectedSlotIndex.coerceIn(0, (slots.size - 1).coerceAtLeast(0))
+        val clampedIdx = packUi.selectedSlotIndex.coerceIn(0, (slots.size - 1).coerceAtLeast(0))
+        val lastOccupiedIdx = slots.indexOfLast { !it.isEmpty }
+        val safeSelectedIdx = if (!packUi.allowEmptySelection && slots.getOrNull(clampedIdx)?.isEmpty == true && lastOccupiedIdx >= 0) {
+            lastOccupiedIdx
+        } else {
+            clampedIdx
+        }
 
         root.addView(ui.panel(paddingH = 7, paddingV = 7, bottomMarginDp = 6).apply {
             if (packUi.storageTab == PackStorageTab.STASH) {
@@ -502,9 +547,15 @@ object MapAndPackScreenBuilder {
                         val slot = slots[slotIdx]
                         val isSelected = !packUi.inspectTools && slotIdx == safeSelectedIdx
                         val cell = buildGridSlotCell(context, ui, slot, isSelected) {
-                            cb.onUpdateUiState(packUi.copy(selectedSlotIndex = slotIdx, inspectTools = false))
+                            cb.onUpdateUiState(
+                                packUi.copy(
+                                    selectedSlotIndex = slotIdx,
+                                    allowEmptySelection = slot.isEmpty,
+                                    inspectTools = false
+                                )
+                            )
                         }
-                        cell.layoutParams = LinearLayout.LayoutParams(0, ui.dp(66), 1f).apply {
+                        cell.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                             if (c > 0) marginStart = ui.dp(5)
                         }
                         row.addView(cell)
@@ -563,7 +614,7 @@ object MapAndPackScreenBuilder {
         slot: PackSlot,
         isSelected: Boolean,
         onTap: () -> Unit
-    ): FrameLayout {
+    ): LinearLayout {
         val item = slot.item
         val fillColor = when {
             item == null -> ui.deepSlot
@@ -579,7 +630,10 @@ object MapAndPackScreenBuilder {
         }
         val strokeW = if (isSelected) 2 else 1
 
-        return FrameLayout(context).apply {
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            minimumHeight = ui.dp(66)
             background = ui.rippleBox(fillColor, borderColor, radiusDp = 7, strokeWidthDp = strokeW, rippleColor = ui.rippleAmber)
             setPadding(ui.dp(4), ui.dp(3), ui.dp(4), ui.dp(3))
             contentDescription = if (item != null) {
@@ -589,80 +643,82 @@ object MapAndPackScreenBuilder {
             }
 
             if (item != null) {
-                // Center crisp pixel item icon
-                val icon = ui.pixelIcon(item.iconAsset, 32).apply {
-                    layoutParams = FrameLayout.LayoutParams(ui.dp(32), ui.dp(32), Gravity.CENTER)
+                // Row 1: Quest star (optional) + Stack weight — never collides with icon below
+                val topRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                    if (slot.isQuestProtected) {
+                        addView(TextView(context).apply {
+                            text = "★"
+                            setTextColor(ui.amber)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                            setTypeface(null, Typeface.BOLD)
+                            maxLines = 1
+                        })
+                    }
+                    addView(TextView(context).apply {
+                        text = "${GameClock.formatWeightHalfLb(slot.weightHalfLb)}lb"
+                        gravity = Gravity.END
+                        setTextColor(ui.recovery)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                }
+                addView(topRow)
+
+                // Row 2: Crisp pixel item icon (dedicated center zone — zero overlap at any font scale!)
+                val icon = ui.pixelIcon(item.iconAsset, 28).apply {
+                    layoutParams = LinearLayout.LayoutParams(ui.dp(28), ui.dp(28)).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        topMargin = ui.dp(2)
+                        bottomMargin = ui.dp(2)
+                    }
                 }
                 addView(icon)
 
-                // Top-left category / quest badge
-                if (slot.isQuestProtected) {
+                // Row 3: Short tag + Stack counter badge
+                val bottomRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
                     addView(TextView(context).apply {
-                        text = "★"
-                        setTextColor(ui.amber)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                        text = shortItemTag(item)
+                        setTextColor(ui.paper)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            marginEnd = ui.dp(2)
+                        }
+                    })
+                    val stackColor = if (slot.isFullStack) ui.amber else ui.paper
+                    addView(TextView(context).apply {
+                        text = "×${slot.quantity}"
+                        setTextColor(stackColor)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                         setTypeface(null, Typeface.BOLD)
-                        layoutParams = FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.WRAP_CONTENT,
-                            FrameLayout.LayoutParams.WRAP_CONTENT,
-                            Gravity.TOP or Gravity.START
-                        )
+                        maxLines = 1
+                        background = ui.roundedBox(Color.parseColor("#CC102927"), null, radiusDp = 4, strokeWidthDp = 0)
+                        setPadding(ui.dp(3), 0, ui.dp(3), 0)
                     })
                 }
-
-                // Top-right stack weight
-                addView(TextView(context).apply {
-                    text = "${GameClock.formatWeightHalfLb(slot.weightHalfLb)}lb"
-                    setTextColor(ui.recovery)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-                    maxLines = 1
-                    layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.TOP or Gravity.END
-                    )
-                })
-
-                // Bottom-left short item name hint
-                addView(TextView(context).apply {
-                    text = shortItemTag(item)
-                    setTextColor(ui.paper)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.BOTTOM or Gravity.START
-                    )
-                })
-
-                // Bottom-right stack counter pill
-                val stackColor = if (slot.isFullStack) ui.amber else ui.paper
-                addView(TextView(context).apply {
-                    text = "×${slot.quantity}"
-                    setTextColor(stackColor)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                    setTypeface(null, Typeface.BOLD)
-                    background = ui.roundedBox(Color.parseColor("#CC102927"), null, radiusDp = 4, strokeWidthDp = 0)
-                    setPadding(ui.dp(3), 0, ui.dp(3), 0)
-                    layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.BOTTOM or Gravity.END
-                    )
-                })
+                addView(bottomRow)
             } else {
-                // Empty slot subtle cue
+                // Empty slot centered cue
+                gravity = Gravity.CENTER
                 addView(TextView(context).apply {
                     text = "·"
                     setTextColor(ui.borderDim)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-                    layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.CENTER
-                    )
                 })
             }
 
@@ -769,18 +825,19 @@ object MapAndPackScreenBuilder {
                     ellipsize = TextUtils.TruncateAt.END
                 })
             })
-            val protPill = if (selectedSlot.isQuestProtected) {
-                ui.pillBadge("★ Quest Safe", ui.deepSlot, ui.amber, ui.amber)
-            } else if (packUi.storageTab == PackStorageTab.STASH) {
-                ui.pillBadge("Safe in Stash", ui.deepSlot, ui.recovery, ui.borderDim)
-            } else {
-                ui.pillBadge("Stack ${selectedSlot.quantity}/${selectedSlot.maxStack}", ui.deepSlot, ui.paper, ui.borderDim)
+            val protPill = when {
+                selectedSlot.isQuestProtected ->
+                    ui.pillBadge("★ Quest ${selectedSlot.quantity}/${selectedSlot.maxStack}", ui.deepSlot, ui.amber, ui.amber)
+                packUi.storageTab == PackStorageTab.STASH ->
+                    ui.pillBadge("Stash ${selectedSlot.quantity}/${selectedSlot.maxStack}", ui.deepSlot, ui.recovery, ui.borderDim)
+                else ->
+                    ui.pillBadge("Stack ${selectedSlot.quantity}/${selectedSlot.maxStack}", ui.deepSlot, ui.paper, ui.borderDim)
             }
             addView(protPill)
         }
         addView(header)
 
-        // 4-Cell Stat Strip (Unit Wt | Stack Wt | In Pack | In Stash)
+        // 4-Cell Stat Strip (Unit Wt | Stack Wt | Max Stack | Owned)
         val statStrip = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             background = ui.roundedBox(ui.deepSlot, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
@@ -793,8 +850,8 @@ object MapAndPackScreenBuilder {
             val stats = listOf(
                 "Unit Wt" to "$unitW lb",
                 "Stack Wt" to "$stackW lb",
-                "In Pack" to "×$totalInPack",
-                "In Stash" to "×$totalInStash"
+                "Stack Cap" to "×${item.maxStack}/slot",
+                "Pack/Stash" to "$totalInPack / $totalInStash"
             )
             stats.forEach { (k, v) ->
                 addView(LinearLayout(context).apply {
@@ -804,24 +861,27 @@ object MapAndPackScreenBuilder {
                     addView(TextView(context).apply {
                         text = k
                         setTextColor(ui.moss)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
                         maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
                     })
                     addView(TextView(context).apply {
                         text = v
                         setTextColor(ui.paper)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                         setTypeface(null, Typeface.BOLD)
                         maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
                     })
                 })
             }
         }
         addView(statStrip)
 
-        // Description + Use/Source Hint
+        // Description + Use & Source Hints
         addView(ui.smallText(item.description, ui.paper))
         addView(ui.smallText("Use: ${item.usageHint}", ui.recovery))
+        addView(ui.smallText("Where: ${item.sourceHint}", ui.moss))
 
         // Context Action Buttons (Bulk + Single — NO tapping 1-by-1!)
         if (item == ItemId.RATION && (packUi.storageTab == PackStorageTab.BACKPACK || state.location == LocationId.GARAGE)) {
@@ -873,10 +933,10 @@ object MapAndPackScreenBuilder {
                     compact = true
                 ) { cb.onLoadFromStash(item, 1) }
 
-                val rightBtn = if (totalInStash > 1) {
+                val rightBtn = if (totalInStash > 1 && maxFit > 1) {
                     ui.primaryButton(
-                        if (maxFit > 0) "Pack Max (×$maxFit)" else "No Space",
-                        enabled = maxFit > 0,
+                        "Pack Max (×$maxFit)",
+                        enabled = true,
                         compact = true
                     ) { cb.onLoadFromStash(item, maxFit) }
                 } else null

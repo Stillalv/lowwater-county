@@ -7,6 +7,8 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.lowwatercounty.game.media.PixelAssetStore
@@ -73,130 +75,166 @@ object LocationScreenBuilder {
     )
 
     /**
-     * Compact right-rail (or narrow-screen horizontal strip) placed alongside the pixel scene:
-     * gives instant 1-tap access to Residents present here + Radio / Go Home with ZERO scrolling!
+     * Compact horizontal resident & quick-action bar directly under the pixel scene:
+     * displays ALL residents currently here (1–3 NPCs with zero clipping at any font scale)
+     * alongside a pinned 1-tap Radio (Garage) or Go Home (away) button.
      */
     fun buildSceneQuickRail(
         context: Context,
         ui: UiKit,
         state: GameState,
-        horizontalStrip: Boolean,
         cb: Callbacks
     ): View {
         val residents = GameRules.residentsAt(state, state.location)
-        val container = LinearLayout(context).apply {
-            orientation = if (horizontalStrip) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        // Card 1: Residents here
-        val residentCard = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
+        val bar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = ui.roundedBox(ui.panelPine, ui.borderDim, radiusDp = 8, strokeWidthDp = 1)
-            setPadding(ui.dp(7), ui.dp(6), ui.dp(7), ui.dp(6))
-            layoutParams = if (horizontalStrip) {
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f).apply {
-                    marginEnd = ui.dp(6)
-                }
-            } else {
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.35f).apply {
-                    bottomMargin = ui.dp(6)
-                }
-            }
+            setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(5))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = ui.dp(6) }
+        }
 
-            addView(TextView(context).apply {
-                text = if (residents.isEmpty()) "RESIDENTS" else "TALK HERE"
-                setTextColor(ui.amber)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-                setTypeface(null, Typeface.BOLD)
-                maxLines = 1
-            })
-
-            if (residents.isEmpty()) {
-                addView(TextView(context).apply {
-                    text = "Nobody around"
-                    setTextColor(ui.moss)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                    setPadding(0, ui.dp(3), 0, 0)
-                })
-            } else {
-                for (npc in residents) {
-                    val trust = state.npcTrust[npc] ?: 0
-                    val expr = when {
-                        trust >= 1 -> "relieved"
-                        trust <= -1 -> "guarded"
-                        else -> "neutral"
-                    }
-                    val firstName = npc.displayName.substringBefore(' ')
-                    val npcChip = LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        background = ui.rippleBox(ui.cardDark, ui.moss, radiusDp = 6, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
-                        setPadding(ui.dp(5), ui.dp(4), ui.dp(6), ui.dp(4))
-                        layoutParams = LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT
-                        ).apply { topMargin = ui.dp(4) }
-                        addView(ui.pixelIcon(npc.portraitAsset(expr), 24, "${npc.displayName} portrait").apply {
-                            (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(5)
-                        })
-                        addView(TextView(context).apply {
-                            text = "$firstName ›"
-                            setTextColor(ui.paper)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                            setTypeface(null, Typeface.BOLD)
-                            maxLines = 1
-                            ellipsize = TextUtils.TruncateAt.END
-                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                        })
-                        setOnClickListener {
-                            ui.haptic(it)
-                            cb.onOpenDialogue(npc)
-                        }
-                    }
-                    addView(npcChip)
-                }
+        val npcScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = true
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = ui.dp(6)
             }
         }
-        container.addView(residentCard)
+        val npcRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
 
-        // Card 2: Quick Context Action (Radio at Garage, Go Home elsewhere)
-        val quickCard: View = if (state.location == LocationId.GARAGE) {
+        if (residents.isEmpty()) {
+            npcRow.addView(TextView(context).apply {
+                text = "Nobody around right now"
+                setTextColor(ui.moss)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6))
+            })
+        } else {
+            residents.forEachIndexed { idx, npc ->
+                val trust = state.npcTrust[npc] ?: 0
+                val expr = when {
+                    trust >= 1 -> "relieved"
+                    trust <= -1 -> "guarded"
+                    else -> "neutral"
+                }
+                val firstName = npc.displayName.substringBefore(' ')
+                val npcChip = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = ui.dp(40)
+                    background = ui.rippleBox(ui.cardDark, ui.moss, radiusDp = 7, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
+                    setPadding(ui.dp(6), ui.dp(5), ui.dp(8), ui.dp(5))
+                    contentDescription = "Talk to ${npc.displayName}"
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        if (idx > 0) marginStart = ui.dp(5)
+                    }
+                    addView(ui.pixelIcon(npc.portraitAsset(expr), 22).apply {
+                        (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(5)
+                    })
+                    addView(TextView(context).apply {
+                        text = "$firstName ›"
+                        setTextColor(ui.paper)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                        setTypeface(null, Typeface.BOLD)
+                        maxLines = 1
+                    })
+                    setOnClickListener {
+                        ui.haptic(it)
+                        cb.onOpenDialogue(npc)
+                    }
+                }
+                npcRow.addView(npcChip)
+            }
+        }
+        npcScroll.addView(npcRow)
+        bar.addView(npcScroll)
+
+        // Pinned Quick Action Chip (Radio at Garage, Go Home elsewhere)
+        val quickBtn: View = if (state.location == LocationId.GARAGE) {
             val activeEv = GameRules.activeEvent(state)
             val unheard = "tutorial.radio_heard" !in state.flags
             val highlight = unheard || activeEv != null
-            ui.actionTile(
-                iconAsset = "runtime/ui/ic_radio_24.png",
-                title = "Radio",
-                subtitle = when {
-                    unheard -> "Blinking!"
-                    activeEv != null -> activeEv.title
-                    else -> "Check news"
-                },
-                highlight = highlight,
-                enabled = true
-            ) { cb.onListenRadio() }
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                minimumHeight = ui.dp(40)
+                background = ui.rippleBox(
+                    if (highlight) ui.amber else ui.cardDark,
+                    if (highlight) ui.amber else ui.moss,
+                    radiusDp = 7,
+                    strokeWidthDp = 1,
+                    rippleColor = if (highlight) Color.parseColor("#33102927") else ui.rippleAmber
+                )
+                setPadding(ui.dp(8), ui.dp(5), ui.dp(9), ui.dp(5))
+                contentDescription = "Listen to workbench radio"
+                addView(ui.pixelIcon("runtime/ui/ic_radio_24.png", 18).apply {
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+                })
+                addView(TextView(context).apply {
+                    text = if (unheard) "Radio!" else "Radio"
+                    setTextColor(if (highlight) ui.riverInk else ui.paper)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                    setTypeface(null, Typeface.BOLD)
+                    maxLines = 1
+                })
+                setOnClickListener {
+                    ui.haptic(it)
+                    cb.onListenRadio()
+                }
+            }
         } else {
             val homePlan = GameRules.walkPlan(state, LocationId.GARAGE)
             val canHome = state.stamina >= homePlan.totalStamina && state.health > 0 &&
                 state.pendingConflict == null && !state.pendingShareDecision
-            ui.actionTile(
-                iconAsset = "runtime/ui/ic_base_24.png",
-                title = "Go Home",
-                subtitle = "${homePlan.totalMinutes}m · ${homePlan.totalStamina}⚡",
-                highlight = false,
-                enabled = canHome
-            ) { cb.onReturnHome() }
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                minimumHeight = ui.dp(40)
+                isEnabled = canHome
+                isClickable = canHome
+                background = if (canHome) {
+                    ui.rippleBox(ui.cardDark, ui.moss, radiusDp = 7, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
+                } else {
+                    ui.roundedBox(ui.disabledBg, ui.borderDim, radiusDp = 7, strokeWidthDp = 1)
+                }
+                setPadding(ui.dp(8), ui.dp(5), ui.dp(9), ui.dp(5))
+                contentDescription = "Walk home to Mercer Garage (${homePlan.totalMinutes} minutes)"
+                addView(ui.pixelIcon("runtime/ui/ic_base_24.png", 18).apply {
+                    alpha = if (canHome) 1f else 0.45f
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+                })
+                addView(TextView(context).apply {
+                    text = "Home ${homePlan.totalMinutes}m"
+                    setTextColor(if (canHome) ui.paper else ui.disabledText)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    setTypeface(null, Typeface.BOLD)
+                    maxLines = 1
+                })
+                if (canHome) {
+                    setOnClickListener {
+                        ui.haptic(it)
+                        cb.onReturnHome()
+                    }
+                }
+            }
         }
-        quickCard.layoutParams = if (horizontalStrip) {
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-        } else {
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-        }
-        container.addView(quickCard)
+        bar.addView(quickBtn)
 
-        return container
+        return bar
     }
 
     fun buildLocationActions(
@@ -344,9 +382,8 @@ object LocationScreenBuilder {
 
         // Smart 1-tap contextual banner right under home buttons!
         val gardenReadyToBuild = FacilityId.GARDEN_BED !in state.facilities &&
-            GameRules.stashStockOf(state, ItemId.LUMBER) >= 2 &&
-            GameRules.stashStockOf(state, ItemId.SCRAP) >= 1 &&
-            state.cash >= 5
+            (isFacilityReadyFromStash(state, FacilityId.GARDEN_BED) ||
+                GameRules.canBuildFacilityAfterUnload(state, FacilityId.GARDEN_BED))
 
         when {
             gardenReadyToBuild -> {
@@ -395,19 +432,33 @@ object LocationScreenBuilder {
         cb: Callbacks,
         root: LinearLayout
     ) {
-        // Horizontal 5-pill facility picker — zero scrolling to inspect all 5 garage builds!
-        val pickerRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
+        // Scroll-safe 5-pill facility picker — fills width evenly on standard screens, scrolls cleanly at 320dp/200% font!
+        val pickerScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = true
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = ui.dp(6) }
         }
+        val pickerRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
         facilities.forEachIndexed { idx, fac ->
             val selected = areaUi.selectedFacility == fac
             val built = fac in state.facilities
-            val canBuildNow = !built && isFacilityReadyFromStash(state, fac)
-            val canUnloadBuild = !built && !canBuildNow && GameRules.canBuildFacilityAfterUnload(state, fac)
+            val canBuildNow = !built && (
+                isFacilityReadyFromStash(state, fac) ||
+                    (fac == FacilityId.FIELD_CART && isFacilityReadyFromStash(state, fac, useJune = true))
+                )
+            val canUnloadBuild = !built && !canBuildNow && (
+                GameRules.canBuildFacilityAfterUnload(state, fac) ||
+                    (fac == FacilityId.FIELD_CART && GameRules.canBuildFacilityAfterUnload(state, fac, useJuneService = true))
+                )
             val shortLabel = when (fac) {
                 FacilityId.GARDEN_BED -> "Garden"
                 FacilityId.WORKBENCH -> "Bench"
@@ -425,7 +476,6 @@ object LocationScreenBuilder {
                 text = if (mark.isNotEmpty()) "$shortLabel$mark" else shortLabel
                 gravity = Gravity.CENTER
                 maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
                 setTextColor(
                     when {
                         selected -> ui.riverInk
@@ -437,7 +487,8 @@ object LocationScreenBuilder {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 setTypeface(null, Typeface.BOLD)
                 minHeight = ui.dp(38)
-                setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6))
+                minWidth = ui.dp(60)
+                setPadding(ui.dp(7), ui.dp(6), ui.dp(7), ui.dp(6))
                 background = ui.rippleBox(
                     if (selected) ui.amber else ui.cardDark,
                     when {
@@ -449,7 +500,11 @@ object LocationScreenBuilder {
                     radiusDp = 7,
                     strokeWidthDp = if (selected) 2 else 1
                 )
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                ).apply {
                     if (idx > 0) marginStart = ui.dp(4)
                 }
                 setOnClickListener {
@@ -459,7 +514,8 @@ object LocationScreenBuilder {
             }
             pickerRow.addView(pill)
         }
-        root.addView(pickerRow)
+        pickerScroll.addView(pickerRow)
+        root.addView(pickerScroll)
 
         // Single Selected Facility Blueprint Card
         val fac = areaUi.selectedFacility.takeIf { it in facilities } ?: FacilityId.GARDEN_BED
@@ -537,6 +593,9 @@ object LocationScreenBuilder {
 
                 if (mechRank < 2) {
                     addView(ui.smallText("Requires Mechanics Rank 2 (have $mechRank), OR pay June +$5 ($20 total) at Trust +1.", ui.recovery))
+                    if (juneReady && state.cash in fac.cashCost until 20) {
+                        missing.add("Need $${20 - state.cash} more for June's $20 assembly")
+                    }
                 }
                 if (missing.isNotEmpty() && !soloUnloadBuild && !juneUnloadBuild) {
                     addView(ui.smallText("Missing: ${missing.joinToString("; ")}.", ui.alert))
@@ -766,52 +825,87 @@ object LocationScreenBuilder {
         cb: Callbacks,
         root: LinearLayout
     ) {
-        // 3-Column Buy Grid
-        val buyRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = ui.dp(6) }
-        }
+        // 3-Column Buy Grid (uses vertical compactGridTile so narrow 320–360dp columns never truncate!)
         val buyables = listOf(ItemId.SEED_PACKET, ItemId.RATION, ItemId.PUMP_BEARING)
-        buyables.forEachIndexed { idx, item ->
-            val price = item.buyPrice ?: 0
-            val w = GameClock.formatWeightHalfLb(item.weightHalfLb)
-            val fits = GameRules.canFitInPack(state, item, 1)
-            val canAfford = staffed && state.cash >= price && fits
-            val sub = when {
-                !staffed -> "$$price · Closed"
-                state.cash < price -> "$$price · Low $"
-                !fits -> "$$price · Pack full"
-                else -> "$$price · +$w lb"
+        val useVerticalStack = ui.fontScale() >= 1.5f
+        if (useVerticalStack) {
+            for (item in buyables) {
+                val price = item.buyPrice ?: 0
+                val w = GameClock.formatWeightHalfLb(item.weightHalfLb)
+                val fits = GameRules.canFitInPack(state, item, 1)
+                val canAfford = staffed && state.cash >= price && fits
+                val sub = when {
+                    !staffed -> "$$price · Closed"
+                    state.cash < price -> "$$price · Low $"
+                    !fits -> "$$price · Pack full"
+                    else -> "$$price · +$w lb"
+                }
+                root.addView(ui.actionTile(
+                    iconAsset = item.iconAsset,
+                    title = item.displayName,
+                    subtitle = sub,
+                    highlight = item == ItemId.PUMP_BEARING && !GameRules.isPumpRepaired(state) && canAfford,
+                    enabled = canAfford
+                ) { cb.onBuyMarket(item, 1) }.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = ui.dp(5) }
+                })
             }
-            val tile = ui.actionTile(
-                iconAsset = item.iconAsset,
-                title = when (item) {
-                    ItemId.SEED_PACKET -> "Seeds"
-                    ItemId.RATION -> "Ration"
-                    ItemId.PUMP_BEARING -> "Bearing"
-                    else -> item.displayName
-                },
-                subtitle = sub,
-                highlight = item == ItemId.PUMP_BEARING && !GameRules.isPumpRepaired(state) && canAfford,
-                enabled = canAfford
-            ) { cb.onBuyMarket(item, 1) }
-            tile.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                if (idx > 0) marginStart = ui.dp(5)
+        } else {
+            val buyRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = ui.dp(6) }
             }
-            buyRow.addView(tile)
+            buyables.forEachIndexed { idx, item ->
+                val price = item.buyPrice ?: 0
+                val w = GameClock.formatWeightHalfLb(item.weightHalfLb)
+                val fits = GameRules.canFitInPack(state, item, 1)
+                val canAfford = staffed && state.cash >= price && fits
+                val sub = when {
+                    !staffed -> "$$price · Closed"
+                    state.cash < price -> "$$price · Low $"
+                    !fits -> "$$price · Full"
+                    else -> "$$price · ${w}lb"
+                }
+                val tile = ui.compactGridTile(
+                    iconAsset = item.iconAsset,
+                    title = when (item) {
+                        ItemId.SEED_PACKET -> "Seeds"
+                        ItemId.RATION -> "Ration"
+                        ItemId.PUMP_BEARING -> "Bearing"
+                        else -> item.displayName
+                    },
+                    subtitle = sub,
+                    highlight = item == ItemId.PUMP_BEARING && !GameRules.isPumpRepaired(state) && canAfford,
+                    enabled = canAfford
+                ) { cb.onBuyMarket(item, 1) }
+                tile.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    if (idx > 0) marginStart = ui.dp(5)
+                }
+                buyRow.addView(tile)
+            }
+            root.addView(buyRow)
         }
-        root.addView(buyRow)
 
         // Barter + First Aid side-by-side
         val produce = state.pack[ItemId.PRODUCE] ?: 0
+        val canBarter = staffed && GameRules.canExchangeProduceForRation(state)
+        val barterSub = when {
+            !staffed -> "Wait for Mae"
+            produce <= 0 -> "Need Produce in pack"
+            !canBarter -> "Free 1 pack slot"
+            else -> "Have $produce in pack"
+        }
         val barterTile = ui.actionTile(
             iconAsset = "runtime/items/item_produce_32.png",
             title = "1 Produce → Ration",
-            subtitle = if (staffed) "Have $produce in pack" else "Wait for Mae",
-            enabled = staffed && produce > 0
+            subtitle = barterSub,
+            enabled = canBarter
         ) { cb.onExchangeProduce() }
 
         val freeAid = "mae.free_aid_available" in state.flags
@@ -950,41 +1044,66 @@ object LocationScreenBuilder {
             addView(ui.progressBar(ratio, barColor, heightDp = 6))
             addView(ui.spacer(6))
 
-            // 3-Column Guaranteed Gather Grid (all visible at once!)
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                )
-            }
+            // 3-Column Guaranteed Gather Grid (centered vertical tiles so titles never clip on 320–360dp phones!)
             val options = listOf(
                 Triple(ItemId.LUMBER, "Lumber ×2", "+4 lb"),
                 Triple(ItemId.SCRAP, "Scrap ×2", "+2 lb"),
                 Triple(ItemId.STONE, "Stone ×2", "+6 lb")
             )
-            options.forEachIndexed { idx, (item, title, wt) ->
-                val fits = GameRules.canFitInPack(state, item, 2)
-                val stamOk = state.stamina >= cost
-                val canDo = fits && stamOk
-                val sub = when {
-                    !stamOk -> "Need $cost⚡"
-                    !fits -> "Pack full"
-                    else -> "$wt · $cost⚡"
+            if (ui.fontScale() >= 1.5f) {
+                for ((item, title, wt) in options) {
+                    val fits = GameRules.canFitInPack(state, item, 2)
+                    val stamOk = state.stamina >= cost
+                    val canDo = fits && stamOk
+                    val sub = when {
+                        !stamOk -> "Need $cost⚡"
+                        !fits -> "Pack full"
+                        else -> "$wt · 30m · $cost⚡"
+                    }
+                    addView(ui.actionTile(
+                        iconAsset = item.iconAsset,
+                        title = title,
+                        subtitle = sub,
+                        highlight = false,
+                        enabled = canDo
+                    ) { cb.onMineQuarry(item) }.apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = ui.dp(5) }
+                    })
                 }
-                val tile = ui.actionTile(
-                    iconAsset = item.iconAsset,
-                    title = title,
-                    subtitle = sub,
-                    highlight = false,
-                    enabled = canDo
-                ) { cb.onMineQuarry(item) }
-                tile.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                    if (idx > 0) marginStart = ui.dp(5)
+            } else {
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
                 }
-                row.addView(tile)
+                options.forEachIndexed { idx, (item, title, wt) ->
+                    val fits = GameRules.canFitInPack(state, item, 2)
+                    val stamOk = state.stamina >= cost
+                    val canDo = fits && stamOk
+                    val sub = when {
+                        !stamOk -> "Need $cost⚡"
+                        !fits -> "Pack full"
+                        else -> "$wt · $cost⚡"
+                    }
+                    val tile = ui.compactGridTile(
+                        iconAsset = item.iconAsset,
+                        title = title,
+                        subtitle = sub,
+                        highlight = false,
+                        enabled = canDo
+                    ) { cb.onMineQuarry(item) }
+                    tile.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                        if (idx > 0) marginStart = ui.dp(5)
+                    }
+                    row.addView(tile)
+                }
+                addView(row)
             }
-            addView(row)
         })
     }
 
@@ -1302,8 +1421,15 @@ object LocationScreenBuilder {
                             ellipsize = TextUtils.TruncateAt.END
                         })
                         addView(TextView(context).apply {
-                            text = "+$addW lb (${GameClock.formatWeightHalfLb(item.weightHalfLb)}lb ea)"
-                            setTextColor(ui.recovery)
+                            val blockReason = if (maxFit == 0) {
+                                GameRules.packFitFailureReason(state, item, 1)
+                            } else null
+                            text = if (blockReason != null) {
+                                "+$addW lb · $blockReason"
+                            } else {
+                                "+$addW lb (${GameClock.formatWeightHalfLb(item.weightHalfLb)}lb ea)"
+                            }
+                            setTextColor(if (blockReason != null) ui.alert else ui.recovery)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                         })
                     })

@@ -9,6 +9,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -195,6 +196,17 @@ class UiKit(
         }
     }
 
+    private fun guardedClick(debounceMs: Long = 150L, onClick: () -> Unit): View.OnClickListener {
+        var lastClickMs = 0L
+        return View.OnClickListener { v ->
+            val now = SystemClock.elapsedRealtime()
+            if (lastClickMs != 0L && now - lastClickMs < debounceMs) return@OnClickListener
+            lastClickMs = now
+            haptic(v)
+            onClick()
+        }
+    }
+
     fun primaryButton(label: String, enabled: Boolean = true, compact: Boolean = false, onClick: () -> Unit): Button {
         return Button(context).apply {
             text = label
@@ -217,10 +229,7 @@ class UiKit(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(5) }
-            setOnClickListener {
-                haptic(it)
-                onClick()
-            }
+            setOnClickListener(guardedClick(onClick = onClick))
         }
     }
 
@@ -246,10 +255,7 @@ class UiKit(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(5) }
-            setOnClickListener {
-                haptic(it)
-                onClick()
-            }
+            setOnClickListener(guardedClick(onClick = onClick))
         }
     }
 
@@ -331,10 +337,95 @@ class UiKit(
             }
 
             if (enabled) {
-                setOnClickListener {
-                    haptic(it)
-                    onClick()
+                setOnClickListener(guardedClick(onClick = onClick))
+            }
+        }
+    }
+
+    /**
+     * Vertical centered tile for 3-column Quarry Gather and Market Buy grids:
+     * places icon above title so narrow 320dp–360dp columns never truncate labels.
+     */
+    fun compactGridTile(
+        iconAsset: String,
+        title: String,
+        subtitle: String,
+        highlight: Boolean = false,
+        enabled: Boolean = true,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val fill = when {
+            !enabled -> disabledBg
+            highlight -> amber
+            else -> cardDark
+        }
+        val stroke = when {
+            !enabled -> borderDim
+            highlight -> amber
+            else -> moss
+        }
+        val titleColor = when {
+            !enabled -> disabledText
+            highlight -> riverInk
+            else -> paper
+        }
+        val subColor = when {
+            !enabled -> disabledText
+            highlight -> Color.parseColor("#213D39")
+            else -> recovery
+        }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            isClickable = enabled
+            isFocusable = enabled
+            isEnabled = enabled
+            minimumHeight = dp(72)
+            background = if (enabled) {
+                rippleBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1, rippleColor = if (highlight) Color.parseColor("#33102927") else rippleAmber)
+            } else {
+                roundedBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1)
+            }
+            setPadding(dp(6), dp(7), dp(6), dp(7))
+
+            addView(pixelIcon(iconAsset, 26).apply {
+                alpha = if (enabled) 1f else 0.45f
+                (layoutParams as LinearLayout.LayoutParams).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    bottomMargin = dp(3)
                 }
+            })
+            addView(TextView(context).apply {
+                text = title
+                gravity = Gravity.CENTER
+                setTextColor(titleColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTypeface(null, Typeface.BOLD)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            })
+            if (subtitle.isNotBlank()) {
+                addView(TextView(context).apply {
+                    text = subtitle
+                    gravity = Gravity.CENTER
+                    setTextColor(subColor)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(0, dp(2), 0, 0)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                })
+            }
+
+            if (enabled) {
+                setOnClickListener(guardedClick(onClick = onClick))
             }
         }
     }

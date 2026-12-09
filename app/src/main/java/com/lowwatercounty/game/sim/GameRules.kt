@@ -107,6 +107,26 @@ object GameRules {
     fun isPackOverCapacity(state: GameState): Boolean =
         packWeightHalfLb(state) > packLimitHalfLb(state) || packSlotsUsed(state) > packSlotLimit(state)
 
+    fun exchangeProduceFailureReason(state: GameState): String? {
+        val produce = state.pack[ItemId.PRODUCE] ?: 0
+        if (produce <= 0) {
+            return "Bring at least 1 Produce in your pack to exchange for 1 Ration."
+        }
+        val oldSlots = packSlotsUsed(state)
+        val afterPack = state.pack.toMutableMap()
+        if (produce <= 1) afterPack.remove(ItemId.PRODUCE) else afterPack[ItemId.PRODUCE] = produce - 1
+        afterPack[ItemId.RATION] = (afterPack[ItemId.RATION] ?: 0) + 1
+        val newSlots = afterPack.entries.sumOf { (item, qty) -> slotsRequiredForQuantity(item, qty) }
+        val slotLimit = packSlotLimit(state)
+        if (newSlots > slotLimit && newSlots > oldSlots) {
+            return "Needs 1 free backpack slot for Ration while keeping remaining Produce ($newSlots/$slotLimit slots). Free a slot first."
+        }
+        return null
+    }
+
+    fun canExchangeProduceForRation(state: GameState): Boolean =
+        exchangeProduceFailureReason(state) == null
+
     fun buildPackGridSlots(
         state: GameState,
         sortByWeightDesc: Boolean = false,

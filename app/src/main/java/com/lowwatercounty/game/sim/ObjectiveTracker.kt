@@ -130,9 +130,11 @@ object ObjectiveTracker {
         )
 
         // 4. Obtain Pump Bearing
+        val bearingInStash = ItemId.PUMP_BEARING in state.questStash || (state.stash[ItemId.PUMP_BEARING] ?: 0) > 0
         val bearingProgress = when {
             pumpDone -> "Installed in Pump"
-            hasBearing -> "In inventory (unload to Garage Stash)"
+            bearingInStash -> "Stored in Garage Stash"
+            hasBearing -> "In Pack — unload at Mercer Garage"
             GameRules.isLowWaterOpen(state) -> "Low Water OPEN! Boxcar closes at 12:00 PM"
             else -> "Next Low Water at Rail Yard, or buy at Market ($12)"
         }
@@ -245,10 +247,14 @@ object ObjectiveTracker {
 
     fun currentObjective(state: GameState): ObjectiveStep {
         val list = milestones(state)
-        // Prefer urgent Low Water bearing step while Low Water is open on Day 1+ if radio already heard
+        // Prefer urgent Low Water bearing step while Low Water is open and reachable in time
         val radioDone = "tutorial.radio_heard" in state.flags
-        if (radioDone && GameRules.isLowWaterOpen(state) && !hasPumpBearingOwned(state) && state.minuteOfDay <= 11 * 60 + 20) {
-            list.firstOrNull { it.id == "pump_bearing" && it.status == ObjectiveStatus.ACTIVE }?.let { return it }
+        if (radioDone && GameRules.isLowWaterOpen(state) && !hasPumpBearingOwned(state)) {
+            val plan = GameRules.walkPlan(state, LocationId.RAIL_YARD)
+            val finishMin = state.minuteOfDay + plan.totalMinutes + 15
+            if (finishMin <= EventId.LOW_WATER.closeMinute) {
+                list.firstOrNull { it.id == "pump_bearing" && it.status == ObjectiveStatus.ACTIVE }?.let { return it }
+            }
         }
         return list.firstOrNull { it.status == ObjectiveStatus.ACTIVE } ?: list.last()
     }
