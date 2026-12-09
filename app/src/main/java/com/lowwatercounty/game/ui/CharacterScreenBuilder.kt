@@ -214,8 +214,9 @@ object CharacterScreenBuilder {
     private fun currentSkillEffect(skill: SkillId, rank: Int): String = when (skill) {
         SkillId.STRENGTH -> {
             val baseLb = 16 + 4 * (rank - 1)
+            val baseSlots = 8 + 2 * (rank - 1)
             val odds = when (rank) { 1 -> 50; 2 -> 65; else -> 80 }
-            "Current: Base pack limit $baseLb lb; Push Back odds $odds%."
+            "Current: Base pack limit $baseLb lb ($baseSlots slots); Push Back odds $odds%."
         }
         SkillId.MECHANICS -> when (rank) {
             1 -> "Current: Basic repairs. Field Cart needs Rank 2 or June's help."
@@ -232,8 +233,9 @@ object CharacterScreenBuilder {
     private fun nextSkillPreview(skill: SkillId, nextRank: Int): String = when (skill) {
         SkillId.STRENGTH -> {
             val baseLb = 16 + 4 * (nextRank - 1)
+            val baseSlots = 8 + 2 * (nextRank - 1)
             val odds = if (nextRank == 2) 65 else 80
-            "Raises base pack limit to $baseLb lb and Push Back odds to $odds%."
+            "Raises base pack limit to $baseLb lb ($baseSlots slots) and Push Back odds to $odds%."
         }
         SkillId.MECHANICS -> if (nextRank == 2) {
             "Unlocks solo Field Cart assembly at Mercer Garage."

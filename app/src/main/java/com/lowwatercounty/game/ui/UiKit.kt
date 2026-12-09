@@ -1,14 +1,21 @@
 package com.lowwatercounty.game.ui
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.text.TextUtils
 import android.util.TypedValue
-import android.view.ContextThemeWrapper
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -31,98 +38,377 @@ class UiKit(
     val alert = ContextCompat.getColor(context, R.color.lc_alert)
     val recovery = ContextCompat.getColor(context, R.color.lc_recovery)
 
+    val deepSlot = Color.parseColor("#0D211F")
+    val cardDark = Color.parseColor("#132E2B")
+    val borderDim = Color.parseColor("#3A5B52")
+    val disabledBg = Color.parseColor("#142A27")
+    val disabledText = Color.parseColor("#6D877E")
+    val rippleAmber = Color.parseColor("#44FFC45C")
+    val rippleLight = Color.parseColor("#33F4EBD4")
+
     fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), context.resources.displayMetrics).toInt()
 
-    fun panel(): LinearLayout = LinearLayout(context).apply {
+    fun screenWidthDp(): Float =
+        context.resources.displayMetrics.widthPixels / context.resources.displayMetrics.density
+
+    fun screenHeightDp(): Float =
+        context.resources.displayMetrics.heightPixels / context.resources.displayMetrics.density
+
+    fun fontScale(): Float = context.resources.configuration.fontScale
+
+    fun haptic(view: View) {
+        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+    }
+
+    fun roundedBox(
+        fillColor: Int,
+        strokeColor: Int? = null,
+        radiusDp: Int = 8,
+        strokeWidthDp: Int = 1
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(radiusDp).toFloat()
+        setColor(fillColor)
+        if (strokeColor != null && strokeWidthDp > 0) {
+            setStroke(dp(strokeWidthDp).coerceAtLeast(1), strokeColor)
+        }
+    }
+
+    fun rippleBox(
+        fillColor: Int,
+        strokeColor: Int? = null,
+        radiusDp: Int = 8,
+        strokeWidthDp: Int = 1,
+        rippleColor: Int = rippleLight
+    ): Drawable {
+        val content = roundedBox(fillColor, strokeColor, radiusDp, strokeWidthDp)
+        val mask = roundedBox(Color.WHITE, null, radiusDp, 0)
+        return RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask)
+    }
+
+    fun panel(paddingH: Int = 12, paddingV: Int = 10, bottomMarginDp: Int = 8): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBox(panelPine, borderDim, radiusDp = 8, strokeWidthDp = 1)
+            setPadding(dp(paddingH), dp(paddingV), dp(paddingH), dp(paddingV))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(bottomMarginDp)
+            }
+        }
+
+    fun subCard(
+        fillColor: Int = cardDark,
+        strokeColor: Int = borderDim,
+        paddingH: Int = 10,
+        paddingV: Int = 8,
+        bottomMarginDp: Int = 6
+    ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        background = ContextCompat.getDrawable(context, R.drawable.lc_panel)
-        setPadding(dp(14), dp(12), dp(14), dp(12))
+        background = roundedBox(fillColor, strokeColor, radiusDp = 6, strokeWidthDp = 1)
+        setPadding(dp(paddingH), dp(paddingV), dp(paddingH), dp(paddingV))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply {
-            bottomMargin = dp(10)
+            bottomMargin = dp(bottomMarginDp)
         }
     }
 
-    fun titleText(text: String, color: Int = paper): TextView = TextView(context).apply {
+    fun titleText(text: String, color: Int = paper, sizeSp: Float = 18f): TextView = TextView(context).apply {
         this.text = text
         setTextColor(color)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
         setTypeface(null, Typeface.BOLD)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(4) }
+        ).apply { bottomMargin = dp(3) }
     }
 
-    fun sectionHeader(text: String): TextView = TextView(context).apply {
+    fun sectionHeader(text: String, color: Int = amber): TextView = TextView(context).apply {
         this.text = text.uppercase(java.util.Locale.US)
-        setTextColor(amber)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTextColor(color)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
         setTypeface(null, Typeface.BOLD)
         letterSpacing = 0.06f
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply {
-            topMargin = dp(4)
-            bottomMargin = dp(6)
+            topMargin = dp(2)
+            bottomMargin = dp(5)
         }
     }
 
-    fun bodyText(text: String, color: Int = paper, bold: Boolean = false): TextView = TextView(context).apply {
-        this.text = text
-        setTextColor(color)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        if (bold) setTypeface(null, Typeface.BOLD)
-        setLineSpacing(dp(2).toFloat(), 1.05f)
+    fun bodyText(text: String, color: Int = paper, bold: Boolean = false, sizeSp: Float = 14.5f): TextView =
+        TextView(context).apply {
+            this.text = text
+            setTextColor(color)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            if (bold) setTypeface(null, Typeface.BOLD)
+            setLineSpacing(dp(2).toFloat(), 1.05f)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(4) }
+        }
+
+    fun smallText(text: String, color: Int = recovery, bold: Boolean = false): TextView =
+        bodyText(text, color, bold, sizeSp = 12.5f)
+
+    fun pillBadge(text: String, bgColor: Int, textColor: Int, strokeColor: Int? = null): TextView =
+        TextView(context).apply {
+            this.text = text
+            setTextColor(textColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTypeface(null, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            background = roundedBox(bgColor, strokeColor, radiusDp = 12, strokeWidthDp = 1)
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+        }
+
+    fun progressBar(ratio: Float, fillColor: Int, trackColor: Int = deepSlot, heightDp: Int = 6): View {
+        val clamped = ratio.coerceIn(0f, 1f)
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = roundedBox(trackColor, borderDim, radiusDp = heightDp, strokeWidthDp = 1)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(heightDp)
+            )
+            if (clamped > 0f) {
+                addView(View(context).apply {
+                    background = roundedBox(fillColor, null, radiusDp = heightDp, strokeWidthDp = 0)
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, clamped)
+                })
+            }
+            if (clamped < 1f) {
+                addView(View(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f - clamped)
+                })
+            }
+        }
+    }
+
+    fun primaryButton(label: String, enabled: Boolean = true, compact: Boolean = false, onClick: () -> Unit): Button {
+        return Button(context).apply {
+            text = label
+            background = if (enabled) {
+                rippleBox(amber, amber, radiusDp = 7, strokeWidthDp = 1, rippleColor = Color.parseColor("#33102927"))
+            } else {
+                roundedBox(disabledBg, borderDim, radiusDp = 7, strokeWidthDp = 1)
+            }
+            setTextColor(if (enabled) riverInk else disabledText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 13.5f else 14.5f)
+            setTypeface(null, Typeface.BOLD)
+            isAllCaps = false
+            stateListAnimator = null
+            minHeight = dp(if (compact) 42 else 46)
+            minimumHeight = dp(if (compact) 42 else 46)
+            minWidth = dp(44)
+            setPadding(dp(12), dp(if (compact) 6 else 8), dp(12), dp(if (compact) 6 else 8))
+            isEnabled = enabled
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(5) }
+            setOnClickListener {
+                haptic(it)
+                onClick()
+            }
+        }
+    }
+
+    fun secondaryButton(label: String, enabled: Boolean = true, compact: Boolean = false, onClick: () -> Unit): Button {
+        return Button(context).apply {
+            text = label
+            background = if (enabled) {
+                rippleBox(cardDark, moss, radiusDp = 7, strokeWidthDp = 1, rippleColor = rippleAmber)
+            } else {
+                roundedBox(disabledBg, borderDim, radiusDp = 7, strokeWidthDp = 1)
+            }
+            setTextColor(if (enabled) paper else disabledText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 13f else 14f)
+            setTypeface(null, Typeface.BOLD)
+            isAllCaps = false
+            stateListAnimator = null
+            minHeight = dp(if (compact) 42 else 46)
+            minimumHeight = dp(if (compact) 42 else 46)
+            minWidth = dp(44)
+            setPadding(dp(10), dp(if (compact) 6 else 8), dp(10), dp(if (compact) 6 else 8))
+            isEnabled = enabled
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(5) }
+            setOnClickListener {
+                haptic(it)
+                onClick()
+            }
+        }
+    }
+
+    /**
+     * Compact tactile tile button for 2-column or 3-column zero-scroll action grids.
+     */
+    fun actionTile(
+        iconAsset: String? = null,
+        title: String,
+        subtitle: String,
+        highlight: Boolean = false,
+        enabled: Boolean = true,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val fill = when {
+            !enabled -> disabledBg
+            highlight -> amber
+            else -> cardDark
+        }
+        val stroke = when {
+            !enabled -> borderDim
+            highlight -> amber
+            else -> moss
+        }
+        val titleColor = when {
+            !enabled -> disabledText
+            highlight -> riverInk
+            else -> paper
+        }
+        val subColor = when {
+            !enabled -> disabledText
+            highlight -> Color.parseColor("#213D39")
+            else -> recovery
+        }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = enabled
+            isFocusable = enabled
+            isEnabled = enabled
+            minimumHeight = dp(54)
+            background = if (enabled) {
+                rippleBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1, rippleColor = if (highlight) Color.parseColor("#33102927") else rippleAmber)
+            } else {
+                roundedBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1)
+            }
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+
+            val header = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                if (iconAsset != null) {
+                    addView(pixelIcon(iconAsset, 18).apply {
+                        alpha = if (enabled) 1f else 0.45f
+                        (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(6)
+                    })
+                }
+                addView(TextView(context).apply {
+                    text = title
+                    setTextColor(titleColor)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                    setTypeface(null, Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+            }
+            addView(header)
+
+            if (subtitle.isNotBlank()) {
+                addView(TextView(context).apply {
+                    text = subtitle
+                    setTextColor(subColor)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(0, dp(2), 0, 0)
+                })
+            }
+
+            if (enabled) {
+                setOnClickListener {
+                    haptic(it)
+                    onClick()
+                }
+            }
+        }
+    }
+
+    /**
+     * Compact horizontal pill tab switcher (equal width, never overflows narrow screens).
+     */
+    fun segmentedTabs(
+        labels: List<String>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit
+    ): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        background = roundedBox(deepSlot, borderDim, radiusDp = 8, strokeWidthDp = 1)
+        setPadding(dp(3), dp(3), dp(3), dp(3))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(6) }
-    }
+        ).apply { bottomMargin = dp(8) }
 
-    fun primaryButton(label: String, enabled: Boolean = true, onClick: () -> Unit): Button {
-        val themed = ContextThemeWrapper(context, R.style.LowwaterAction)
-        return Button(themed, null, 0).apply {
-            text = label
-            background = ContextCompat.getDrawable(context, R.drawable.lc_button)
-            setTextColor(ContextCompat.getColorStateList(context, R.color.lc_button_text))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            setTypeface(null, Typeface.BOLD)
-            isAllCaps = false
-            minHeight = dp(48)
-            minWidth = dp(48)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            isEnabled = enabled
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(6) }
-            setOnClickListener { onClick() }
+        labels.forEachIndexed { idx, label ->
+            val selected = idx == selectedIndex
+            val tabBtn = TextView(context).apply {
+                text = label
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(if (selected) riverInk else paper)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTypeface(null, Typeface.BOLD)
+                minHeight = dp(36)
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                background = if (selected) {
+                    roundedBox(amber, null, radiusDp = 6, strokeWidthDp = 0)
+                } else {
+                    rippleBox(Color.TRANSPARENT, null, radiusDp = 6, strokeWidthDp = 0, rippleColor = rippleAmber)
+                }
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx > 0) marginStart = dp(3)
+                }
+                setOnClickListener {
+                    if (!selected) {
+                        haptic(it)
+                        onSelect(idx)
+                    }
+                }
+            }
+            addView(tabBtn)
         }
     }
 
-    fun secondaryButton(label: String, enabled: Boolean = true, onClick: () -> Unit): Button {
-        val themed = ContextThemeWrapper(context, R.style.LowwaterSecondaryAction)
-        return Button(themed, null, 0).apply {
-            text = label
-            background = ContextCompat.getDrawable(context, R.drawable.lc_secondary_button)
-            setTextColor(ContextCompat.getColorStateList(context, R.color.lc_secondary_button_text))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            setTypeface(null, Typeface.BOLD)
-            isAllCaps = false
-            minHeight = dp(48)
-            minWidth = dp(48)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            isEnabled = enabled
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(6) }
-            setOnClickListener { onClick() }
+    fun twoColumnRow(left: View, right: View?, bottomMarginDp: Int = 6): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(bottomMarginDp) }
+
+        left.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+            marginEnd = dp(4)
+        }
+        addView(left)
+
+        if (right != null) {
+            right.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginStart = dp(4)
+            }
+            addView(right)
+        } else {
+            addView(View(context).apply {
+                layoutParams = LinearLayout.LayoutParams(0, 1, 1f).apply {
+                    marginStart = dp(4)
+                }
+            })
         }
     }
 
@@ -148,7 +434,7 @@ class UiKit(
         }
     }
 
-    fun portraitImage(assetPath: String, widthDp: Int = 72, heightDp: Int = 84, speakerName: String): ImageView {
+    fun portraitImage(assetPath: String, widthDp: Int = 64, heightDp: Int = 74, speakerName: String): ImageView {
         val bmp: Bitmap? = assets.getBitmap(assetPath)
         return ImageView(context).apply {
             if (bmp != null) {
@@ -160,32 +446,40 @@ class UiKit(
             }
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "$speakerName portrait"
+            background = roundedBox(deepSlot, borderDim, radiusDp = 6, strokeWidthDp = 1)
+            setPadding(dp(2), dp(2), dp(2), dp(2))
             layoutParams = LinearLayout.LayoutParams(dp(widthDp), dp(heightDp)).apply {
-                marginEnd = dp(12)
+                marginEnd = dp(10)
                 gravity = Gravity.TOP
             }
         }
     }
 
-    fun iconTextRow(iconAsset: String, text: String, color: Int = paper, bold: Boolean = false): LinearLayout =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(6) }
-            addView(pixelIcon(iconAsset, 22).apply {
-                (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
-            })
-            addView(TextView(context).apply {
-                this.text = text
-                setTextColor(color)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                if (bold) setTypeface(null, Typeface.BOLD)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            })
-        }
+    fun iconTextRow(
+        iconAsset: String,
+        text: String,
+        color: Int = paper,
+        bold: Boolean = false,
+        iconSizeDp: Int = 20,
+        textSizeSp: Float = 14.5f
+    ): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(4) }
+        addView(pixelIcon(iconAsset, iconSizeDp).apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(7)
+        })
+        addView(TextView(context).apply {
+            this.text = text
+            setTextColor(color)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+            if (bold) setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+    }
 
     /**
      * Accessible small-screen-safe confirmation dialog: wraps, scrolls, and keeps both buttons reachable
@@ -207,7 +501,7 @@ class UiKit(
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         var dialog: AlertDialog? = null
-        box.addView(titleText(title, amber))
+        box.addView(titleText(title, amber, sizeSp = 18f))
         box.addView(bodyText(message, paper))
         box.addView(primaryButton(confirmLabel) {
             dialog?.dismiss()
@@ -223,5 +517,15 @@ class UiKit(
             .setCancelable(true)
             .create()
         dialog.show()
+    }
+
+    fun spacer(heightDp: Int): View = View(context).apply {
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(heightDp))
+    }
+
+    fun wrapInRoundedFrame(child: View, strokeColor: Int = borderDim): FrameLayout = FrameLayout(context).apply {
+        background = roundedBox(deepSlot, strokeColor, radiusDp = 8, strokeWidthDp = 1)
+        setPadding(dp(2), dp(2), dp(2), dp(2))
+        addView(child)
     }
 }

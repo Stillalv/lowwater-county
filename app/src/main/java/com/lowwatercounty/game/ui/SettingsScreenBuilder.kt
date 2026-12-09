@@ -24,7 +24,8 @@ object SettingsScreenBuilder {
         val onOpenInstallSettings: () -> Unit,
         val onContinueInstall: () -> Unit,
         val onPrefsChanged: () -> Unit,
-        val onExportPerfLog: () -> Unit
+        val onExportPerfLog: () -> Unit,
+        val onReplayTutorial: () -> Unit
     )
 
     fun build(
@@ -219,9 +220,12 @@ object SettingsScreenBuilder {
             }
         })
 
-        // Accessibility & Audio Controls
+        // Accessibility, Help & Audio Controls
         root.addView(ui.panel().apply {
-            addView(ui.sectionHeader("Display and sound"))
+            addView(ui.sectionHeader("Help, display and sound"))
+            addView(ui.secondaryButton("Replay Quick-Start Tutorial", compact = true) {
+                cb.onReplayTutorial()
+            })
             addView(toggleRow(context, ui, "Reduce motion", "Freeze radio lamp and water ripples on still frames.", prefs.reduceMotion) {
                 prefs.reduceMotion = it
                 cb.onPrefsChanged()

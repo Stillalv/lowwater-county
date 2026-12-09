@@ -16,29 +16,162 @@ enum class LocationId(
     }
 }
 
-enum class ItemCategory { MATERIAL, QUEST, SUPPLY, PRODUCE }
+enum class ItemCategory(val label: String) {
+    MATERIAL("Material"),
+    QUEST("Quest"),
+    SUPPLY("Supply"),
+    PRODUCE("Produce")
+}
 
 enum class ItemId(
     val id: String,
     val displayName: String,
     val category: ItemCategory,
     val weightHalfLb: Int,
+    val maxStack: Int,
     val sellPrice: Int?,
     val buyPrice: Int?,
-    val iconAsset: String
+    val iconAsset: String,
+    val description: String,
+    val usageHint: String,
+    val sourceHint: String
 ) {
-    LUMBER("lumber", "Lumber", ItemCategory.MATERIAL, 4, 2, null, "runtime/items/item_lumber_32.png"),
-    SCRAP("scrap", "Scrap", ItemCategory.MATERIAL, 2, 2, null, "runtime/items/item_scrap_32.png"),
-    STONE("stone", "Stone", ItemCategory.MATERIAL, 6, 1, null, "runtime/items/item_stone_32.png"),
-    PUMP_BEARING("pump_bearing", "Pump Bearing", ItemCategory.QUEST, 4, null, 12, "runtime/items/item_pump_bearing_32.png"),
-    SEED_PACKET("seed_packet", "Seed Packet", ItemCategory.SUPPLY, 1, null, 2, "runtime/items/item_seed_packet_32.png"),
-    RATION("ration", "Ration", ItemCategory.SUPPLY, 2, null, 3, "runtime/items/item_ration_32.png"),
-    PRODUCE("produce", "Produce", ItemCategory.PRODUCE, 2, 4, null, "runtime/items/item_produce_32.png");
+    LUMBER(
+        id = "lumber",
+        displayName = "Lumber",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 4,
+        maxStack = 5,
+        sellPrice = 2,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_lumber_32.png",
+        description = "Cut planks for framing garage upgrades and repairing the county footbridge.",
+        usageHint = "Build Garden Bed, Workbench, Shelves, Cart, Footbridge, or Market Run.",
+        sourceHint = "Gather offcuts at Slate Run Quarry (2 per 30 min)."
+    ),
+    SCRAP(
+        id = "scrap",
+        displayName = "Scrap",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 2,
+        maxStack = 8,
+        sellPrice = 2,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_scrap_32.png",
+        description = "Bolts, brackets, and sheet iron salvaged from old rail and quarry gear.",
+        usageHint = "Build garage facilities, repair Irrigation Pump, or sell for $2.",
+        sourceHint = "Sort bins at Slate Run Quarry or salvage crates at Rail Yard."
+    ),
+    STONE(
+        id = "stone",
+        displayName = "Stone",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 6,
+        maxStack = 4,
+        sellPrice = 1,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_stone_32.png",
+        description = "Heavy quarried slate blocks used for foundations and bridge piers.",
+        usageHint = "Build Stash Shelves (2) and County Footbridge (8).",
+        sourceHint = "Mine the work face at Slate Run Quarry (3 lb each — borrow Eli's cart!)."
+    ),
+    PUMP_BEARING(
+        id = "pump_bearing",
+        displayName = "Pump Bearing",
+        category = ItemCategory.QUEST,
+        weightHalfLb = 4,
+        maxStack = 1,
+        sellPrice = null,
+        buyPrice = 12,
+        iconAsset = "runtime/items/item_pump_bearing_32.png",
+        description = "Precision steel bearing needed to restore the Mercer Garage Irrigation Pump.",
+        usageHint = "Repair Irrigation Pump at Mercer Garage (requires Workbench first).",
+        sourceHint = "Search the Blue Boxcar at Rail Yard during Low Water, or buy at Market ($12)."
+    ),
+    SEED_PACKET(
+        id = "seed_packet",
+        displayName = "Seed Packet",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 1,
+        maxStack = 10,
+        sellPrice = null,
+        buyPrice = 2,
+        iconAsset = "runtime/items/item_seed_packet_32.png",
+        description = "Hardy valley vegetable seeds that grow into 3 Produce after 2 watered dawns.",
+        usageHint = "Plant in your Mercer Garage Garden Bed (10 min, 2 stamina).",
+        sourceHint = "Start with 1 in Garage Stash; buy more at Bell's Market ($2)."
+    ),
+    RATION(
+        id = "ration",
+        displayName = "Ration",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 2,
+        maxStack = 5,
+        sellPrice = null,
+        buyPrice = 3,
+        iconAsset = "runtime/items/item_ration_32.png",
+        description = "Sealed tin meal. Eating restores +15 stamina and grants Well Fed (-1 walk stam).",
+        usageHint = "Eat anytime from Pack/Garage, trade at contested crates, or help Mae in Quarry Call.",
+        sourceHint = "Buy at Bell's Market ($3), trade 1 Produce, or salvage at Rail Yard."
+    ),
+    PRODUCE(
+        id = "produce",
+        displayName = "Produce",
+        category = ItemCategory.PRODUCE,
+        weightHalfLb = 2,
+        maxStack = 6,
+        sellPrice = 4,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_produce_32.png",
+        description = "Fresh harvest from your Mercer Garage Garden Bed. High value at the market.",
+        usageHint = "Sell at Bell's Market for $4 each or exchange 1 Produce for 1 Ration.",
+        sourceHint = "Harvest 3 Produce per ripe crop in your Garden Bed."
+    );
 
     companion object {
         fun fromId(id: String): ItemId = entries.first { it.id == id }
     }
 }
+
+data class PackSlot(
+    val slotIndex: Int,
+    val item: ItemId?,
+    val quantity: Int,
+    val maxStack: Int,
+    val isQuestProtected: Boolean = false
+) {
+    val isEmpty: Boolean get() = item == null || quantity <= 0
+    val weightHalfLb: Int get() = if (item != null && quantity > 0) item.weightHalfLb * quantity else 0
+    val isFullStack: Boolean get() = item != null && maxStack > 0 && quantity >= maxStack
+}
+
+enum class ObjectiveStatus { COMPLETED, ACTIVE, LOCKED }
+
+data class ObjectiveStep(
+    val id: String,
+    val title: String,
+    val summary: String,
+    val progressText: String,
+    val locationHint: LocationId?,
+    val status: ObjectiveStatus
+)
+
+data class SmartHint(
+    val title: String,
+    val body: String,
+    val actionCue: String,
+    val targetLocation: LocationId?,
+    val isUrgent: Boolean = false
+)
+
+data class TutorialPage(
+    val stepNumber: Int,
+    val totalSteps: Int,
+    val iconAsset: String,
+    val title: String,
+    val body: String,
+    val tip: String
+)
 
 enum class FacilityId(
     val id: String,

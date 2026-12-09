@@ -50,6 +50,14 @@ class SceneCanvasView(
     private var paused: Boolean = false
     private var animFrame: Int = 0
     private var isTicking: Boolean = false
+    private var maxHeightPx: Int = 0
+
+    fun setMaxHeightPx(px: Int) {
+        if (maxHeightPx != px) {
+            maxHeightPx = px
+            requestLayout()
+        }
+    }
 
     private val frameTick = object : Runnable {
         override fun run() {
@@ -75,7 +83,14 @@ class SceneCanvasView(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        val h = (w * 240f / 320f).toInt().coerceAtLeast(180)
+        val idealH = (w * 240f / 320f).toInt()
+        val capH = if (maxHeightPx > 0) {
+            maxHeightPx
+        } else {
+            (resources.displayMetrics.density * 176f).toInt()
+        }
+        val minH = (resources.displayMetrics.density * 120f).toInt()
+        val h = idealH.coerceAtMost(capH).coerceAtLeast(minH)
         setMeasuredDimension(w, h)
     }
 
@@ -118,12 +133,30 @@ class SceneCanvasView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
+        val viewW = width.toFloat()
+        val viewH = height.toFloat()
+        if (viewW <= 0f || viewH <= 0f) return
 
-        val scaleX = w / 320f
-        val scaleY = h / 240f
+        // Preserve exact 4:3 pixel-art aspect ratio inside the viewport without stretching
+        val targetAspect = 320f / 240f
+        val drawW: Float
+        val drawH: Float
+        if (viewW / viewH > targetAspect) {
+            drawH = viewH
+            drawW = viewH * targetAspect
+        } else {
+            drawW = viewW
+            drawH = viewW / targetAspect
+        }
+        val offsetX = (viewW - drawW) / 2f
+        val offsetY = (viewH - drawH) / 2f
+
+        canvas.drawColor(Color.parseColor("#0D211F"))
+        canvas.save()
+        canvas.translate(offsetX, offsetY)
+
+        val scaleX = drawW / 320f
+        val scaleY = drawH / 240f
 
         val bgPath = when {
             state.location == LocationId.RAIL_YARD && !GameRules.isLowWaterOpen(state) ->
@@ -133,7 +166,7 @@ class SceneCanvasView(
 
         assets.getBitmap(bgPath)?.let { bg ->
             srcRect.set(0, 0, bg.width, bg.height)
-            dstRect.set(0f, 0f, w, h)
+            dstRect.set(0f, 0f, drawW, drawH)
             canvas.drawBitmap(bg, srcRect, dstRect, pixelPaint)
         }
 
@@ -208,6 +241,7 @@ class SceneCanvasView(
                 scaleY = scaleY
             )
         }
+        canvas.restore()
     }
 
     private fun drawProp(

@@ -6,8 +6,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import com.lowwatercounty.game.media.PixelAssetStore
 import com.lowwatercounty.game.sim.CountyGraph
 import com.lowwatercounty.game.sim.GameRules
@@ -57,12 +59,22 @@ class CountyMapCanvasView(
         strokeWidth = 3f
     }
 
+    private val pressedHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#66FFC45C")
+        style = Paint.Style.FILL
+    }
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+
     private val srcRect = Rect()
     private val dstRect = RectF()
 
     private var state: GameState = GameState()
     private var selectedDestination: LocationId = LocationId.RAIL_YARD
     private var activePlan: RoutePlan? = null
+    private var downX: Float = 0f
+    private var downY: Float = 0f
+    private var dragged: Boolean = false
+    private var pressedNode: LocationId? = null
 
     fun bind(newState: GameState, destination: LocationId) {
         state = newState
@@ -78,36 +90,83 @@ class CountyMapCanvasView(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        val size = w.coerceAtMost((resources.displayMetrics.density * 340f).toInt())
-        setMeasuredDimension(w, size.coerceAtLeast(220))
+        val density = resources.displayMetrics.density
+        val maxByScreen = (resources.displayMetrics.heightPixels * 0.34f).toInt()
+        val maxCap = (240f * density).toInt()
+        val minCap = (176f * density).toInt()
+        val size = minOf(w, maxByScreen, maxCap).coerceAtLeast(minCap)
+        setMeasuredDimension(w, size)
+    }
+
+    private fun hitTestNode(x: Float, y: Float): LocationId? {
+        val mapSide = minOf(width, height).toFloat()
+        if (mapSide <= 0f) return null
+        val offsetX = (width - mapSide) / 2f
+        val offsetY = (height - mapSide) / 2f
+        val scale = mapSide / 320f
+        val touchRadius = 44f * resources.displayMetrics.density
+
+        var best: LocationId? = null
+        var bestDist = Float.MAX_VALUE
+        for ((loc, pt) in assets.mapLayout.nodeCoords) {
+            val nx = offsetX + pt.x * scale
+            val ny = offsetY + pt.y * scale
+            val d = hypot(x - nx, y - ny)
+            if (d < touchRadius && d < bestDist) {
+                best = loc
+                bestDist = d
+            }
+        }
+        return best
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.action == MotionEvent.ACTION_UP) {
-            val mapSide = minOf(width, height).toFloat()
-            val offsetX = (width - mapSide) / 2f
-            val offsetY = (height - mapSide) / 2f
-            val scale = mapSide / 320f
-            val touchRadius = 36f * resources.displayMetrics.density
-
-            var best: LocationId? = null
-            var bestDist = Float.MAX_VALUE
-            for ((loc, pt) in assets.mapLayout.nodeCoords) {
-                val nx = offsetX + pt.x * scale
-                val ny = offsetY + pt.y * scale
-                val d = hypot(event.x - nx, event.y - ny)
-                if (d < touchRadius && d < bestDist) {
-                    best = loc
-                    bestDist = d
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                dragged = false
+                pressedNode = hitTestNode(event.x, event.y)
+                if (pressedNode != null) {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    invalidate()
+                    return true
                 }
+                return false
             }
-            if (best != null) {
-                performClick()
-                onNodeTapped(best)
-                return true
+            MotionEvent.ACTION_MOVE -> {
+                if (hypot(event.x - downX, event.y - downY) > touchSlop) {
+                    dragged = true
+                    if (pressedNode != null) {
+                        pressedNode = null
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        invalidate()
+                    }
+                }
+                return pressedNode != null
+            }
+            MotionEvent.ACTION_UP -> {
+                val target = if (!dragged) pressedNode ?: hitTestNode(event.x, event.y) else null
+                pressedNode = null
+                parent?.requestDisallowInterceptTouchEvent(false)
+                invalidate()
+                if (target != null) {
+                    performClick()
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    onNodeTapped(target)
+                    return true
+                }
+                return false
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                pressedNode = null
+                dragged = false
+                parent?.requestDisallowInterceptTouchEvent(false)
+                invalidate()
+                return false
             }
         }
-        return true
+        return super.onTouchEvent(event)
     }
 
     override fun performClick(): Boolean {
@@ -183,14 +242,18 @@ class CountyMapCanvasView(
 
         // 5. Location pins and live crisp labels
         val density = resources.displayMetrics.density
-        labelTextPaint.textSize = 11.5f * density
+        labelTextPaint.textSize = 10.5f * density
         for ((loc, pt) in assets.mapLayout.nodeCoords) {
             val nx = offsetX + pt.x * scale
             val ny = offsetY + pt.y * scale
             val isCurrent = loc == state.location
             val isSelected = loc == selectedDestination
+            val isPressed = loc == pressedNode
 
             val pinRadius = 6f * density
+            if (isPressed || isSelected) {
+                canvas.drawCircle(nx, ny, pinRadius + 8f * density, pressedHaloPaint)
+            }
             if (isCurrent) {
                 canvas.drawCircle(nx, ny, pinRadius + 2f * density, hereDotPaint)
                 canvas.drawCircle(nx, ny, pinRadius + 2f * density, hereRingPaint)
@@ -200,18 +263,20 @@ class CountyMapCanvasView(
             }
 
             val shortName = when (loc) {
-                LocationId.GARAGE -> if (isCurrent) "Garage (Here)" else "Garage"
-                LocationId.MARKET -> if (isCurrent) "Market (Here)" else "Market"
-                LocationId.QUARRY -> if (isCurrent) "Quarry (Here)" else "Quarry"
-                LocationId.RAIL_YARD -> if (isCurrent) "Rail Yard (Here)" else "Rail Yard"
+                LocationId.GARAGE -> if (isCurrent) "Garage ★" else "Garage"
+                LocationId.MARKET -> if (isCurrent) "Market ★" else "Market"
+                LocationId.QUARRY -> if (isCurrent) "Quarry ★" else "Quarry"
+                LocationId.RAIL_YARD -> if (isCurrent) "Rail Yard ★" else "Rail Yard"
             }
             val tw = labelTextPaint.measureText(shortName)
-            val padH = 6f * density
-            val padV = 4f * density
-            val boxTop = (ny + 10f * density).coerceAtMost(offsetY + mapSide - 24f * density)
-            val boxBottom = boxTop + labelTextPaint.textSize + padV * 2f
-            val left = (nx - tw / 2f - padH).coerceIn(offsetX + 4f, offsetX + mapSide - tw - padH * 2f - 4f)
-            val right = left + tw + padH * 2f
+            val padH = 5f * density
+            val padV = 3f * density
+            val boxH = labelTextPaint.textSize + padV * 2f
+            val boxTop = (ny + 9f * density).coerceIn(offsetY + 2f, offsetY + mapSide - boxH - 2f)
+            val boxBottom = boxTop + boxH
+            val boxW = tw + padH * 2f
+            val left = (nx - boxW / 2f).coerceIn(offsetX + 3f, (offsetX + mapSide - boxW - 3f).coerceAtLeast(offsetX + 3f))
+            val right = (left + boxW).coerceAtMost(offsetX + mapSide - 3f)
 
             dstRect.set(left, boxTop, right, boxBottom)
             canvas.drawRoundRect(dstRect, 4f * density, 4f * density, labelBgPaint)
@@ -219,7 +284,7 @@ class CountyMapCanvasView(
                 dstRect,
                 4f * density,
                 4f * density,
-                if (isSelected || isCurrent) selectedBorderPaint else labelBorderPaint
+                if (isSelected || isCurrent || isPressed) selectedBorderPaint else labelBorderPaint
             )
             val textY = boxTop + padV - labelTextPaint.ascent() * 0.88f
             canvas.drawText(shortName, (left + right) / 2f, textY, labelTextPaint)

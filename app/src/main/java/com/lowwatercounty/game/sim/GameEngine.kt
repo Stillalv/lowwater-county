@@ -40,6 +40,9 @@ object GameEngine {
         )
     }
 
+    fun markTutorialGuideSeen(state: GameState): GameState =
+        state.copy(flags = state.flags + "tutorial.guide_seen")
+
     fun dismissHint(state: GameState, hint: HintId): ActionOutcome {
         val next = state.copy(
             lastActionId = state.lastActionId + 1,
@@ -301,12 +304,13 @@ object GameEngine {
             return fail(state, "Not enough ${item.displayName} in stash. No time passed.")
         }
         if (!GameRules.canFitInPack(state, item, qty)) {
-            val needHalf = item.weightHalfLb * qty
+            val reason = GameRules.packFitFailureReason(state, item, qty)
+                ?: "Pack limit reached."
             val hint = if (HintId.FIRST_OVERLOADED_PACK !in state.dismissedHints) HintId.FIRST_OVERLOADED_PACK else null
             return ActionOutcome(
                 state = state,
                 success = false,
-                message = "Pack would exceed ${GameClock.formatWeightHalfLb(GameRules.packLimitHalfLb(state))} lb limit (needs ${GameClock.formatWeightHalfLb(needHalf)} lb free). Unload items or raise Strength. No time passed.",
+                message = "$reason Unload items or raise Strength. No time passed.",
                 sfxCue = SfxCue.WARNING,
                 hint = hint
             )
@@ -355,6 +359,30 @@ object GameEngine {
             message = "Left $qty ${item.displayName} behind.",
             sfxCue = SfxCue.UI_BACK
         )
+    }
+
+    fun unloadAndBuildFacility(state: GameState, facility: FacilityId, useJuneService: Boolean = false): ActionOutcome {
+        if (state.location != LocationId.GARAGE) {
+            return fail(state, "Build garage facilities while at Mercer Garage. No time passed.")
+        }
+        var current = state
+        for ((item, needed) in facility.materials) {
+            val inStash = GameRules.stashStockOf(current, item)
+            if (inStash < needed) {
+                val deficit = needed - inStash
+                val inPack = current.pack[item] ?: 0
+                val toMove = minOf(deficit, inPack)
+                if (toMove > 0) {
+                    val unloadRes = unloadToStash(current, item, toMove)
+                    if (!unloadRes.success) {
+                        return fail(state, unloadRes.message)
+                    }
+                    current = unloadRes.state
+                }
+            }
+        }
+        val buildRes = buildFacility(current, facility, useJuneService)
+        return if (buildRes.success) buildRes else fail(state, buildRes.message)
     }
 
     fun buildFacility(state: GameState, facility: FacilityId, useJuneService: Boolean = false): ActionOutcome {
@@ -613,12 +641,13 @@ object GameEngine {
             )
         }
         if (!GameRules.canFitInPack(state, material, 2)) {
-            val needHalf = material.weightHalfLb * 2
+            val reason = GameRules.packFitFailureReason(state, material, 2)
+                ?: "Pack limit reached."
             val hint = if (HintId.FIRST_OVERLOADED_PACK !in state.dismissedHints) HintId.FIRST_OVERLOADED_PACK else null
             return ActionOutcome(
                 state = state,
                 success = false,
-                message = "2 ${material.displayName} weighs ${GameClock.formatWeightHalfLb(needHalf)} lb and exceeds your pack cap (${GameClock.formatWeightPack(GameRules.packWeightHalfLb(state), GameRules.packLimitHalfLb(state))}). Unload at Mercer Garage or borrow Eli's cart. No time passed.",
+                message = "Cannot carry 2 ${material.displayName}: $reason Unload at Mercer Garage or borrow Eli's cart. No time passed.",
                 sfxCue = SfxCue.WARNING,
                 hint = hint
             )
@@ -993,12 +1022,13 @@ object GameEngine {
             return fail(state, "Item is no longer at this spot. No time passed.")
         }
         if (!GameRules.canFitInPack(state, item, qty)) {
-            val needHalf = item.weightHalfLb * qty
+            val reason = GameRules.packFitFailureReason(state, item, qty)
+                ?: "Pack is full."
             val hint = if (HintId.FIRST_OVERLOADED_PACK !in state.dismissedHints) HintId.FIRST_OVERLOADED_PACK else null
             return ActionOutcome(
                 state = state,
                 success = false,
-                message = "Your pack is full (needs ${GameClock.formatWeightHalfLb(needHalf)} lb free). Leave an ordinary item or return home to unload — unclaimed loot stays until tomorrow. No time passed.",
+                message = "Cannot take $qty ${item.displayName}: $reason Leave an ordinary item or unload at home — unclaimed loot stays until tomorrow. No time passed.",
                 sfxCue = SfxCue.WARNING,
                 hint = hint
             )
@@ -1032,6 +1062,65 @@ object GameEngine {
             state = next,
             success = true,
             message = "Took $qty ${item.displayName}.",
+            sfxCue = SfxCue.LOOT_PICKUP,
+            subtitleCue = "Item collected."
+        )
+    }
+
+    fun takeAllLootFromSpot(state: GameState, fromBoxcar: Boolean, spotIndex: Int): ActionOutcome {
+        if (state.location != LocationId.RAIL_YARD) {
+            return fail(state, "Return to Lowwater Rail Yard to pick up items there. No time passed.")
+        }
+        val initialSource = if (fromBoxcar) {
+            state.boxcarRemainingItems
+        } else {
+            state.yardSpots[spotIndex]?.remainingItems ?: emptyMap()
+        }
+        if (initialSource.isEmpty()) {
+            return fail(state, "No items left at this spot. No time passed.")
+        }
+        // Prioritize Pump Bearing (quest item), then lighter/higher-value items
+        val prioritized = initialSource.entries.sortedWith(
+            compareBy<Map.Entry<ItemId, Int>> { if (it.key == ItemId.PUMP_BEARING) 0 else 1 }
+                .thenBy { it.key.weightHalfLb }
+                .thenBy { it.key.id }
+        )
+        var current = state
+        val taken = linkedMapOf<ItemId, Int>()
+        for ((item, qty) in prioritized) {
+            val fitQty = GameRules.maxQuantityFitInPack(current, item, qty)
+            if (fitQty > 0) {
+                val res = takeLootItem(current, fromBoxcar, spotIndex, item, fitQty)
+                if (res.success) {
+                    current = res.state
+                    taken[item] = (taken[item] ?: 0) + fitQty
+                }
+            }
+        }
+        if (taken.isEmpty()) {
+            val hint = if (HintId.FIRST_OVERLOADED_PACK !in state.dismissedHints) HintId.FIRST_OVERLOADED_PACK else null
+            return ActionOutcome(
+                state = state,
+                success = false,
+                message = "Pack is full (${GameClock.formatWeightPack(GameRules.packWeightHalfLb(state), GameRules.packLimitHalfLb(state))}, ${GameRules.packSlotsUsed(state)}/${GameRules.packSlotLimit(state)} slots). Unload at Mercer Garage — unclaimed items stay until tomorrow.",
+                sfxCue = SfxCue.WARNING,
+                hint = hint
+            )
+        }
+        val remainingMap = if (fromBoxcar) {
+            current.boxcarRemainingItems
+        } else {
+            current.yardSpots[spotIndex]?.remainingItems ?: emptyMap()
+        }
+        val takenDesc = taken.entries.joinToString(", ") { "${it.value} ${it.key.displayName}" }
+        val leftNote = if (remainingMap.isNotEmpty()) {
+            val leftDesc = remainingMap.entries.joinToString(", ") { "${it.value} ${it.key.displayName}" }
+            " Left behind (stays until tomorrow): $leftDesc."
+        } else ""
+        return ActionOutcome(
+            state = current,
+            success = true,
+            message = "Took $takenDesc.$leftNote",
             sfxCue = SfxCue.LOOT_PICKUP,
             subtitleCue = "Item collected."
         )
@@ -1095,12 +1184,13 @@ object GameEngine {
             return fail(state, "Needs $$total (you have $${state.cash}). Sell lumber, scrap, stone, or crops first. No time passed.")
         }
         if (!GameRules.canFitInPack(state, item, qty)) {
-            val needHalf = item.weightHalfLb * qty
+            val reason = GameRules.packFitFailureReason(state, item, qty)
+                ?: "Pack limit reached."
             val hint = if (HintId.FIRST_OVERLOADED_PACK !in state.dismissedHints) HintId.FIRST_OVERLOADED_PACK else null
             return ActionOutcome(
                 state = state,
                 success = false,
-                message = "Pack needs ${GameClock.formatWeightHalfLb(needHalf)} lb free to carry $qty ${item.displayName}. No time passed.",
+                message = "Cannot carry $qty ${item.displayName}: $reason No time passed.",
                 sfxCue = SfxCue.WARNING,
                 hint = hint
             )

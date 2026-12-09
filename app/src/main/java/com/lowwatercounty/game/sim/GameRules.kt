@@ -45,16 +45,226 @@ object GameRules {
         return halfLb.coerceAtLeast(4)
     }
 
+    fun slotsRequiredForQuantity(item: ItemId, qty: Int): Int =
+        if (qty <= 0) 0 else (qty + item.maxStack - 1) / item.maxStack
+
+    fun packSlotsUsed(state: GameState): Int =
+        state.pack.entries.sumOf { (item, qty) -> slotsRequiredForQuantity(item, qty) }
+
+    fun packSlotLimit(state: GameState): Int {
+        val strRank = state.skills[SkillId.STRENGTH] ?: 1
+        var slots = 8 + 2 * (strRank - 1)
+        if (hasPersonalCart(state) || hasActiveLoanedCart(state)) {
+            slots += 4
+        }
+        return slots
+    }
+
+    fun packSlotsAfterAdding(state: GameState, item: ItemId, qty: Int): Int {
+        if (qty <= 0) return packSlotsUsed(state)
+        val currentQty = state.pack[item] ?: 0
+        val currentItemSlots = slotsRequiredForQuantity(item, currentQty)
+        val newItemSlots = slotsRequiredForQuantity(item, currentQty + qty)
+        return packSlotsUsed(state) - currentItemSlots + newItemSlots
+    }
+
     fun canFitInPack(state: GameState, item: ItemId, qty: Int): Boolean {
         if (qty <= 0) return true
-        return packWeightHalfLb(state) + item.weightHalfLb * qty <= packLimitHalfLb(state)
+        val weightOk = packWeightHalfLb(state) + item.weightHalfLb * qty <= packLimitHalfLb(state)
+        val slotsOk = packSlotsAfterAdding(state, item, qty) <= packSlotLimit(state)
+        return weightOk && slotsOk
+    }
+
+    fun maxQuantityFitInPack(state: GameState, item: ItemId, maxAvailable: Int): Int {
+        if (maxAvailable <= 0) return 0
+        val freeWeight = (packLimitHalfLb(state) - packWeightHalfLb(state)).coerceAtLeast(0)
+        val maxByWeight = if (item.weightHalfLb > 0) freeWeight / item.weightHalfLb else maxAvailable
+        val currentQty = state.pack[item] ?: 0
+        val otherSlots = packSlotsUsed(state) - slotsRequiredForQuantity(item, currentQty)
+        val allowedSlotsForItem = (packSlotLimit(state) - otherSlots).coerceAtLeast(0)
+        val maxAddBySlots = (allowedSlotsForItem * item.maxStack - currentQty).coerceAtLeast(0)
+        return minOf(maxAvailable, maxByWeight, maxAddBySlots)
+    }
+
+    fun packFitFailureReason(state: GameState, item: ItemId, qty: Int): String? {
+        if (qty <= 0) return null
+        val addWeight = item.weightHalfLb * qty
+        val weightExceeds = packWeightHalfLb(state) + addWeight > packLimitHalfLb(state)
+        val slotsAfter = packSlotsAfterAdding(state, item, qty)
+        val slotLimit = packSlotLimit(state)
+        val slotsExceed = slotsAfter > slotLimit
+        return when {
+            weightExceeds && slotsExceed ->
+                "Exceeds weight limit (${GameClock.formatWeightHalfLb(packLimitHalfLb(state))} lb) and pack slots ($slotsAfter/$slotLimit)."
+            weightExceeds ->
+                "Exceeds ${GameClock.formatWeightHalfLb(packLimitHalfLb(state))} lb weight limit (needs ${GameClock.formatWeightHalfLb(addWeight)} lb free)."
+            slotsExceed ->
+                "No free backpack slots ($slotsAfter/$slotLimit needed; ${item.displayName} stacks up to ${item.maxStack}/slot)."
+            else -> null
+        }
+    }
+
+    fun isPackOverCapacity(state: GameState): Boolean =
+        packWeightHalfLb(state) > packLimitHalfLb(state) || packSlotsUsed(state) > packSlotLimit(state)
+
+    fun buildPackGridSlots(
+        state: GameState,
+        sortByWeightDesc: Boolean = false,
+        categoryFilter: ItemCategory? = null
+    ): List<PackSlot> {
+        val ordered = state.pack.entries
+            .filter { (_, qty) -> qty > 0 }
+            .filter { (item, _) -> categoryFilter == null || item.category == categoryFilter }
+            .sortedWith(
+                if (sortByWeightDesc) {
+                    compareByDescending<Map.Entry<ItemId, Int>> { it.key.weightHalfLb * it.value }
+                        .thenByDescending { it.key.weightHalfLb }
+                        .thenBy { it.key.displayName }
+                } else {
+                    compareBy<Map.Entry<ItemId, Int>> { categorySortRank(it.key.category) }
+                        .thenBy { it.key.displayName }
+                }
+            )
+
+        val slots = mutableListOf<PackSlot>()
+        var protectedMarked = false
+        for ((item, totalQty) in ordered) {
+            var remaining = totalQty
+            while (remaining > 0) {
+                val stackQty = minOf(remaining, item.maxStack)
+                val questProt = item == ItemId.PUMP_BEARING && !isPumpRepaired(state) && !protectedMarked
+                if (questProt) protectedMarked = true
+                slots.add(
+                    PackSlot(
+                        slotIndex = slots.size,
+                        item = item,
+                        quantity = stackQty,
+                        maxStack = item.maxStack,
+                        isQuestProtected = questProt
+                    )
+                )
+                remaining -= stackQty
+            }
+        }
+
+        val targetTotal = if (categoryFilter == null) {
+            maxOf(packSlotLimit(state), slots.size)
+        } else {
+            val minGrid = ((slots.size + 3) / 4).coerceAtLeast(1) * 4
+            maxOf(minGrid, 4)
+        }
+        while (slots.size < targetTotal) {
+            slots.add(PackSlot(slotIndex = slots.size, item = null, quantity = 0, maxStack = 0))
+        }
+        return slots
+    }
+
+    fun buildStashGridSlots(
+        state: GameState,
+        sortByWeightDesc: Boolean = false,
+        categoryFilter: ItemCategory? = null
+    ): List<PackSlot> {
+        val slots = mutableListOf<PackSlot>()
+        // Quest stash items appear first with protected marker
+        for (q in state.questStash.sortedBy { it.displayName }) {
+            if (categoryFilter == null || q.category == categoryFilter) {
+                slots.add(
+                    PackSlot(
+                        slotIndex = slots.size,
+                        item = q,
+                        quantity = 1,
+                        maxStack = q.maxStack,
+                        isQuestProtected = true
+                    )
+                )
+            }
+        }
+        val ordered = state.stash.entries
+            .filter { (_, qty) -> qty > 0 }
+            .filter { (item, _) -> categoryFilter == null || item.category == categoryFilter }
+            .sortedWith(
+                if (sortByWeightDesc) {
+                    compareByDescending<Map.Entry<ItemId, Int>> { it.key.weightHalfLb * it.value }
+                        .thenBy { it.key.displayName }
+                } else {
+                    compareBy<Map.Entry<ItemId, Int>> { categorySortRank(it.key.category) }
+                        .thenBy { it.key.displayName }
+                }
+            )
+        for ((item, totalQty) in ordered) {
+            var remaining = totalQty
+            while (remaining > 0) {
+                val stackQty = minOf(remaining, item.maxStack)
+                slots.add(
+                    PackSlot(
+                        slotIndex = slots.size,
+                        item = item,
+                        quantity = stackQty,
+                        maxStack = item.maxStack,
+                        isQuestProtected = false
+                    )
+                )
+                remaining -= stackQty
+            }
+        }
+        val targetTotal = maxOf(8, ((slots.size + 3) / 4) * 4)
+        while (slots.size < targetTotal) {
+            slots.add(PackSlot(slotIndex = slots.size, item = null, quantity = 0, maxStack = 0))
+        }
+        return slots
+    }
+
+    private fun categorySortRank(cat: ItemCategory): Int = when (cat) {
+        ItemCategory.QUEST -> 0
+        ItemCategory.SUPPLY -> 1
+        ItemCategory.PRODUCE -> 2
+        ItemCategory.MATERIAL -> 3
     }
 
     fun stashOrdinaryCount(state: GameState): Int = state.stash.values.sum()
 
+    fun stashWeightHalfLb(state: GameState): Int =
+        state.stash.entries.sumOf { (item, qty) -> item.weightHalfLb * qty } +
+            state.questStash.sumOf { it.weightHalfLb }
+
     fun stashLimit(state: GameState): Int =
         GameState.BASE_STASH_CAPACITY +
             if (FacilityId.STASH_SHELVES in state.facilities) GameState.SHELVES_BONUS_CAPACITY else 0
+
+    fun totalOwnedStock(state: GameState, item: ItemId): Int =
+        stashStockOf(state, item) + (state.pack[item] ?: 0)
+
+    fun canBuildFacilityAfterUnload(state: GameState, facility: FacilityId, useJuneService: Boolean = false): Boolean {
+        if (state.location != LocationId.GARAGE || facility in state.facilities) return false
+        if (facility == FacilityId.COUNTY_FOOTBRIDGE) return false
+        if ((facility == FacilityId.IRRIGATION_PUMP || facility == FacilityId.FIELD_CART) &&
+            FacilityId.WORKBENCH !in state.facilities
+        ) return false
+        if (facility == FacilityId.FIELD_CART) {
+            val mech = state.skills[SkillId.MECHANICS] ?: 1
+            if (!useJuneService && mech < 2) return false
+            if (useJuneService && !canUseJuneCartService(state)) return false
+        }
+        val cashCost = if (facility == FacilityId.FIELD_CART) fieldCartCashCost(state, useJuneService) else facility.cashCost
+        if (state.cash < cashCost) return false
+
+        var needsUnload = false
+        var ordinaryUnitsToUnload = 0
+        for ((item, req) in facility.materials) {
+            val inStash = stashStockOf(state, item)
+            if (inStash < req) {
+                val deficit = req - inStash
+                val inPack = state.pack[item] ?: 0
+                if (inPack < deficit) return false
+                needsUnload = true
+                val goesToQuestStash = item == ItemId.PUMP_BEARING && !isPumpRepaired(state) && ItemId.PUMP_BEARING !in state.questStash
+                ordinaryUnitsToUnload += if (goesToQuestStash) (deficit - 1).coerceAtLeast(0) else deficit
+            }
+        }
+        if (!needsUnload) return false
+        val freeStash = stashLimit(state) - stashOrdinaryCount(state)
+        return freeStash >= ordinaryUnitsToUnload
+    }
 
     fun activeEvent(state: GameState): EventId? =
         EventId.entries.firstOrNull { it.isActive(state.day, state.minuteOfDay) }
