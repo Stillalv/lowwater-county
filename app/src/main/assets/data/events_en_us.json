@@ -1,0 +1,35 @@
+[
+  {
+    "id": "low_water",
+    "title": "Low Water",
+    "announcement": "Reservoir is down. The boxcar is open until noon.",
+    "location": "rail_yard",
+    "start_day": 1,
+    "repeat_days": 3,
+    "opens": "07:00",
+    "closes": "12:00",
+    "marker": "runtime/events/marker_low_water_32.png"
+  },
+  {
+    "id": "quarry_call",
+    "title": "Quarry Call",
+    "announcement": "Injury at Slate Run. Mae has left the counter.",
+    "location": "quarry",
+    "start_day": 2,
+    "repeat_days": 3,
+    "opens": "09:00",
+    "closes": "15:00",
+    "marker": "runtime/events/marker_quarry_call_32.png"
+  },
+  {
+    "id": "market_run",
+    "title": "Market Run",
+    "announcement": "Three lengths of lumber needed before the afternoon delivery.",
+    "location": "market",
+    "start_day": 3,
+    "repeat_days": 3,
+    "opens": "08:00",
+    "closes": "16:00",
+    "marker": "runtime/events/marker_market_run_32.png"
+  }
+]

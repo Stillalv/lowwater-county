@@ -1,0 +1,27 @@
+{
+  "radio": {
+    "sheet": "runtime/effects/fx_radio_4f.png",
+    "cell": [
+      16,
+      12
+    ],
+    "count": 4,
+    "fps": 6,
+    "reduced_motion_frame": 2
+  },
+  "water": {
+    "sheet": "runtime/effects/fx_water_4f.png",
+    "cell": [
+      16,
+      12
+    ],
+    "count": 4,
+    "fps": 6,
+    "reduced_motion_frame": 0
+  },
+  "audio": {
+    "format": "Ogg Vorbis, mono, 22050 Hz",
+    "ambience_loop_seconds": 12,
+    "background_policy": "Pause on background. Release inactive tracks."
+  }
+}

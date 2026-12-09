@@ -1,0 +1,281 @@
+package com.lowwatercounty.game.sim
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+object GameStateCodec {
+    fun encode(state: GameState): String {
+        val obj = JSONObject()
+        obj.put("schemaVersion", state.schemaVersion)
+        obj.put("lastActionId", state.lastActionId)
+        obj.put("day", state.day)
+        obj.put("minuteOfDay", state.minuteOfDay)
+        obj.put("location", state.location.id)
+        obj.put("visitedLocations", JSONArray(state.visitedLocations.map { it.id }))
+        obj.put("health", state.health)
+        obj.put("stamina", state.stamina)
+        obj.put("cash", state.cash)
+        obj.put("xp", state.xp)
+        obj.put("level", state.level)
+        obj.put("cp", state.cp)
+
+        obj.put("skills", JSONObject().apply {
+            state.skills.forEach { (k, v) -> put(k.id, v) }
+        })
+        obj.put("pack", encodeItemMap(state.pack))
+        obj.put("stash", encodeItemMap(state.stash))
+        obj.put("questStash", JSONArray(state.questStash.map { it.id }))
+        obj.put("facilities", JSONArray(state.facilities.map { it.id }))
+
+        obj.put("garden", JSONObject().apply {
+            put("hasCrop", state.garden.hasCrop)
+            put("growthTicks", state.garden.growthTicks)
+            put("wateredToday", state.garden.wateredToday)
+            put("lastGrowthDay", state.garden.lastGrowthDay)
+            put("plantedDay", state.garden.plantedDay)
+        })
+        obj.put("harvestCount", state.harvestCount)
+        obj.put("footbridgeLumber", state.footbridgeLumber)
+        obj.put("footbridgeStone", state.footbridgeStone)
+        obj.put("footbridgeScrap", state.footbridgeScrap)
+        obj.put("footbridgeCash", state.footbridgeCash)
+
+        obj.put("restedCharges", state.restedCharges)
+        obj.put("wellFedUntilAbsMin", state.wellFedUntilAbsMin)
+        obj.put("soakedUntilAbsMin", state.soakedUntilAbsMin)
+        obj.put("bruised", state.bruised)
+
+        obj.put("npcTrust", JSONObject().apply {
+            state.npcTrust.forEach { (k, v) -> put(k.id, v) }
+        })
+        obj.put("flags", JSONArray(state.flags.sorted()))
+        if (state.cartLoanActiveDay != null) obj.put("cartLoanActiveDay", state.cartLoanActiveDay)
+        if (state.cartLoanUsedDay != null) obj.put("cartLoanUsedDay", state.cartLoanUsedDay)
+
+        obj.put("activePromises", JSONArray().apply {
+            state.activePromises.forEach { p ->
+                put(JSONObject().apply {
+                    put("id", p.id)
+                    put("npcId", p.npcId.id)
+                    put("title", p.title)
+                    put("terms", p.terms)
+                    put("deadlineDay", p.deadlineDay)
+                    put("deadlineMinute", p.deadlineMinute)
+                    put("destination", p.destination.id)
+                    put("status", p.status.name)
+                })
+            }
+        })
+        obj.put("resolvedPromiseIds", JSONArray(state.resolvedPromiseIds.sorted()))
+        obj.put("awardedXpIds", JSONArray(state.awardedXpIds.sorted()))
+        obj.put("dismissedHints", JSONArray(state.dismissedHints.map { it.id }.sorted()))
+        obj.put("worldSeed", state.worldSeed)
+
+        obj.put("yardSpots", JSONObject().apply {
+            state.yardSpots.forEach { (idx, spot) ->
+                put(idx.toString(), JSONObject().apply {
+                    put("spotIndex", spot.spotIndex)
+                    put("searchedDay", spot.searchedDay)
+                    put("remainingItems", encodeItemMap(spot.remainingItems))
+                    put("cashFound", spot.cashFound)
+                    put("clueRevealed", spot.clueRevealed)
+                })
+            }
+        })
+        obj.put("boxcarSearchedDay", state.boxcarSearchedDay)
+        obj.put("boxcarRemainingItems", encodeItemMap(state.boxcarRemainingItems))
+        obj.put("contestedCheckedDay", state.contestedCheckedDay)
+        obj.put("bestSpotRevealedDay", state.bestSpotRevealedDay)
+        if (state.bestSpotIndex != null) obj.put("bestSpotIndex", state.bestSpotIndex)
+
+        state.pendingConflict?.let { c ->
+            obj.put("pendingConflict", JSONObject().apply {
+                put("spotIndex", c.spotIndex)
+                put("braced", c.braced)
+                put("talkTried", c.talkTried)
+                put("rationOfferAvailable", c.rationOfferAvailable)
+                put("exchanges", c.exchanges)
+            })
+        }
+        obj.put("pendingShareDecision", state.pendingShareDecision)
+        state.pendingShareItem?.let { obj.put("pendingShareItem", it.id) }
+
+        obj.put("journalEntries", JSONArray(state.journalEntries))
+        obj.put("supplyOrder", JSONObject().apply {
+            put("claimedGarageSign", state.supplyOrder.claimedGarageSign)
+            put("claimedResidentStory", state.supplyOrder.claimedResidentStory)
+            put("completedCount", state.supplyOrder.completedCount)
+        })
+        obj.put("completedEventKeys", JSONArray(state.completedEventKeys.sorted()))
+        if (state.marketRunAcceptedDay != null) obj.put("marketRunAcceptedDay", state.marketRunAcceptedDay)
+        if (state.quarryCallPromisedDay != null) obj.put("quarryCallPromisedDay", state.quarryCallPromisedDay)
+        obj.put("lastSeenAppVersionCode", state.lastSeenAppVersionCode)
+
+        return obj.toString()
+    }
+
+    fun decode(json: String): GameState {
+        val obj = JSONObject(json)
+        val skillsObj = obj.getJSONObject("skills")
+        val skills = SkillId.entries.associateWith { skillsObj.optInt(it.id, 1) }
+
+        val trustObj = obj.getJSONObject("npcTrust")
+        val npcTrust = NpcId.entries.associateWith { trustObj.optInt(it.id, 0) }
+
+        val gardenObj = obj.getJSONObject("garden")
+        val garden = GardenPlotState(
+            hasCrop = gardenObj.optBoolean("hasCrop", false),
+            growthTicks = gardenObj.optInt("growthTicks", 0),
+            wateredToday = gardenObj.optBoolean("wateredToday", false),
+            lastGrowthDay = gardenObj.optInt("lastGrowthDay", 0),
+            plantedDay = gardenObj.optInt("plantedDay", 0)
+        )
+
+        val promisesArr = obj.optJSONArray("activePromises") ?: JSONArray()
+        val promises = buildList {
+            for (i in 0 until promisesArr.length()) {
+                val p = promisesArr.getJSONObject(i)
+                add(
+                    ActivePromise(
+                        id = p.getString("id"),
+                        npcId = NpcId.fromId(p.getString("npcId")),
+                        title = p.getString("title"),
+                        terms = p.getString("terms"),
+                        deadlineDay = p.getInt("deadlineDay"),
+                        deadlineMinute = p.getInt("deadlineMinute"),
+                        destination = LocationId.fromId(p.getString("destination")),
+                        status = PromiseStatus.valueOf(p.optString("status", PromiseStatus.ACTIVE.name))
+                    )
+                )
+            }
+        }
+
+        val yardSpotsObj = obj.optJSONObject("yardSpots")
+        val yardSpots = mutableMapOf<Int, SearchSpotState>()
+        if (yardSpotsObj != null) {
+            val keys = yardSpotsObj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val s = yardSpotsObj.getJSONObject(k)
+                val idx = s.optInt("spotIndex", k.toInt())
+                yardSpots[idx] = SearchSpotState(
+                    spotIndex = idx,
+                    searchedDay = s.optInt("searchedDay", 0),
+                    remainingItems = decodeItemMap(s.optJSONObject("remainingItems")),
+                    cashFound = s.optInt("cashFound", 0),
+                    clueRevealed = s.optBoolean("clueRevealed", false)
+                )
+            }
+        }
+        if (0 !in yardSpots) yardSpots[0] = SearchSpotState(0)
+        if (1 !in yardSpots) yardSpots[1] = SearchSpotState(1)
+
+        val conflictObj = obj.optJSONObject("pendingConflict")
+        val pendingConflict = conflictObj?.let {
+            ContestedCrateState(
+                spotIndex = it.getInt("spotIndex"),
+                braced = it.optBoolean("braced", false),
+                talkTried = it.optBoolean("talkTried", false),
+                rationOfferAvailable = it.optBoolean("rationOfferAvailable", false),
+                exchanges = it.optInt("exchanges", 0)
+            )
+        }
+
+        val supplyObj = obj.optJSONObject("supplyOrder")
+        val supplyOrder = SupplyOrderState(
+            claimedGarageSign = supplyObj?.optBoolean("claimedGarageSign", false) ?: false,
+            claimedResidentStory = supplyObj?.optBoolean("claimedResidentStory", false) ?: false,
+            completedCount = supplyObj?.optInt("completedCount", 0) ?: 0
+        )
+
+        return GameState(
+            schemaVersion = obj.optInt("schemaVersion", GameState.CURRENT_SCHEMA_VERSION),
+            lastActionId = obj.optLong("lastActionId", 0L),
+            day = obj.getInt("day"),
+            minuteOfDay = obj.getInt("minuteOfDay"),
+            location = LocationId.fromId(obj.getString("location")),
+            visitedLocations = decodeStringSet(obj.optJSONArray("visitedLocations")).map { LocationId.fromId(it) }.toSet(),
+            health = obj.getInt("health"),
+            stamina = obj.getInt("stamina"),
+            cash = obj.getInt("cash"),
+            xp = obj.getInt("xp"),
+            level = obj.getInt("level"),
+            cp = obj.getInt("cp"),
+            skills = skills,
+            pack = decodeItemMap(obj.optJSONObject("pack")),
+            stash = decodeItemMap(obj.optJSONObject("stash")),
+            questStash = decodeStringSet(obj.optJSONArray("questStash")).map { ItemId.fromId(it) }.toSet(),
+            facilities = decodeStringSet(obj.optJSONArray("facilities")).map { FacilityId.fromId(it) }.toSet(),
+            garden = garden,
+            harvestCount = obj.optInt("harvestCount", 0),
+            footbridgeLumber = obj.optInt("footbridgeLumber", 0),
+            footbridgeStone = obj.optInt("footbridgeStone", 0),
+            footbridgeScrap = obj.optInt("footbridgeScrap", 0),
+            footbridgeCash = obj.optInt("footbridgeCash", 0),
+            restedCharges = obj.optInt("restedCharges", 0),
+            wellFedUntilAbsMin = obj.optInt("wellFedUntilAbsMin", 0),
+            soakedUntilAbsMin = obj.optInt("soakedUntilAbsMin", 0),
+            bruised = obj.optBoolean("bruised", false),
+            npcTrust = npcTrust,
+            flags = decodeStringSet(obj.optJSONArray("flags")),
+            cartLoanActiveDay = if (obj.has("cartLoanActiveDay") && !obj.isNull("cartLoanActiveDay")) obj.getInt("cartLoanActiveDay") else null,
+            cartLoanUsedDay = if (obj.has("cartLoanUsedDay") && !obj.isNull("cartLoanUsedDay")) obj.getInt("cartLoanUsedDay") else null,
+            activePromises = promises,
+            resolvedPromiseIds = decodeStringSet(obj.optJSONArray("resolvedPromiseIds")),
+            awardedXpIds = decodeStringSet(obj.optJSONArray("awardedXpIds")),
+            dismissedHints = decodeStringSet(obj.optJSONArray("dismissedHints")).map { HintId.fromId(it) }.toSet(),
+            worldSeed = obj.optLong("worldSeed", 20261210L),
+            yardSpots = yardSpots,
+            boxcarSearchedDay = obj.optInt("boxcarSearchedDay", 0),
+            boxcarRemainingItems = decodeItemMap(obj.optJSONObject("boxcarRemainingItems")),
+            contestedCheckedDay = obj.optInt("contestedCheckedDay", 0),
+            bestSpotRevealedDay = obj.optInt("bestSpotRevealedDay", 0),
+            bestSpotIndex = if (obj.has("bestSpotIndex") && !obj.isNull("bestSpotIndex")) obj.getInt("bestSpotIndex") else null,
+            pendingConflict = pendingConflict,
+            pendingShareDecision = obj.optBoolean("pendingShareDecision", false),
+            pendingShareItem = if (obj.has("pendingShareItem") && !obj.isNull("pendingShareItem")) ItemId.fromId(obj.getString("pendingShareItem")) else null,
+            journalEntries = decodeStringList(obj.optJSONArray("journalEntries")),
+            supplyOrder = supplyOrder,
+            completedEventKeys = decodeStringSet(obj.optJSONArray("completedEventKeys")),
+            marketRunAcceptedDay = if (obj.has("marketRunAcceptedDay") && !obj.isNull("marketRunAcceptedDay")) obj.getInt("marketRunAcceptedDay") else null,
+            quarryCallPromisedDay = if (obj.has("quarryCallPromisedDay") && !obj.isNull("quarryCallPromisedDay")) obj.getInt("quarryCallPromisedDay") else null,
+            lastSeenAppVersionCode = obj.optInt("lastSeenAppVersionCode", 0)
+        )
+    }
+
+    private fun encodeItemMap(map: Map<ItemId, Int>): JSONObject = JSONObject().apply {
+        map.forEach { (item, qty) -> if (qty > 0) put(item.id, qty) }
+    }
+
+    private fun decodeItemMap(obj: JSONObject?): Map<ItemId, Int> {
+        if (obj == null) return emptyMap()
+        val result = linkedMapOf<ItemId, Int>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val qty = obj.optInt(key, 0)
+            if (qty > 0) {
+                result[ItemId.fromId(key)] = qty
+            }
+        }
+        return result
+    }
+
+    private fun decodeStringSet(arr: JSONArray?): Set<String> {
+        if (arr == null) return emptySet()
+        val set = linkedSetOf<String>()
+        for (i in 0 until arr.length()) {
+            set.add(arr.getString(i))
+        }
+        return set
+    }
+
+    private fun decodeStringList(arr: JSONArray?): List<String> {
+        if (arr == null) return emptyList()
+        val list = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
+            list.add(arr.getString(i))
+        }
+        return list
+    }
+}

@@ -1,0 +1,86 @@
+{
+  "base_build": {
+    "title": "garage",
+    "actions": [
+      "action_build",
+      "action_listen_to_radio",
+      "action_rest",
+      "action_sleep"
+    ],
+    "template": "lc_scene",
+    "tabs": [
+      "base",
+      "map",
+      "pack"
+    ]
+  },
+  "county_travel": {
+    "title": "title_county",
+    "actions": [
+      "action_travel",
+      "action_use_location_list",
+      "action_select_destination"
+    ],
+    "template": "lc_scene",
+    "tabs": [
+      "base",
+      "map",
+      "pack"
+    ]
+  },
+  "npc_encounter": {
+    "title": "title_encounter",
+    "actions": [
+      "action_choose_a_response",
+      "action_talk",
+      "action_withdraw"
+    ],
+    "template": "lc_scene",
+    "tabs": [
+      "base",
+      "map",
+      "pack"
+    ]
+  },
+  "search_pack": {
+    "title": "pack",
+    "actions": [
+      "action_take",
+      "action_leave",
+      "action_return_home"
+    ],
+    "template": "lc_scene",
+    "tabs": [
+      "base",
+      "map",
+      "pack"
+    ]
+  },
+  "character_journal": {
+    "title": "character",
+    "actions": [
+      "action_spend_point",
+      "action_read_entry"
+    ],
+    "template": "lc_scene",
+    "tabs": [
+      "base",
+      "map",
+      "pack"
+    ]
+  },
+  "settings_updates": {
+    "title": "settings",
+    "actions": [
+      "action_check_for_updates",
+      "action_update",
+      "action_later"
+    ],
+    "template": "lc_scene",
+    "tabs": [
+      "base",
+      "map",
+      "pack"
+    ]
+  }
+}

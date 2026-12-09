@@ -1,0 +1,202 @@
+[
+  {
+    "id": "june_offer",
+    "speaker": "june",
+    "expression": "neutral",
+    "when": "low_water.active",
+    "line": "Blue boxcar. See where the paint changes? That is how far the water came last time.",
+    "choices": [
+      {
+        "text": "Split the haul",
+        "outcome": "june.share.accept"
+      },
+      {
+        "text": "Search alone",
+        "outcome": "june.share.decline"
+      }
+    ]
+  },
+  {
+    "id": "june_kept",
+    "speaker": "june",
+    "expression": "relieved",
+    "when": "june.share.kept",
+    "line": "You kept your word. Try the blue door first. I saved you a dry way in.",
+    "choices": [
+      {
+        "text": "Follow her clue",
+        "outcome": "yard.reveal_clue"
+      },
+      {
+        "text": "Thank June",
+        "outcome": "dialogue.close"
+      }
+    ]
+  },
+  {
+    "id": "june_broken",
+    "speaker": "june",
+    "expression": "guarded",
+    "when": "june.share.broken",
+    "line": "My share never turned up. We can talk here, but you can find your own way across.",
+    "choices": [
+      {
+        "text": "Leave it there",
+        "outcome": "dialogue.close"
+      }
+    ]
+  },
+  {
+    "id": "june_default",
+    "speaker": "june",
+    "expression": "neutral",
+    "when": "always",
+    "line": "A pump only needs one good bearing. The rest I can usually coax back to life.",
+    "choices": [
+      {
+        "text": "Ask about repairs",
+        "outcome": "journal.pump_hint"
+      },
+      {
+        "text": "Goodbye",
+        "outcome": "dialogue.close"
+      }
+    ]
+  },
+  {
+    "id": "eli_offer",
+    "speaker": "eli",
+    "expression": "neutral",
+    "when": "quarry.staffed",
+    "line": "Heading back loaded? You can take my cart if you bring it here by six.",
+    "choices": [
+      {
+        "text": "Promise to return it",
+        "outcome": "eli.loan.accept"
+      },
+      {
+        "text": "I can carry it",
+        "outcome": "dialogue.close"
+      }
+    ]
+  },
+  {
+    "id": "eli_kept",
+    "speaker": "eli",
+    "expression": "relieved",
+    "when": "eli.loan.kept",
+    "line": "Right where I left it. You need the cart another day, you know where to find me.",
+    "choices": [
+      {
+        "text": "Check cart availability",
+        "outcome": "eli.loan.check"
+      },
+      {
+        "text": "Goodbye",
+        "outcome": "dialogue.close"
+      }
+    ]
+  },
+  {
+    "id": "eli_broken",
+    "speaker": "eli",
+    "expression": "guarded",
+    "when": "eli.loan.overdue",
+    "line": "Lost a morning waiting for that cart. Two lengths of lumber will make us square.",
+    "choices": [
+      {
+        "text": "Give 2 lumber",
+        "outcome": "eli.loan.repair"
+      },
+      {
+        "text": "Come back later",
+        "outcome": "dialogue.close"
+      }
+    ]
+  },
+  {
+    "id": "eli_default",
+    "speaker": "eli",
+    "expression": "neutral",
+    "when": "always",
+    "line": "Those short stacks are yours to sort. Stone is heavy. Save room for the walk.",
+    "choices": [
+      {
+        "text": "Inspect the work face",
+        "outcome": "quarry.inspect"
+      },
+      {
+        "text": "Goodbye",
+        "outcome": "dialogue.close"
+      }
+    ]
+  },
+  {
+    "id": "mae_offer",
+    "speaker": "mae",
+    "expression": "neutral",
+    "when": "quarry_call.active",
+    "line": "He can walk with help. A ration would get him through the trip back.",
+    "choices": [
+      {
+        "text": "Give 1 ration",
+        "outcome": "mae.delivery.complete"
+      },
+      {
+        "text": "Promise to return",
+        "outcome": "mae.delivery.promise"
+      },
+      {
+        "text": "Keep walking",
+        "outcome": "dialogue.close"
+      }
+    ]
+  },
+  {
+    "id": "mae_kept",
+    "speaker": "mae",
+    "expression": "relieved",
+    "when": "mae.delivery.kept",
+    "line": "That food got him home. Next time you need patching up, come straight to me.",
+    "choices": [
+      {
+        "text": "Ask for first aid",
+        "outcome": "mae.aid.check"
+      },
+      {
+        "text": "Goodbye",
+        "outcome": "dialogue.close"
+      }
+    ]
+  },
+  {
+    "id": "mae_broken",
+    "speaker": "mae",
+    "expression": "guarded",
+    "when": "mae.delivery.broken",
+    "line": "We waited until the light went. Next time, tell me if you cannot make it.",
+    "choices": [
+      {
+        "text": "I understand",
+        "outcome": "dialogue.close"
+      }
+    ]
+  },
+  {
+    "id": "mae_default",
+    "speaker": "mae",
+    "expression": "neutral",
+    "when": "always",
+    "line": "The counter is open. Drop scrap in the box if I get called out.",
+    "choices": [
+      {
+        "text": "Open trade",
+        "outcome": "market.trade"
+      },
+      {
+        "text": "Ask for first aid",
+        "outcome": "mae.aid.check"
+      }
+    ]
+  }
+]

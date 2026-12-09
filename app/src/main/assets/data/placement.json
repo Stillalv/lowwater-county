@@ -1,0 +1,67 @@
+{
+  "space": "320x240 source pixels, top-left",
+  "garage": {
+    "garden_empty": [
+      14,
+      177
+    ],
+    "garden_seedlings": [
+      14,
+      177
+    ],
+    "garden_ripe": [
+      14,
+      177
+    ],
+    "pump_broken": [
+      102,
+      170
+    ],
+    "pump_running": [
+      102,
+      170
+    ],
+    "workbench": [
+      210,
+      132
+    ],
+    "stash_shelves": [
+      236,
+      88
+    ],
+    "field_cart": [
+      234,
+      180
+    ]
+  },
+  "groups": {
+    "garden": [
+      "garden_empty",
+      "garden_seedlings",
+      "garden_ripe"
+    ],
+    "pump": [
+      "pump_broken",
+      "pump_running"
+    ]
+  },
+  "initial": [
+    "pump_broken"
+  ],
+  "radio_effect_xy": [
+    253,
+    102
+  ],
+  "rail_water_effect_xy": [
+    63,
+    178
+  ],
+  "map_bridge_center": [
+    148,
+    157
+  ],
+  "map_bridge_draw_size": [
+    24,
+    18
+  ]
+}

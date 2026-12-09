@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="LowwaterTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/lc_river_ink</item>
+        <item name="android:colorBackground">@color/lc_river_ink</item>
+        <item name="android:textColorPrimary">@color/lc_paper</item>
+        <item name="android:textColorSecondary">@color/lc_recovery</item>
+        <item name="android:statusBarColor">@color/lc_river_ink</item>
+        <item name="android:navigationBarColor">@color/lc_river_ink</item>
+        <item name="colorPrimary">@color/lc_signal_amber</item>
+        <item name="colorPrimaryDark">@color/lc_river_ink</item>
+        <item name="colorAccent">@color/lc_signal_amber</item>
+    </style>
+
+    <style name="LowwaterAction" parent="@android:style/Widget.Material.Button">
+        <item name="android:background">@drawable/lc_button</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:textColor">@color/lc_button_text</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+    </style>
+
+    <style name="LowwaterSecondaryAction" parent="@android:style/Widget.Material.Button">
+        <item name="android:background">@drawable/lc_secondary_button</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:textColor">@color/lc_secondary_button_text</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+    </style>
+</resources>

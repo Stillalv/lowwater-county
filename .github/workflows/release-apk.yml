@@ -1,0 +1,204 @@
+name: Build & Publish Signed Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Display version name (e.g. 1.0.0 or 1.0.1)'
+        required: true
+        default: '1.0.0'
+      version_code:
+        description: 'Strictly increasing integer versionCode (e.g. 1, 2, 3)'
+        required: true
+        default: '1'
+      release_notes:
+        description: 'Short US English release notes shown in-app before updating'
+        required: true
+        default: 'Initial Lowwater County Android MVP release with full county loop, offline SQLite save, and signed GitHub APK updater.'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version metadata
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VNAME="${{ inputs.version_name }}"
+            VCODE="${{ inputs.version_code }}"
+            NOTES="${{ inputs.release_notes }}"
+            TAG="v${VNAME}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VNAME="${TAG#v}"
+            VCODE=$(grep '^lowwater.versionCode=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+            NOTES="Lowwater County ${TAG}: signed universal Android APK release."
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VNAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VCODE}" >> "$GITHUB_OUTPUT"
+          {
+            echo "release_notes<<EOF_NOTES"
+            echo "${NOTES}"
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building tag=${TAG} versionName=${VNAME} versionCode=${VCODE}"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Decode release keystore from GitHub Secrets
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/lowwater-release.p12"
+          chmod 600 "$RUNNER_TEMP/lowwater-release.p12"
+
+      - name: Run unit tests and release lint
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/lowwater-release.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle testReleaseUnitTest lintRelease \
+            -Plowwater.versionCode="${{ steps.meta.outputs.version_code }}" \
+            -Plowwater.versionName="${{ steps.meta.outputs.version_name }}" \
+            --stacktrace
+
+      - name: Assemble signed universal release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/lowwater-release.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle assembleRelease \
+            -Plowwater.versionCode="${{ steps.meta.outputs.version_code }}" \
+            -Plowwater.versionName="${{ steps.meta.outputs.version_name }}" \
+            --stacktrace
+          mkdir -p release-artifacts
+          cp app/build/outputs/apk/release/app-release.apk release-artifacts/lowwater-universal.apk
+
+      - name: Verify APK signature (v1/v2/v3) with apksigner and enforce budgets
+        run: |
+          APK="release-artifacts/lowwater-universal.apk"
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          echo "Using build-tools: $BUILD_TOOLS_DIR"
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$APK" | tee apksigner_verify.txt
+
+          # Verify expected release certificate SHA-256 matches embedded cert in BuildConfig
+          grep -qi "773aabcbd77a6bbd4743ea959532c297474043e33ec8f27dd4dac357e44773bb" apksigner_verify.txt
+
+          # Verify APK size <= 60 MB and zero native .so libraries
+          SIZE=$(stat -c%s "$APK")
+          echo "Signed universal APK size: $SIZE bytes"
+          if [ "$SIZE" -gt 62914560 ]; then
+            echo "ERROR: APK exceeds 60 MB release budget!"
+            exit 1
+          fi
+          if unzip -l "$APK" | grep -q '\.so$'; then
+            echo "ERROR: Native .so library found!"
+            exit 1
+          fi
+
+      - name: Generate and ECDSA-sign update.json manifest
+        env:
+          MANIFEST_SIGNING_KEY_PEM: ${{ secrets.MANIFEST_SIGNING_KEY_PEM }}
+          V_CODE: ${{ steps.meta.outputs.version_code }}
+          V_NAME: ${{ steps.meta.outputs.version_name }}
+          R_NOTES: ${{ steps.meta.outputs.release_notes }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          apk_path = "release-artifacts/lowwater-universal.apk"
+          with open(apk_path, "rb") as f:
+              data = f.read()
+          manifest = {
+              "versionCode": int(os.environ["V_CODE"]),
+              "versionName": os.environ["V_NAME"],
+              "applicationId": "com.lowwatercounty.game",
+              "minSdk": 24,
+              "apkFileName": "lowwater-universal.apk",
+              "apkSizeBytes": len(data),
+              "sha256": hashlib.sha256(data).hexdigest(),
+              "releaseNotes": os.environ["R_NOTES"].strip()
+          }
+          with open("release-artifacts/update.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2)
+              f.write("\n")
+          print(json.dumps(manifest, indent=2))
+          PY
+
+          printf '%s\n' "$MANIFEST_SIGNING_KEY_PEM" | tr -d '\r' > "$RUNNER_TEMP/manifest_private.pem"
+          chmod 600 "$RUNNER_TEMP/manifest_private.pem"
+
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/manifest_private.pem" \
+            -out release-artifacts/update.json.sig \
+            release-artifacts/update.json
+
+          # Verify detached signature and embedded public key alignment right inside CI
+          openssl ec -in "$RUNNER_TEMP/manifest_private.pem" -pubout -out "$RUNNER_TEMP/manifest_public.pem"
+          DERIVED_PUB_B64=$(openssl ec -in "$RUNNER_TEMP/manifest_private.pem" -pubout -outform DER | base64 -w 0)
+          EXPECTED_PUB_B64="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE/hOMTRHC5vcTuxK/tqu7g3CiQf23pXOtQrZtkxY4tEoyR9KpP8kOuk1zLihNEse2AlGMzmI9uYkCT8fqOdBQrg=="
+          if [ "$DERIVED_PUB_B64" != "$EXPECTED_PUB_B64" ]; then
+            echo "ERROR: Derived manifest public key does not match embedded BuildConfig key!"
+            exit 1
+          fi
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/manifest_public.pem" \
+            -signature release-artifacts/update.json.sig \
+            release-artifacts/update.json
+
+      - name: Cleanup temporary signing keys from runner
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/lowwater-release.p12" "$RUNNER_TEMP/manifest_private.pem" "$RUNNER_TEMP/manifest_public.pem"
+
+      - name: Upload release artifacts to workflow run
+        uses: actions/upload-artifact@v4
+        with:
+          name: lowwater-release-${{ steps.meta.outputs.tag }}
+          path: release-artifacts/*
+          retention-days: 30
+
+      - name: Publish stable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          V_NAME: ${{ steps.meta.outputs.version_name }}
+          V_CODE: ${{ steps.meta.outputs.version_code }}
+          R_NOTES: ${{ steps.meta.outputs.release_notes }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              release-artifacts/lowwater-universal.apk \
+              release-artifacts/update.json \
+              release-artifacts/update.json.sig \
+              --clobber
+          else
+            gh release create "$TAG" \
+              release-artifacts/lowwater-universal.apk \
+              release-artifacts/update.json \
+              release-artifacts/update.json.sig \
+              --title "Lowwater County v${V_NAME} (Build ${V_CODE})" \
+              --notes "${R_NOTES}" \
+              --latest
+          fi

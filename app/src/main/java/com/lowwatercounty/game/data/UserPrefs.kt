@@ -1,0 +1,62 @@
+package com.lowwatercounty.game.data
+
+import android.content.Context
+import android.provider.Settings
+
+class UserPrefs(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("lowwater_prefs", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+
+    var reduceMotion: Boolean
+        get() {
+            if (!prefs.contains(KEY_REDUCE_MOTION)) {
+                val scale = try {
+                    Settings.Global.getFloat(appContext.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+                } catch (_: Exception) {
+                    1f
+                }
+                return scale == 0f
+            }
+            return prefs.getBoolean(KEY_REDUCE_MOTION, false)
+        }
+        set(value) = prefs.edit().putBoolean(KEY_REDUCE_MOTION, value).apply()
+
+    var sfxEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SFX, true)
+        set(value) = prefs.edit().putBoolean(KEY_SFX, value).apply()
+
+    var ambientEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AMBIENT, true)
+        set(value) = prefs.edit().putBoolean(KEY_AMBIENT, value).apply()
+
+    var perfLoggingEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PERF_LOG, false)
+        set(value) = prefs.edit().putBoolean(KEY_PERF_LOG, value).apply()
+
+    var rateLimitRetryAfterMs: Long
+        get() = prefs.getLong(KEY_RETRY_AFTER, 0L)
+        set(value) = prefs.edit().putLong(KEY_RETRY_AFTER, value).apply()
+
+    var pendingInstallVersionCode: Int
+        get() = prefs.getInt(KEY_PENDING_VER, 0)
+        set(value) = prefs.edit().putInt(KEY_PENDING_VER, value).apply()
+
+    var pendingInstallReleaseNotes: String
+        get() = prefs.getString(KEY_PENDING_NOTES, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_PENDING_NOTES, value).apply()
+
+    var lastShownReleaseNotesVersionCode: Int
+        get() = prefs.getInt(KEY_SHOWN_NOTES_VER, 0)
+        set(value) = prefs.edit().putInt(KEY_SHOWN_NOTES_VER, value).apply()
+
+    companion object {
+        private const val KEY_REDUCE_MOTION = "reduce_motion"
+        private const val KEY_SFX = "sfx_enabled"
+        private const val KEY_AMBIENT = "ambient_enabled"
+        private const val KEY_PERF_LOG = "perf_logging_enabled"
+        private const val KEY_RETRY_AFTER = "rate_limit_retry_after_ms"
+        private const val KEY_PENDING_VER = "pending_install_version_code"
+        private const val KEY_PENDING_NOTES = "pending_install_release_notes"
+        private const val KEY_SHOWN_NOTES_VER = "last_shown_release_notes_vc"
+    }
+}

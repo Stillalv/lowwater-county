@@ -1,0 +1,212 @@
+{
+  "canvas": [
+    320,
+    320
+  ],
+  "origin": "top-left",
+  "nodes": {
+    "garage": [
+      68,
+      245
+    ],
+    "market": [
+      69,
+      79
+    ],
+    "quarry": [
+      246,
+      62
+    ],
+    "rail_yard": [
+      254,
+      239
+    ]
+  },
+  "routes": [
+    {
+      "id": "garage_market",
+      "origin": "garage",
+      "destination": "market",
+      "minutes": 15,
+      "points": [
+        [
+          68,
+          245
+        ],
+        [
+          49,
+          209
+        ],
+        [
+          49,
+          179
+        ],
+        [
+          65,
+          144
+        ],
+        [
+          61,
+          109
+        ],
+        [
+          69,
+          79
+        ]
+      ],
+      "requires": null
+    },
+    {
+      "id": "market_quarry",
+      "origin": "market",
+      "destination": "quarry",
+      "minutes": 25,
+      "points": [
+        [
+          69,
+          79
+        ],
+        [
+          100,
+          61
+        ],
+        [
+          130,
+          64
+        ],
+        [
+          159,
+          52
+        ],
+        [
+          181,
+          36
+        ],
+        [
+          214,
+          42
+        ],
+        [
+          246,
+          62
+        ]
+      ],
+      "requires": null
+    },
+    {
+      "id": "garage_rail_yard",
+      "origin": "garage",
+      "destination": "rail_yard",
+      "minutes": 40,
+      "points": [
+        [
+          68,
+          245
+        ],
+        [
+          90,
+          267
+        ],
+        [
+          124,
+          283
+        ],
+        [
+          157,
+          285
+        ],
+        [
+          194,
+          269
+        ],
+        [
+          219,
+          257
+        ],
+        [
+          254,
+          239
+        ]
+      ],
+      "requires": null
+    },
+    {
+      "id": "quarry_rail_yard",
+      "origin": "quarry",
+      "destination": "rail_yard",
+      "minutes": 30,
+      "points": [
+        [
+          246,
+          62
+        ],
+        [
+          273,
+          83
+        ],
+        [
+          281,
+          110
+        ],
+        [
+          266,
+          138
+        ],
+        [
+          278,
+          171
+        ],
+        [
+          264,
+          205
+        ],
+        [
+          254,
+          239
+        ]
+      ],
+      "requires": null
+    },
+    {
+      "id": "footbridge",
+      "origin": "market",
+      "destination": "rail_yard",
+      "minutes": 15,
+      "points": [
+        [
+          69,
+          79
+        ],
+        [
+          94,
+          105
+        ],
+        [
+          115,
+          131
+        ],
+        [
+          140,
+          153
+        ],
+        [
+          168,
+          166
+        ],
+        [
+          193,
+          184
+        ],
+        [
+          224,
+          208
+        ],
+        [
+          254,
+          239
+        ]
+      ],
+      "requires": "footbridge_complete"
+    }
+  ]
+}
