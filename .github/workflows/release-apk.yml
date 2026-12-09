@@ -55,7 +55,7 @@ jobs:
           echo "Building tag=${TAG} versionName=${VNAME} versionCode=${VCODE}"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -69,8 +69,16 @@ jobs:
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
-          printf '%s' "$ANDROID_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/lowwater-release.p12"
-          chmod 600 "$RUNNER_TEMP/lowwater-release.p12"
+          python3 - <<'PY'
+          import base64, os, re
+          raw = re.sub(r'[^A-Za-z0-9+/=]', '', os.environ['ANDROID_KEYSTORE_B64'])
+          data = base64.b64decode(raw, validate=True)
+          out = os.path.join(os.environ['RUNNER_TEMP'], 'lowwater-release.p12')
+          with open(out, 'wb') as f:
+              f.write(data)
+          os.chmod(out, 0o600)
+          print(f'Decoded PKCS12 keystore: {len(data)} bytes')
+          PY
 
       - name: Run unit tests and release lint
         env:

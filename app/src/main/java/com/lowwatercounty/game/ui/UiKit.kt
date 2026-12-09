@@ -132,7 +132,7 @@ class UiKit(
             if (bmp != null) {
                 val drawable = BitmapDrawable(context.resources, bmp).apply {
                     setFilterBitmap(false)
-                    isAntiAlias = false
+                    setAntiAlias(false)
                 }
                 setImageDrawable(drawable)
             }
@@ -154,7 +154,7 @@ class UiKit(
             if (bmp != null) {
                 val drawable = BitmapDrawable(context.resources, bmp).apply {
                     setFilterBitmap(false)
-                    isAntiAlias = false
+                    setAntiAlias(false)
                 }
                 setImageDrawable(drawable)
             }
