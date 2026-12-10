@@ -7,14 +7,14 @@ object ObjectiveTracker {
             stepNumber = 1,
             totalSteps = 4,
             iconAsset = "runtime/ui/ic_objective_24.png",
-            title = L10n.t("Your Goal: Rebuild & Power the Valley", "Tujuan Utama: Bangun & Nyalakan Lembah"),
+            title = L10n.t("Open-World Valley Sandbox", "Bebas Jelajah Lembah Lowwater"),
             body = L10n.t(
-                "Chapter 1: Build Garden Bed, harvest crops, repair the Pump & reopen County Footbridge.\nChapter 2: Explore Pine Ridge Woods, fish, cook, trade with Silas, and restore Old Hydro Dam!",
-                "Chapter 1: Bangun Kebun, panen sayur, perbaiki Pompa & buka Jembatan Lembah.\nChapter 2: Jelajahi Hutan Pine Ridge, memancing, masak, ketemu Silas, & nyalakan listrik Bendungan Tua!"
+                "All 6 locations in Lowwater County are open from Day 1 — play in any order! Farm at Mercer Garage, chop & forage in Pine Ridge Woods, fish, cook, trade with residents, reopen the Footbridge, or restore Old Hydro Dam.",
+                "Semua 6 lokasi di Lowwater County terbuka sejak Hari 1 — mainkan dengan urutan bebas! Bertani di Garasi, tebang & cari bahan di Hutan Pine Ridge, memancing, masak, berdagang dengan warga, buka Jembatan, atau hidupkan Listrik Bendungan."
             ),
             tip = L10n.t(
-                "Tap the Goal bar at the top anytime to see your checklist & NPC missions.",
-                "Ketuk bar Objektif di atas layar kapan saja untuk melihat checklist & misi NPC."
+                "Tap Pin on any valley project in the Goals tab to track what YOU want on the top bar!",
+                "Ketuk tombol Pin pada proyek mana pun di tab Misi untuk memantau target pilihanmu sendiri di bar atas!"
             )
         ),
         TutorialPage(
@@ -139,7 +139,7 @@ object ObjectiveTracker {
 
         val steps = mutableListOf<ObjectiveStep>()
 
-        // === CHAPTER 1: RECONNECT THE COUNTY ===
+        // === OPEN-WORLD VALLEY PROJECTS (tackle in any order!) ===
         steps.add(
             ObjectiveStep(
                 id = "radio",
@@ -238,7 +238,7 @@ object ObjectiveTracker {
         steps.add(
             ObjectiveStep(
                 id = "county_footbridge",
-                title = L10n.t("Rebuild County Footbridge (Ch. 1)", "Bangun Jembatan Lembah (Ch. 1)"),
+                title = L10n.t("Rebuild County Footbridge", "Bangun Jembatan Lembah"),
                 summary = L10n.t("Contribute batches at Bell's Market to open the 15-min Market ↔ Rail Yard shortcut.", "Setor bahan bertahap di Bell's Market untuk buka jalan pintas 15 mnt."),
                 progressText = when {
                     bridgeOpen -> L10n.t("Open! Shortcut active", "Terbuka! Jalan pintas aktif")
@@ -256,11 +256,11 @@ object ObjectiveTracker {
             )
         )
 
-        // === CHAPTER 2: VALLEY EXPANSION (WOODS, FISHING, COOKING, SILAS & OLD HYDRO DAM) ===
+        // === ADDITIONAL VALLEY ACTIVITIES & PROJECTS ===
         steps.add(
             ObjectiveStep(
                 id = "camp_stove",
-                title = L10n.t("Ch. 2: Build Camp Stove", "Ch. 2: Bangun Kompor Kayu"),
+                title = L10n.t("Build Camp Stove & Cook", "Bangun Kompor Kayu & Masak"),
                 summary = L10n.t("Cook Hot Camp Stew (+75 Hunger) & Smoked Fish at Mercer Garage.", "Masak Sup Hangat (+75 Lapar) & Ikan Asap di Mercer Garage."),
                 progressText = if (stoveBuilt) L10n.t("Built", "Terbangun") else "${L10n.itemName(ItemId.STONE)} ${minOf(stnOwned, 2)}/2 · ${L10n.itemName(ItemId.SCRAP)} ${minOf(scrOwned, 3)}/3 · $${minOf(state.cash, 10)}/$10",
                 locationHint = LocationId.GARAGE,
@@ -271,7 +271,7 @@ object ObjectiveTracker {
         steps.add(
             ObjectiveStep(
                 id = "fishing_rod",
-                title = L10n.t("Ch. 2: Craft Fishing Rod & Fish", "Ch. 2: Buat Pancing & Memancing"),
+                title = L10n.t("Craft Fishing Rod & Go Fishing", "Buat Alat Pancing & Memancing"),
                 summary = L10n.t("Craft Fishing Rod at Workbench (2 Lumber, 2 Scrap, $5), then fish at Rail Yard or Old Dam.", "Buat Alat Pancing di Meja Kerja, lalu memancing di Rail Yard / Bendungan Tua."),
                 progressText = if (rodCrafted) L10n.t("Equipped (0 lb)", "Terpasang (0 lb)") else if (!benchBuilt) L10n.t("Needs Workbench", "Butuh Meja Kerja") else "2 Kayu · 2 Besi · $5",
                 locationHint = LocationId.GARAGE,
@@ -286,7 +286,7 @@ object ObjectiveTracker {
         steps.add(
             ObjectiveStep(
                 id = "silas_quest",
-                title = L10n.t("Ch. 2: Trade with Silas Boone", "Ch. 2: Misi Pedagang Silas"),
+                title = L10n.t("Trade with Silas Boone", "Misi Pedagang Silas"),
                 summary = L10n.t("Meet Silas Boone (Woods/Dam/Market) and deliver 2 River Catfish & 2 Herbs for Dam parts.", "Temui Silas Boone (Hutan/Bendungan/Market) & antarkan 2 Ikan + 2 Herbal untuk komponen Bendungan."),
                 progressText = when (state.silasQuestStage) {
                     0 -> L10n.t("Find Silas at ${L10n.shortLocName(GameRules.npcLocation(state, NpcId.SILAS))}", "Temui Silas di ${L10n.shortLocName(GameRules.npcLocation(state, NpcId.SILAS))}")
@@ -302,7 +302,7 @@ object ObjectiveTracker {
         steps.add(
             ObjectiveStep(
                 id = "turbine_fuse",
-                title = L10n.t("Ch. 2: Find the Heavy Fuse", "Ch. 2: Cari Sekring Turbin"),
+                title = L10n.t("Find the Heavy Fuse", "Cari Sekring Turbin"),
                 summary = L10n.t("Salvage Old Hydro Dam turbine bay (or buy spare from Silas for $18).", "Salvage ruang turbin Bendungan Tua (atau beli dari Silas $18)."),
                 progressText = if (hasFuse) L10n.t("Obtained", "Sudah didapat") else L10n.t("Salvage at Old Hydro Dam", "Salvage di Bendungan Tua"),
                 locationHint = LocationId.DAM,
@@ -313,10 +313,10 @@ object ObjectiveTracker {
         steps.add(
             ObjectiveStep(
                 id = "hydro_dam",
-                title = L10n.t("Ch. 2 Finale: Restore Hydro Power", "Final Ch. 2: Nyalakan Listrik Bendungan"),
+                title = L10n.t("Restore Old Hydro Dam Power", "Nyalakan Listrik Bendungan"),
                 summary = L10n.t("Contribute Heavy Fuse, Copper Wire, Batteries, Scrap & $40 at Old Hydro Dam to power the valley!", "Setor Sekring, Kabel Tembaga, Baterai, Besi & $40 di Bendungan Tua untuk menyalakan listrik lembah!"),
                 progressText = when {
-                    damPowered -> L10n.t("Valley Powered! Ch. 2 Complete!", "Listrik Menyala! Ch. 2 Selesai!")
+                    damPowered -> L10n.t("Valley Powered!", "Listrik Lembah Menyala!")
                     GameRules.isDamReadyToRestore(state) -> L10n.t("All parts ready! Flip breaker at Old Dam!", "Siap! Nyalakan turbin di Bendungan Tua!")
                     else -> "Fuse ${state.damFuse}/1 · Cu ${state.damCopper}/6 · Bat ${state.damBattery}/4 · Sc ${state.damScrap}/8 · $${state.damCash}/$40"
                 },
@@ -341,8 +341,11 @@ object ObjectiveTracker {
         return steps
     }
 
-    fun currentObjective(state: GameState): ObjectiveStep {
+    fun currentObjective(state: GameState, pinnedGoalId: String? = null): ObjectiveStep {
         val list = milestones(state)
+        if (!pinnedGoalId.isNullOrBlank()) {
+            list.firstOrNull { it.id == pinnedGoalId && it.status == ObjectiveStatus.ACTIVE }?.let { return it }
+        }
         val radioDone = "tutorial.radio_heard" in state.flags
         if (radioDone && GameRules.isLowWaterOpen(state) && !hasPumpBearingOwned(state)) {
             val plan = GameRules.walkPlan(state, LocationId.RAIL_YARD)

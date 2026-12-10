@@ -186,7 +186,7 @@ object MapAndPackScreenBuilder {
             else -> ui.borderDim
         }
         val titleColor = if (isSelected) ui.riverInk else ui.paper
-        val subColor = if (isSelected) Color.parseColor("#213D39") else if (ev != null) ui.amber else ui.recovery
+        val subColor = if (isSelected) Color.parseColor("#1E2E3B") else if (ev != null) ui.amber else ui.recovery
 
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -387,13 +387,15 @@ object MapAndPackScreenBuilder {
             clampedIdx
         }
 
+        // Fixed square-tile height prevents ScrollView(fillViewport=true) from stretching single-row filtered grids!
+        val slotH = ui.dp(74)
         root.addView(ui.panel(paddingH = 7, paddingV = 7, bottomMarginDp = 5).apply {
             val cols = 4
             var idx = 0
             while (idx < slots.size) {
                 val row = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, slotH).apply {
                         bottomMargin = if (idx + cols < slots.size) ui.dp(4) else 0
                     }
                 }
@@ -405,13 +407,13 @@ object MapAndPackScreenBuilder {
                         val cell = buildPixelSlotCell(context, ui, slot, selected) {
                             cb.onUpdateUiState(packUi.copy(selectedSlotIndex = slotIdx, allowEmptySelection = slot.isEmpty))
                         }
-                        cell.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                        cell.layoutParams = LinearLayout.LayoutParams(0, slotH, 1f).apply {
                             if (c > 0) marginStart = ui.dp(4)
                         }
                         row.addView(cell)
                     } else {
                         row.addView(View(context).apply {
-                            layoutParams = LinearLayout.LayoutParams(0, ui.dp(62), 1f).apply {
+                            layoutParams = LinearLayout.LayoutParams(0, slotH, 1f).apply {
                                 if (c > 0) marginStart = ui.dp(4)
                             }
                         })
@@ -452,12 +454,11 @@ object MapAndPackScreenBuilder {
         val item = slot.item
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            minimumHeight = ui.dp(64)
+            gravity = if (item == null) Gravity.CENTER else Gravity.CENTER_HORIZONTAL
             isClickable = true
             isFocusable = true
             background = ui.pixelSlotDrawable(isEmpty = item == null, isSelected = isSelected, isQuest = slot.isQuestProtected)
-            setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
+            setPadding(ui.dp(5), ui.dp(4), ui.dp(5), ui.dp(4))
             contentDescription = if (item == null) {
                 L10n.t("Empty slot", "Kotak kosong")
             } else {
@@ -468,14 +469,12 @@ object MapAndPackScreenBuilder {
             }
 
             if (item == null) {
-                addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, 0, 1f) })
                 addView(TextView(context).apply {
                     text = "·"
                     gravity = Gravity.CENTER
                     setTextColor(ui.borderDim)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 })
-                addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(1, 0, 1f) })
             } else {
                 val topRow = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL

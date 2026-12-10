@@ -1453,7 +1453,10 @@ object GameEngine {
         next = advanceTime(next, FacilityId.COUNTY_FOOTBRIDGE.baseMinutes)
         val (afterXp, xpGained, leveledUp) = awardXpOnce(next, "build_county_footbridge", 25)
         next = afterXp
-        val msg = "County Footbridge reopened (120 min)! Market ↔ Rail Yard is now a permanent 15-minute shortcut. First chapter complete — keep tending Lowwater County!"
+        val msg = L10n.t(
+            "County Footbridge reopened (120 min)! Market ↔ Rail Yard is now a permanent 15-minute shortcut.",
+            "Jembatan Lembah dibuka kembali (120 mnt)! Jalan pintas Market ↔ Rail Yard 15 menit kini aktif permanen."
+        )
         next = next.copy(journalEntries = prependJournal(next, msg))
         return ActionOutcome(
             state = next,
@@ -2528,8 +2531,8 @@ object GameEngine {
         val (afterXp, xp, lvl) = awardXpOnce(next, "build_hydro_dam", 50)
         next = afterXp
         val msg = L10n.t(
-            "Hydro Power Restored! Old Dam lights blaze across Lowwater County — Chapter 2 complete!",
-            "Listrik Bendungan Menyala! Lampu lembah kembali hidup — Chapter 2 selesai!"
+            "Hydro Power Restored! Old Dam lights blaze across Lowwater County — Garage builds are permanently 5 min faster!",
+            "Listrik Bendungan Menyala! Lampu lembah hidup kembali & semua bangun garasi permanen lebih cepat 5 menit!"
         )
         next = next.copy(journalEntries = prependJournal(next, msg))
         return ActionOutcome(

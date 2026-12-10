@@ -71,11 +71,19 @@ class PixelAssetStore(context: Context) {
             val arr = garageObj.getJSONArray(k)
             props[k] = Point(arr.getInt(0), arr.getInt(1))
         }
-        // Chapter 2 Garage facility placements in 320x240 source space
-        props["camp_stove"] = Point(154, 174)
-        props["rain_barrel"] = Point(54, 118)
-        props["solar_lamp"] = Point(146, 62)
-        props["garage_sign"] = Point(128, 10)
+        // Visually verified 1:1 native 320x240 Garage prop positions (zero floating, zero stacking, zero radio overlap)
+        props["garage_sign"] = Point(2, 104)
+        props["rain_barrel"] = Point(104, 102)
+        props["stash_shelves"] = Point(188, 92)
+        props["camp_stove"] = Point(144, 104)
+        props["solar_lamp"] = Point(264, 108)
+        props["workbench"] = Point(200, 122)
+        props["pump_broken"] = Point(76, 158)
+        props["pump_running"] = Point(76, 158)
+        props["garden_empty"] = Point(10, 168)
+        props["garden_seedlings"] = Point(10, 168)
+        props["garden_ripe"] = Point(10, 168)
+        props["field_cart"] = Point(248, 174)
 
         fun pt(name: String): Point {
             val arr = obj.getJSONArray(name)

@@ -29,12 +29,12 @@ class SceneCanvasView(
     }
 
     private val rainPaint = Paint().apply {
-        color = Color.parseColor("#66A8D4AE")
+        color = Color.parseColor("#77B8D8EA")
         strokeWidth = 2f
     }
 
     private val fogPaint = Paint().apply {
-        color = Color.parseColor("#2EEEF6E8")
+        color = Color.parseColor("#2EE6F0F5")
         style = Paint.Style.FILL
     }
 
@@ -79,16 +79,18 @@ class SceneCanvasView(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val w = MeasureSpec.getSize(widthMeasureSpec)
-        val idealH = (w * 240f / 320f).toInt()
+        val availW = MeasureSpec.getSize(widthMeasureSpec)
         val capH = if (maxHeightPx > 0) {
             maxHeightPx
         } else {
-            (resources.displayMetrics.density * 136f).toInt()
+            (resources.displayMetrics.density * 196f).toInt()
         }
-        val minH = (resources.displayMetrics.density * 98f).toInt().coerceAtMost(capH)
+        val idealH = (availW * 240f / 320f).toInt()
+        val minH = (resources.displayMetrics.density * 110f).toInt().coerceAtMost(capH)
         val h = idealH.coerceAtMost(capH).coerceAtLeast(minH)
-        setMeasuredDimension(w, h)
+        // Hug exact 4:3 width cleanly so there are ZERO awkward dark pillarbox bars on left & right!
+        val exactW = (h * 320f / 240f).toInt().coerceAtMost(availW)
+        setMeasuredDimension(exactW, h)
     }
 
     override fun onAttachedToWindow() {
@@ -149,7 +151,7 @@ class SceneCanvasView(
         val offsetX = (viewW - drawW) / 2f
         val offsetY = (viewH - drawH) / 2f
 
-        canvas.drawColor(Color.parseColor("#0D211F"))
+        canvas.drawColor(Color.parseColor("#17232F"))
         canvas.save()
         canvas.translate(offsetX, offsetY)
 
@@ -174,14 +176,21 @@ class SceneCanvasView(
 
         when (state.location) {
             LocationId.GARAGE -> {
+                // Back-to-front grounded depth order matching the Natural garage architecture
+                if ("cosmetic.garage_sign" in state.flags) {
+                    drawProp(canvas, "runtime/facilities/prop_garage_sign_64x48.png", placement.garageProps["garage_sign"], scaleX, scaleY)
+                }
                 if (FacilityId.RAIN_BARREL in state.facilities) {
                     drawProp(canvas, "runtime/facilities/prop_rain_barrel_64x48.png", placement.garageProps["rain_barrel"], scaleX, scaleY)
                 }
-                if (FacilityId.SOLAR_LAMP in state.facilities) {
-                    drawProp(canvas, "runtime/facilities/prop_solar_lamp_64x48.png", placement.garageProps["solar_lamp"], scaleX, scaleY)
-                }
                 if (FacilityId.STASH_SHELVES in state.facilities) {
                     drawProp(canvas, "runtime/facilities/prop_stash_shelves_64x48.png", placement.garageProps["stash_shelves"], scaleX, scaleY)
+                }
+                if (FacilityId.CAMP_STOVE in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_camp_stove_64x48.png", placement.garageProps["camp_stove"], scaleX, scaleY)
+                }
+                if (FacilityId.SOLAR_LAMP in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_solar_lamp_64x48.png", placement.garageProps["solar_lamp"], scaleX, scaleY)
                 }
                 if (FacilityId.WORKBENCH in state.facilities) {
                     drawProp(canvas, "runtime/facilities/prop_workbench_64x48.png", placement.garageProps["workbench"], scaleX, scaleY)
@@ -190,9 +199,6 @@ class SceneCanvasView(
                     drawProp(canvas, "runtime/facilities/prop_pump_running_64x48.png", placement.garageProps["pump_running"], scaleX, scaleY)
                 } else {
                     drawProp(canvas, "runtime/facilities/prop_pump_broken_64x48.png", placement.garageProps["pump_broken"], scaleX, scaleY)
-                }
-                if (FacilityId.CAMP_STOVE in state.facilities) {
-                    drawProp(canvas, "runtime/facilities/prop_camp_stove_64x48.png", placement.garageProps["camp_stove"], scaleX, scaleY)
                 }
                 if (FacilityId.GARDEN_BED in state.facilities) {
                     val gardenAsset = when {
@@ -219,10 +225,6 @@ class SceneCanvasView(
                         scaleY = scaleY
                     )
                 }
-                // Authentic pixel-art MERCER GARAGE wooden sign sprite!
-                if ("cosmetic.garage_sign" in state.flags) {
-                    drawProp(canvas, "runtime/facilities/prop_garage_sign_64x48.png", placement.garageProps["garage_sign"], scaleX, scaleY)
-                }
             }
 
             LocationId.RAIL_YARD -> {
@@ -240,20 +242,20 @@ class SceneCanvasView(
                         scaleY = scaleY
                     )
                 }
-                // Draw the 2 ordinary yard crates visually showing closed vs searched!
+                // Grounded riverbank salvage crates at 1:1 native pixel resolution
                 val c0Open = state.yardSpots[0]?.searchedDay == state.day
                 val c1Open = state.yardSpots[1]?.searchedDay == state.day
                 drawProp(
                     canvas,
                     if (c0Open) "runtime/facilities/prop_crate_open_32.png" else "runtime/facilities/prop_crate_closed_32.png",
-                    android.graphics.Point(16, 194),
+                    android.graphics.Point(38, 194),
                     scaleX,
                     scaleY
                 )
                 drawProp(
                     canvas,
                     if (c1Open) "runtime/facilities/prop_crate_open_32.png" else "runtime/facilities/prop_crate_closed_32.png",
-                    android.graphics.Point(56, 200),
+                    android.graphics.Point(74, 200),
                     scaleX,
                     scaleY
                 )

@@ -321,7 +321,7 @@ enum class ItemId(
         buyPrice = null,
         iconAsset = "runtime/items/item_turbine_fuse_32.png",
         description = "High-amp ceramic breaker fuse required to bring Old Hydro Dam turbines back online.",
-        usageHint = "Contribute to Restore Hydro Power at Old Hydro Dam (Chapter 2 main goal).",
+        usageHint = "Contribute to Restore Hydro Power at Old Hydro Dam.",
         sourceHint = "Salvage Old Hydro Dam turbine room (guaranteed first time / Dam Surge) or buy from Silas ($18)."
     ),
     // --- Craftable Permanent Gear Tools (0 lb equipped in Gear slot) ---

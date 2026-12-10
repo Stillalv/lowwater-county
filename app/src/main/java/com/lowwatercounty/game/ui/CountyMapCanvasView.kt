@@ -32,26 +32,26 @@ class CountyMapCanvasView(
     }
 
     private val labelBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#E6102927")
+        color = Color.parseColor("#E617232F")
         style = Paint.Style.FILL
     }
     private val labelBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#79855D")
+        color = Color.parseColor("#789884")
         style = Paint.Style.STROKE
         strokeWidth = 2f
     }
     private val selectedBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFC45C")
+        color = Color.parseColor("#FFCA58")
         style = Paint.Style.STROKE
         strokeWidth = 4f
     }
     private val labelTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F4EBD4")
+        color = Color.parseColor("#F1F5F6")
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
     private val pressedHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#66FFC45C")
+        color = Color.parseColor("#66FFCA58")
         style = Paint.Style.FILL
     }
 

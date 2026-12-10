@@ -122,7 +122,7 @@ object L10n {
         ItemId.BANDAGE -> "Perban herbal portable. Pakai kapan saja untuk +30 HP & sembuhkan Bruised."
         ItemId.COPPER_WIRE -> "Gulungan kabel tembaga dari Bendungan Tua untuk menyalakan listrik lembah."
         ItemId.BATTERY_CELL -> "Sel baterai industri untuk proyek Bendungan Tua, Lentera, dan Lampu Garasi."
-        ItemId.TURBINE_FUSE -> "Sekring turbin berat — item kunci Chapter 2 untuk menghidupkan Bendungan Tua."
+        ItemId.TURBINE_FUSE -> "Sekring turbin berat untuk menghidupkan kembali pembangkit listrik Bendungan Tua."
         ItemId.FISHING_ROD -> "Membuka aksi Memancing di Rail Yard dan Bendungan Tua."
         ItemId.IRON_AXE -> "Menghemat -2 stamina & tambah +1 Kayu saat menebang hutan / menambang."
         ItemId.RAINCOAT -> "Kebal status Soaked (basah) saat hujan deras atau air pasang."
@@ -183,7 +183,7 @@ object L10n {
         FacilityId.RAIN_BARREL -> "Tampung air hujan: siram otomatis & minum gratis (+15 Lapar, +10 Stam)."
         FacilityId.SOLAR_LAMP -> "Terangi garasi: tidur beri +3 charge Rested & +30 HP."
         FacilityId.COUNTY_FOOTBRIDGE -> "Buka jalan pintas permanen Market ↔ Rail Yard (15 mnt)."
-        FacilityId.HYDRO_DAM -> "Nyalakan listrik seluruh lembah! Potong waktu bangun & tamat Chapter 2."
+        FacilityId.HYDRO_DAM -> "Nyalakan listrik seluruh lembah! Lampu bendungan hidup & waktu bangun garasi lebih cepat 5 menit."
     }
 
     fun npcRole(npc: NpcId): String = if (lang == AppLang.EN) npc.role else when (npc) {

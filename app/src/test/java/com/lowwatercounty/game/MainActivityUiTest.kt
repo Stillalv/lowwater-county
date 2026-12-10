@@ -252,6 +252,54 @@ class MainActivityUiTest {
     }
 
     @Test
+    fun filteredBackpackSlotsStayCompactSquareAndOpenWorldGoalsAllowPinningWithoutChapterLabels() {
+        val activity = launchWithLang(AppLang.ID)
+        findTextView(activity.testModalBackdrop()) { it.contains("Lewati") }?.performClick()
+
+        activity.testApplyGameState(
+            GameState(
+                location = LocationId.GARAGE,
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard"),
+                pack = mapOf(ItemId.LUMBER to 4, ItemId.STONE to 2)
+            )
+        )
+
+        // Open Pack tab -> Filter by "Bahan" (1 single row of 4 boxes)
+        val packTab = findByContentDesc(activity.testBottomNav()) { it.startsWith("Tas") }
+        assertNotNull(packTab)
+        packTab!!.performClick()
+        val bahanBtn = findTextView(activity.testWindowRoot()) { it == "Bahan" }
+        assertNotNull(bahanBtn)
+        bahanBtn!!.performClick()
+        layoutAtDp(activity, 360, 780)
+
+        // Regression test for Screenshot 1 bug: slot height MUST stay compact (~74dp), NEVER vertically stretched!
+        val lumberSlot = findByContentDesc(activity.testWindowRoot()) { it.startsWith("Kayu,") }
+        assertNotNull("Expected Kayu slot in filtered Bahan grid", lumberSlot)
+        val maxAllowedPx = (92f * activity.resources.displayMetrics.density).toInt()
+        assertTrue(
+            "Filtered backpack slot must stay compact square (<=92dp), was ${lumberSlot!!.height}px",
+            lumberSlot.height in 1..maxAllowedPx
+        )
+
+        // Open Goals / Misi tab -> verify ZERO "Ch. 1" / "Ch. 2" / "Chapter" labels and test Pin button
+        val goalsTab = findByContentDesc(activity.testBottomNav()) { it.startsWith("Misi") }
+        assertNotNull(goalsTab)
+        goalsTab!!.performClick()
+        layoutAtDp(activity, 360, 780)
+
+        val allTexts = collectViews(activity.testWindowRoot()).filterIsInstance<TextView>().map { it.text?.toString().orEmpty() }
+        assertTrue(
+            "Open-world UI must not contain Chapter labels, found: ${allTexts.filter { it.contains("Ch.", true) || it.contains("Chapter", true) }}",
+            allTexts.none { it.contains("Ch. 1", true) || it.contains("Ch. 2", true) || it.contains("Chapter", true) }
+        )
+        val pinBtn = findTextView(activity.testWindowRoot()) { it == "Pin" }
+        assertNotNull("Expected Pin button on open-world valley project", pinBtn)
+        pinBtn!!.performClick()
+        assertNotNull("Pinned label should appear after tapping Pin", findTextView(activity.testWindowRoot()) { it == "Dipantau" })
+    }
+
+    @Test
     @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
     fun cutoutInsetsAndAllSixLocationsRenderSafelyAt320dpAnd200PercentFontScale() {
         val activity = launchWithLang(AppLang.EN)

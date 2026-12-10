@@ -44,13 +44,13 @@ class UiKit(
     val alert = ContextCompat.getColor(context, R.color.lc_alert)
     val recovery = ContextCompat.getColor(context, R.color.lc_recovery)
 
-    val deepSlot = Color.parseColor("#0D211F")
-    val cardDark = Color.parseColor("#132E2B")
-    val borderDim = Color.parseColor("#3A5B52")
-    val disabledBg = Color.parseColor("#142A27")
-    val disabledText = Color.parseColor("#6D877E")
-    val rippleAmber = Color.parseColor("#44FFC45C")
-    val rippleLight = Color.parseColor("#33F4EBD4")
+    val deepSlot = Color.parseColor("#1B2936")
+    val cardDark = Color.parseColor("#223240")
+    val borderDim = Color.parseColor("#465B6B")
+    val disabledBg = Color.parseColor("#1C2A35")
+    val disabledText = Color.parseColor("#798E9D")
+    val rippleAmber = Color.parseColor("#44FFCA58")
+    val rippleLight = Color.parseColor("#33F1F5F6")
 
     fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), context.resources.displayMetrics).toInt()
@@ -154,7 +154,7 @@ class UiKit(
 
     fun pixelSlotDrawable(isEmpty: Boolean, isSelected: Boolean, isQuest: Boolean): Drawable {
         val content = when {
-            isSelected -> pixelFrameDrawable("runtime/ui/ui_slot_selected_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = Color.parseColor("#244E47"), fallbackStroke = amber)
+            isSelected -> pixelFrameDrawable("runtime/ui/ui_slot_selected_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = Color.parseColor("#2E4354"), fallbackStroke = amber)
             isQuest -> pixelFrameDrawable("runtime/ui/ui_slot_quest_48.png", insetSrcPx = 14, borderDp = 12, fallbackFill = cardDark, fallbackStroke = amber)
             isEmpty -> pixelFrameDrawable("runtime/ui/ui_slot_empty_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = deepSlot, fallbackStroke = borderDim)
             else -> pixelFrameDrawable("runtime/ui/ui_slot_filled_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = cardDark, fallbackStroke = moss)
@@ -286,7 +286,7 @@ class UiKit(
         return Button(context).apply {
             text = label
             background = if (enabled) {
-                rippleBox(amber, amber, radiusDp = 7, strokeWidthDp = 1, rippleColor = Color.parseColor("#33102927"))
+                rippleBox(amber, amber, radiusDp = 7, strokeWidthDp = 1, rippleColor = Color.parseColor("#3317232F"))
             } else {
                 roundedBox(disabledBg, borderDim, radiusDp = 7, strokeWidthDp = 1)
             }
@@ -362,7 +362,7 @@ class UiKit(
         }
         val subColor = when {
             !enabled -> disabledText
-            highlight -> Color.parseColor("#213D39")
+            highlight -> Color.parseColor("#1E2E3B")
             else -> recovery
         }
         return LinearLayout(context).apply {
@@ -373,7 +373,7 @@ class UiKit(
             isEnabled = enabled
             minimumHeight = dp(54)
             background = if (enabled) {
-                rippleBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1, rippleColor = if (highlight) Color.parseColor("#33102927") else rippleAmber)
+                rippleBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1, rippleColor = if (highlight) Color.parseColor("#3317232F") else rippleAmber)
             } else {
                 roundedBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1)
             }
@@ -446,7 +446,7 @@ class UiKit(
         }
         val subColor = when {
             !enabled -> disabledText
-            highlight -> Color.parseColor("#213D39")
+            highlight -> Color.parseColor("#1E2E3B")
             else -> recovery
         }
         return LinearLayout(context).apply {
@@ -457,7 +457,7 @@ class UiKit(
             isEnabled = enabled
             minimumHeight = dp(72)
             background = if (enabled) {
-                rippleBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1, rippleColor = if (highlight) Color.parseColor("#33102927") else rippleAmber)
+                rippleBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1, rippleColor = if (highlight) Color.parseColor("#3317232F") else rippleAmber)
             } else {
                 roundedBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1)
             }

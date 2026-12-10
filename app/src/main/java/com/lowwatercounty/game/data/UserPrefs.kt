@@ -54,6 +54,13 @@ class UserPrefs(context: Context) {
         get() = prefs.getInt(KEY_SHOWN_NOTES_VER, 0)
         set(value) = prefs.edit().putInt(KEY_SHOWN_NOTES_VER, value).apply()
 
+    var pinnedGoalId: String?
+        get() = prefs.getString(KEY_PINNED_GOAL, null)
+        set(value) {
+            if (value == null) prefs.edit().remove(KEY_PINNED_GOAL).apply()
+            else prefs.edit().putString(KEY_PINNED_GOAL, value).apply()
+        }
+
     companion object {
         private const val KEY_REDUCE_MOTION = "reduce_motion"
         private const val KEY_SFX = "sfx_enabled"
@@ -64,5 +71,6 @@ class UserPrefs(context: Context) {
         private const val KEY_PENDING_NOTES = "pending_install_release_notes"
         private const val KEY_SHOWN_NOTES_VER = "last_shown_release_notes_vc"
         private const val KEY_LANG = "app_language"
+        private const val KEY_PINNED_GOAL = "pinned_goal_id"
     }
 }

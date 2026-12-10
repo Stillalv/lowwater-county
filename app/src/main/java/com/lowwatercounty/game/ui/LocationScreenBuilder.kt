@@ -243,7 +243,7 @@ object LocationScreenBuilder {
         isEnabled = enabled
         val bg = when {
             !enabled -> ui.roundedBox(ui.disabledBg, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
-            highlight -> ui.rippleBox(ui.amber, ui.amber, radiusDp = 6, strokeWidthDp = 1, rippleColor = Color.parseColor("#33102927"))
+            highlight -> ui.rippleBox(ui.amber, ui.amber, radiusDp = 6, strokeWidthDp = 1, rippleColor = Color.parseColor("#3317232F"))
             else -> ui.rippleBox(ui.cardDark, ui.moss, radiusDp = 6, strokeWidthDp = 1)
         }
         background = bg
@@ -987,10 +987,10 @@ object LocationScreenBuilder {
         } else {
             root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 4).apply {
                 if (GameRules.isDamPowered(state)) {
-                    addView(ui.iconTextRow("runtime/ui/ic_check_24.png", L10n.t("Old Hydro Dam Powered! Chapter 2 Complete!", "Listrik Bendungan Hidup! Chapter 2 Tamat!"), ui.recovery, bold = true))
+                    addView(ui.iconTextRow("runtime/ui/ic_check_24.png", L10n.t("Old Hydro Dam Powered!", "Listrik Bendungan Hidup!"), ui.recovery, bold = true))
                     addView(ui.smallText(L10n.t("All valley lights are on and Garage builds are 5 min faster permanently.", "Lampu lembah menyala dan bangun garasi permanen lebih cepat 5 menit."), ui.paper))
                 } else {
-                    addView(ui.iconTextRow("runtime/items/item_turbine_fuse_32.png", L10n.t("Restore Hydro Power (Chapter 2 Finale)", "Nyalakan Listrik Bendungan (Final Ch. 2)"), ui.amber, bold = true))
+                    addView(ui.iconTextRow("runtime/items/item_turbine_fuse_32.png", L10n.t("Restore Old Hydro Dam Power", "Nyalakan Listrik Bendungan"), ui.amber, bold = true))
                     addView(ui.smallText(
                         "Fuse ${state.damFuse}/1 · Copper ${state.damCopper}/6 · Battery ${state.damBattery}/4 · Scrap ${state.damScrap}/8 · $${state.damCash}/$40",
                         ui.paper,

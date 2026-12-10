@@ -261,7 +261,7 @@ class MainActivity : AppCompatActivity() {
 
         // Full-screen dimmed modal backdrop for Dialogue, Tutorial, Smart Hints, Loot, Conflicts & Settings
         modalBackdrop = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#CC081817"))
+            setBackgroundColor(Color.parseColor("#CC0E1720"))
             visibility = View.GONE
             isClickable = true
             isFocusable = true
@@ -697,7 +697,7 @@ class MainActivity : AppCompatActivity() {
                         if (urgentHunger) ui.paper else ui.amber,
                         radiusDp = 6,
                         strokeWidthDp = 1,
-                        rippleColor = Color.parseColor("#33102927")
+                        rippleColor = Color.parseColor("#3317232F")
                     )
                     contentDescription = "Quick Eat ${bestFood.displayName}"
                     setPadding(ui.dp(8), ui.dp(4), ui.dp(9), ui.dp(4))
@@ -768,8 +768,8 @@ class MainActivity : AppCompatActivity() {
             topBarContainer.addView(quickScroll)
         }
 
-        // Row 4: Pinned Objective & Smart Hint Bar (always tells the player what to do next!)
-        val goal = ObjectiveTracker.currentObjective(gameState)
+        // Row 4: Pinned Objective & Smart Hint Bar (player can pin any open-world project!)
+        val goal = ObjectiveTracker.currentObjective(gameState, prefs.pinnedGoalId)
         val urgentHint = ObjectiveTracker.contextualHint(gameState)
         val stripText = if (urgentHint.isUrgent) {
             urgentHint.title
@@ -898,7 +898,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = if (toastIsWarning) {
-                ui.roundedBox(Color.parseColor("#F5281818"), ui.alert, radiusDp = 8, strokeWidthDp = 2)
+                ui.roundedBox(Color.parseColor("#F52D1E24"), ui.alert, radiusDp = 8, strokeWidthDp = 2)
             } else {
                 ui.pixelDialogFrameDrawable()
             }
@@ -1116,6 +1116,12 @@ class MainActivity : AppCompatActivity() {
                         ui = ui,
                         state = gameState,
                         subTab = heroSubTab,
+                        pinnedGoalId = prefs.pinnedGoalId,
+                        onTogglePinGoal = { goalId ->
+                            sound.playSfx(SfxCue.UI_CONFIRM)
+                            prefs.pinnedGoalId = if (prefs.pinnedGoalId == goalId) null else goalId
+                            renderScreen(preserveScroll = true)
+                        },
                         onSelectSubTab = { idx ->
                             heroSubTab = idx
                             renderScreen(preserveScroll = false)
@@ -1142,16 +1148,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderAreaTab() {
         val cb = createLocationCallbacks()
-        val sceneMaxH = ui.dp(if (ui.screenHeightDp() < 640f) 118 else 136)
+        val sceneMaxH = ui.dp(if (ui.screenHeightDp() < 640f) 152 else 198)
         persistentSceneView.setMaxHeightPx(sceneMaxH)
         persistentSceneView.bind(gameState, prefs.reduceMotion)
 
-        // Compact 4:3 pixel scene followed directly by the zero-clip horizontal Resident & Quick Action Bar
+        // Centered tight 4:3 frame hugging exact artwork edges — ZERO dark left/right pillarboxes!
         val sceneFrame = ui.wrapInRoundedFrame(persistentSceneView, ui.borderDim).apply {
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                sceneMaxH
-            ).apply { bottomMargin = ui.dp(5) }
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = ui.dp(5)
+            }
         }
         contentColumn.addView(sceneFrame)
         contentColumn.addView(LocationScreenBuilder.buildSceneQuickRail(this, ui, gameState, cb = cb))
@@ -1224,6 +1233,7 @@ class MainActivity : AppCompatActivity() {
                     context = this,
                     ui = ui,
                     state = gameState,
+                    pinnedGoalId = prefs.pinnedGoalId,
                     selectedRefIdx = ov.refIdx,
                     onSelectRefIdx = { idx ->
                         currentOverlay = OverlayScreen.QuickHint(idx)

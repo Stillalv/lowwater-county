@@ -1,2 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><color name="lc_river_ink">#102927</color><color name="lc_panel_pine">#193632</color><color name="lc_paper">#F4EBD4</color><color name="lc_signal_amber">#FFC45C</color><color name="lc_rust">#AA6043</color><color name="lc_moss">#79855D</color><color name="lc_alert">#FF9C85</color><color name="lc_recovery">#A8D4AE</color></resources>
+<resources><color name="lc_river_ink">#17232F</color><color name="lc_panel_pine">#283844</color><color name="lc_paper">#F1F5F6</color><color name="lc_signal_amber">#FFCA58</color><color name="lc_rust">#AC6555</color><color name="lc_moss">#789884</color><color name="lc_alert">#FF807D</color><color name="lc_recovery">#94DEAC</color></resources>

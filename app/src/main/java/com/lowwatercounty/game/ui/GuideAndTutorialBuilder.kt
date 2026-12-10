@@ -126,6 +126,7 @@ object GuideAndTutorialBuilder {
         context: Context,
         ui: UiKit,
         state: GameState,
+        pinnedGoalId: String?,
         selectedRefIdx: Int,
         onSelectRefIdx: (Int) -> Unit,
         onJumpToLocation: (LocationId) -> Unit,
@@ -135,7 +136,7 @@ object GuideAndTutorialBuilder {
         onClose: () -> Unit
     ): View {
         val hint = ObjectiveTracker.contextualHint(state)
-        val goal = ObjectiveTracker.currentObjective(state)
+        val goal = ObjectiveTracker.currentObjective(state, pinnedGoalId)
         val (doneCnt, totalCnt) = ObjectiveTracker.completedCount(state)
         val refs = ObjectiveTracker.quickReferenceGuides()
         val safeRef = selectedRefIdx.coerceIn(0, refs.lastIndex)
@@ -224,6 +225,8 @@ object GuideAndTutorialBuilder {
         ui: UiKit,
         state: GameState,
         subTab: Int,
+        pinnedGoalId: String?,
+        onTogglePinGoal: (String) -> Unit,
         onSelectSubTab: (Int) -> Unit,
         onSpendPoint: (SkillId) -> Unit,
         onJumpToLocation: (LocationId) -> Unit,
@@ -275,7 +278,7 @@ object GuideAndTutorialBuilder {
         )
 
         when (subTab) {
-            0 -> buildMissionsSubTab(context, ui, state, onJumpToLocation, onReplayTutorial, root)
+            0 -> buildMissionsSubTab(context, ui, state, pinnedGoalId, onTogglePinGoal, onJumpToLocation, onReplayTutorial, root)
             1 -> buildSkillsAndGearSubTab(context, ui, state, onSpendPoint, root)
             else -> buildResidentsSubTab(context, ui, state, onJumpToLocation, root)
         }
@@ -287,6 +290,8 @@ object GuideAndTutorialBuilder {
         context: Context,
         ui: UiKit,
         state: GameState,
+        pinnedGoalId: String?,
+        onTogglePinGoal: (String) -> Unit,
         onJumpToLocation: (LocationId) -> Unit,
         onReplayTutorial: () -> Unit,
         root: LinearLayout
@@ -321,34 +326,53 @@ object GuideAndTutorialBuilder {
             }
         })
 
-        // 2. Chapter 1 & Chapter 2 Objective Roadmap (compact active-first view!)
+        // 2. Open-World Valley Projects (player can pin ANY project to track on the top bar!)
         val all = ObjectiveTracker.milestones(state)
         val activeGoals = all.filter { it.status == ObjectiveStatus.ACTIVE }
         val doneGoals = all.filter { it.status == ObjectiveStatus.COMPLETED }
 
         root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
-            addView(ui.iconTextRow("runtime/ui/ic_objective_24.png", L10n.t("Active Objectives (${activeGoals.size})", "Objektif Aktif (${activeGoals.size})"), ui.amber, bold = true))
+            addView(ui.iconTextRow("runtime/ui/ic_objective_24.png", L10n.t("Open-World Valley Projects (${activeGoals.size})", "Proyek Bebas Lembah (${activeGoals.size})"), ui.amber, bold = true))
+            addView(ui.smallText(L10n.t("Tackle in any order — tap Pin to track your chosen project on the top bar.", "Kerjakan urutan bebas — ketuk Pin untuk memantau target pilihanmu di bar atas."), ui.moss))
 
-            for (step in activeGoals.take(5)) {
-                addView(ui.subCard(ui.cardDark, if (step.chapter == 2) ui.recovery else ui.amber, paddingH = 8, paddingV = 6, bottomMarginDp = 4).apply {
+            for (step in activeGoals) {
+                val isPinned = pinnedGoalId == step.id
+                addView(ui.subCard(ui.cardDark, if (isPinned) ui.amber else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 4).apply {
                     val top = LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                         addView(TextView(context).apply {
-                            text = "▶ ${step.title}"
-                            setTextColor(ui.paper)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                            text = if (isPinned) "★ ${step.title}" else "• ${step.title}"
+                            setTextColor(if (isPinned) ui.amber else ui.paper)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
                             setTypeface(null, Typeface.BOLD)
-                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                marginEnd = ui.dp(4)
+                            }
+                        })
+                        addView(TextView(context).apply {
+                            text = if (isPinned) L10n.t("Pinned", "Dipantau") else "Pin"
+                            setTextColor(if (isPinned) ui.riverInk else ui.recovery)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                            setTypeface(null, Typeface.BOLD)
+                            background = ui.rippleBox(if (isPinned) ui.recovery else ui.deepSlot, if (isPinned) ui.recovery else ui.borderDim, radiusDp = 5, strokeWidthDp = 1)
+                            setPadding(ui.dp(6), ui.dp(3), ui.dp(6), ui.dp(3))
+                            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                                marginEnd = ui.dp(4)
+                            }
+                            setOnClickListener {
+                                ui.haptic(it)
+                                onTogglePinGoal(step.id)
+                            }
                         })
                         if (step.locationHint != null && step.locationHint != state.location) {
                             addView(TextView(context).apply {
                                 text = "${L10n.shortLocName(step.locationHint)} ›"
                                 setTextColor(ui.riverInk)
-                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                                 setTypeface(null, Typeface.BOLD)
-                                background = ui.rippleBox(ui.amber, ui.amber, radiusDp = 6, strokeWidthDp = 1)
-                                setPadding(ui.dp(7), ui.dp(3), ui.dp(7), ui.dp(3))
+                                background = ui.rippleBox(ui.amber, ui.amber, radiusDp = 5, strokeWidthDp = 1)
+                                setPadding(ui.dp(6), ui.dp(3), ui.dp(6), ui.dp(3))
                                 setOnClickListener {
                                     ui.haptic(it)
                                     onJumpToLocation(step.locationHint)
