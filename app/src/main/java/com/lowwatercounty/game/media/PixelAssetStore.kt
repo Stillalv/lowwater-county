@@ -10,6 +10,16 @@ import com.lowwatercounty.game.sim.DialogueNodeData
 import com.lowwatercounty.game.sim.LocationId
 import org.json.JSONObject
 
+data class GarageLayerSpec(
+    val id: String,
+    val assetPath: String,
+    val x: Int,
+    val y: Int,
+    val z: Int,
+    val group: String?,
+    val state: String?
+)
+
 data class PlacementConfig(
     val garageProps: Map<String, Point>,
     val radioEffectXy: Point,
@@ -34,6 +44,7 @@ class PixelAssetStore(context: Context) {
     }
 
     val placement: PlacementConfig by lazy { loadPlacement() }
+    val garageLayers: List<GarageLayerSpec> by lazy { loadGarageLayers() }
     val mapLayout: MapNodeLayout by lazy { loadMapLayout() }
     val dialogueNodes: List<DialogueNodeData> by lazy { loadDialogueNodes() }
 
@@ -71,31 +82,47 @@ class PixelAssetStore(context: Context) {
             val arr = garageObj.getJSONArray(k)
             props[k] = Point(arr.getInt(0), arr.getInt(1))
         }
-        // Visually verified 1:1 native 320x240 Garage prop positions (zero floating, zero stacking, zero radio overlap)
-        props["garage_sign"] = Point(2, 104)
-        props["rain_barrel"] = Point(104, 102)
-        props["stash_shelves"] = Point(188, 92)
-        props["camp_stove"] = Point(144, 104)
-        props["solar_lamp"] = Point(264, 108)
-        props["workbench"] = Point(200, 122)
-        props["pump_broken"] = Point(76, 158)
-        props["pump_running"] = Point(76, 158)
-        props["garden_empty"] = Point(10, 168)
-        props["garden_seedlings"] = Point(10, 168)
-        props["garden_ripe"] = Point(10, 168)
-        props["field_cart"] = Point(248, 174)
-
         fun pt(name: String): Point {
             val arr = obj.getJSONArray(name)
             return Point(arr.getInt(0), arr.getInt(1))
         }
         return PlacementConfig(
             garageProps = props,
-            radioEffectXy = pt("radio_effect_xy"),
+            // Positioned directly above modular radio.png (24x16 at 251,83) in Mercer_Garage_Handoff
+            radioEffectXy = Point(255, 71),
             railWaterEffectXy = pt("rail_water_effect_xy"),
             mapBridgeCenter = pt("map_bridge_center"),
             mapBridgeDrawSize = pt("map_bridge_draw_size")
         )
+    }
+
+    private fun loadGarageLayers(): List<GarageLayerSpec> {
+        val obj = JSONObject(readAssetText("data/garage_layout.json"))
+        val arr = obj.getJSONArray("layers")
+        val out = mutableListOf<GarageLayerSpec>()
+        for (i in 0 until arr.length()) {
+            val l = arr.getJSONObject(i)
+            val rawFile = l.getString("file")
+            val assetPath = if (rawFile.startsWith("sprites/")) {
+                "runtime/garage_sprites/" + rawFile.removePrefix("sprites/")
+            } else {
+                "runtime/$rawFile"
+            }
+            val group = if (l.has("group") && !l.isNull("group")) l.getString("group") else null
+            val state = if (l.has("state") && !l.isNull("state")) l.getString("state") else null
+            out.add(
+                GarageLayerSpec(
+                    id = l.getString("id"),
+                    assetPath = assetPath,
+                    x = l.getInt("x"),
+                    y = l.getInt("y"),
+                    z = l.getInt("z"),
+                    group = group,
+                    state = state
+                )
+            )
+        }
+        return out.sortedBy { it.z }
     }
 
     private fun loadMapLayout(): MapNodeLayout {

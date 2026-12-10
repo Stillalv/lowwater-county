@@ -300,6 +300,31 @@ class MainActivityUiTest {
     }
 
     @Test
+    fun modularGarageLayoutManifestLoadsAllThirteenSpritesInZOrderWithExactHandoffCoords() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val store = com.lowwatercounty.game.media.PixelAssetStore(ctx)
+        val layers = store.garageLayers
+        assertEquals(13, layers.size)
+        // Verify strict ascending Z order and exact handoff coordinates
+        assertEquals(layers.sortedBy { it.z }, layers)
+        val byId = layers.associateBy { it.id }
+        assertEquals(172, byId["garage_sign"]?.x)
+        assertEquals(47, byId["garage_sign"]?.y)
+        assertEquals(251, byId["radio"]?.x)
+        assertEquals(83, byId["radio"]?.y)
+        assertEquals(8, byId["garden_ripe"]?.x)
+        assertEquals(161, byId["garden_ripe"]?.y)
+        assertEquals(9, byId["garden_empty"]?.x)
+        assertEquals(172, byId["garden_empty"]?.y)
+        // Verify every single modular sprite decodes cleanly (individual small sprites, NOT 320x240 full frames)
+        for (layer in layers) {
+            val bmp = store.getBitmap(layer.assetPath)
+            assertNotNull("Missing garage sprite bitmap: ${layer.assetPath}", bmp)
+            assertTrue("Expected modular sprite (<320px wide) for ${layer.id}, got ${bmp!!.width}", bmp.width < 320)
+        }
+    }
+
+    @Test
     @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
     fun cutoutInsetsAndAllSixLocationsRenderSafelyAt320dpAnd200PercentFontScale() {
         val activity = launchWithLang(AppLang.EN)

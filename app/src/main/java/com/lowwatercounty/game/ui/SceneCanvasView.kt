@@ -107,8 +107,6 @@ class SceneCanvasView(
         if (paused || reduceMotion) return false
         if (state.weather == WeatherType.RAIN) return true
         return when (state.location) {
-            LocationId.GARAGE ->
-                GameRules.allActiveEvents(state).isNotEmpty() || "tutorial.radio_heard" !in state.flags
             LocationId.RAIL_YARD ->
                 GameRules.isLowWaterOpen(state)
             else -> false
@@ -176,54 +174,35 @@ class SceneCanvasView(
 
         when (state.location) {
             LocationId.GARAGE -> {
-                // Back-to-front grounded depth order matching the Natural garage architecture
-                if ("cosmetic.garage_sign" in state.flags) {
-                    drawProp(canvas, "runtime/facilities/prop_garage_sign_64x48.png", placement.garageProps["garage_sign"], scaleX, scaleY)
+                // Modular z-ordered rendering strictly driven by data/garage_layout.json (x, y, z)
+                val visibleIds = buildSet {
+                    add("radio")
+                    if ("cosmetic.garage_sign" in state.flags) add("garage_sign")
+                    if (FacilityId.STASH_SHELVES in state.facilities) add("shelves")
+                    if (FacilityId.CAMP_STOVE in state.facilities) add("stove")
+                    if (FacilityId.WORKBENCH in state.facilities) add("workbench")
+                    if (FacilityId.RAIN_BARREL in state.facilities) add("barrel")
+                    if (FacilityId.SOLAR_LAMP in state.facilities) add("lamp")
+                    if (FacilityId.FIELD_CART in state.facilities) add("cart")
                 }
-                if (FacilityId.RAIN_BARREL in state.facilities) {
-                    drawProp(canvas, "runtime/facilities/prop_rain_barrel_64x48.png", placement.garageProps["rain_barrel"], scaleX, scaleY)
-                }
-                if (FacilityId.STASH_SHELVES in state.facilities) {
-                    drawProp(canvas, "runtime/facilities/prop_stash_shelves_64x48.png", placement.garageProps["stash_shelves"], scaleX, scaleY)
-                }
-                if (FacilityId.CAMP_STOVE in state.facilities) {
-                    drawProp(canvas, "runtime/facilities/prop_camp_stove_64x48.png", placement.garageProps["camp_stove"], scaleX, scaleY)
-                }
-                if (FacilityId.SOLAR_LAMP in state.facilities) {
-                    drawProp(canvas, "runtime/facilities/prop_solar_lamp_64x48.png", placement.garageProps["solar_lamp"], scaleX, scaleY)
-                }
-                if (FacilityId.WORKBENCH in state.facilities) {
-                    drawProp(canvas, "runtime/facilities/prop_workbench_64x48.png", placement.garageProps["workbench"], scaleX, scaleY)
-                }
-                if (GameRules.isPumpRepaired(state)) {
-                    drawProp(canvas, "runtime/facilities/prop_pump_running_64x48.png", placement.garageProps["pump_running"], scaleX, scaleY)
-                } else {
-                    drawProp(canvas, "runtime/facilities/prop_pump_broken_64x48.png", placement.garageProps["pump_broken"], scaleX, scaleY)
-                }
-                if (FacilityId.GARDEN_BED in state.facilities) {
-                    val gardenAsset = when {
-                        state.garden.hasCrop && state.garden.growthTicks >= 2 -> "runtime/facilities/prop_garden_ripe_64x48.png"
-                        state.garden.hasCrop -> "runtime/facilities/prop_garden_seedlings_64x48.png"
-                        else -> "runtime/facilities/prop_garden_empty_64x48.png"
+                val groupStates = mapOf(
+                    "pump" to if (GameRules.isPumpRepaired(state)) "running" else "broken",
+                    "garden" to when {
+                        FacilityId.GARDEN_BED !in state.facilities -> null
+                        state.garden.hasCrop && state.garden.growthTicks >= 2 -> "ripe"
+                        state.garden.hasCrop -> "seedlings"
+                        else -> "empty"
                     }
-                    drawProp(canvas, gardenAsset, placement.garageProps["garden_empty"], scaleX, scaleY)
-                }
-                if (FacilityId.FIELD_CART in state.facilities) {
-                    drawProp(canvas, "runtime/facilities/prop_field_cart_64x48.png", placement.garageProps["field_cart"], scaleX, scaleY)
-                }
-                if (GameRules.allActiveEvents(state).isNotEmpty() || "tutorial.radio_heard" !in state.flags) {
-                    val frame = if (reduceMotion) 2 else animFrame
-                    drawSpriteFrame(
-                        canvas = canvas,
-                        asset = "runtime/effects/fx_radio_4f.png",
-                        frameIndex = frame,
-                        cellW = 16,
-                        cellH = 12,
-                        x = placement.radioEffectXy.x,
-                        y = placement.radioEffectXy.y,
-                        scaleX = scaleX,
-                        scaleY = scaleY
-                    )
+                )
+                for (layer in assets.garageLayers) {
+                    val shouldDraw = if (layer.group != null) {
+                        groupStates[layer.group] == layer.state
+                    } else {
+                        layer.id in visibleIds
+                    }
+                    if (shouldDraw) {
+                        drawProp(canvas, layer.assetPath, android.graphics.Point(layer.x, layer.y), scaleX, scaleY)
+                    }
                 }
             }
 
