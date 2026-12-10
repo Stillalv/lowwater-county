@@ -39,14 +39,14 @@ enum class LocationId(
         "woods",
         "Pine Ridge Woods",
         "runtime/scenes/scene_pine_woods_320x240.png",
-        "runtime/audio/amb_quarry.ogg",
+        "runtime/audio/amb_woods.ogg",
         "runtime/map/pin_woods_24.png"
     ),
     DAM(
         "dam",
         "Old Hydro Dam",
         "runtime/scenes/scene_old_dam_320x240.png",
-        "runtime/audio/amb_rail_yard.ogg",
+        "runtime/audio/amb_dam.ogg",
         "runtime/map/pin_dam_24.png"
     );
 
@@ -748,7 +748,11 @@ enum class SfxCue(val asset: String) {
     BUILD_COMPLETE("runtime/audio/sfx_build_complete.ogg"),
     WARNING("runtime/audio/sfx_warning.ogg"),
     TRAVEL_STEP("runtime/audio/sfx_travel_step.ogg"),
-    WATER_RISE("runtime/audio/sfx_water_rise.ogg")
+    WATER_RISE("runtime/audio/sfx_water_rise.ogg"),
+    CHOP("runtime/audio/sfx_chop.ogg"),
+    FISH("runtime/audio/sfx_fish.ogg"),
+    COOK("runtime/audio/sfx_cook.ogg"),
+    EAT("runtime/audio/sfx_eat.ogg")
 }
 
 enum class PromiseStatus { ACTIVE, KEPT, BROKEN }

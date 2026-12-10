@@ -220,7 +220,7 @@ object GameEngine {
             "Ate 1 ${item.displayName} (5 min). Hunger ${next.hunger}%, Stamina ${next.stamina}/${GameState.MAX_STAMINA}.$hpText$buffText",
             "Makan 1 ${L10n.itemName(item)} (5 mnt). Lapar ${next.hunger}%, Stamina ${next.stamina}/${GameState.MAX_STAMINA}.$hpText$buffText"
         )
-        return ActionOutcome(state = next, success = true, message = msg, sfxCue = SfxCue.UI_CONFIRM)
+        return ActionOutcome(state = next, success = true, message = msg, sfxCue = SfxCue.EAT)
     }
 
     fun useBandage(state: GameState): ActionOutcome {
@@ -284,7 +284,7 @@ object GameEngine {
                 "Drank cool rainwater (5 min). +15 Hunger, +10 Stamina.",
                 "Minum air hujan segar (5 mnt). +15 Lapar, +10 Stamina."
             ),
-            sfxCue = SfxCue.UI_CONFIRM
+            sfxCue = SfxCue.EAT
         )
     }
 
@@ -765,7 +765,7 @@ object GameEngine {
             state = next,
             success = true,
             message = "Gathered $actualYield ${material.displayName} (30 min, $staminaCost stamina).",
-            sfxCue = SfxCue.LOOT_PICKUP,
+            sfxCue = if (material == ItemId.LUMBER && GameRules.hasTool(state, ItemId.IRON_AXE)) SfxCue.CHOP else SfxCue.LOOT_PICKUP,
             subtitleCue = "Item collected."
         )
     }
@@ -2066,7 +2066,7 @@ object GameEngine {
                 "Prepared ${recipe.outputQty}× ${recipe.outputItem.displayName} (${recipe.minutes} min)!",
                 "Berhasil membuat ${recipe.outputQty}× ${L10n.itemName(recipe.outputItem)} (${recipe.minutes} mnt)!"
             ),
-            sfxCue = SfxCue.BUILD_COMPLETE,
+            sfxCue = SfxCue.COOK,
             xpGained = xp,
             leveledUp = lvl
         )
@@ -2173,7 +2173,7 @@ object GameEngine {
                 "Chopped $fitQty Lumber in Pine Ridge Woods (30 min, $cost stam).$rainNote",
                 "Menebang $fitQty Kayu di Hutan Pine Ridge (30 mnt, $cost stam).$rainNote"
             ),
-            sfxCue = SfxCue.LOOT_PICKUP,
+            sfxCue = SfxCue.CHOP,
             subtitleCue = "Item collected."
         )
     }
@@ -2358,7 +2358,7 @@ object GameEngine {
             state = next,
             success = true,
             message = L10n.t("Reeled in $desc (20 min, $cost stam)!", "Dapat $desc dari memancing (20 mnt, $cost stam)!"),
-            sfxCue = SfxCue.LOOT_PICKUP,
+            sfxCue = SfxCue.FISH,
             subtitleCue = "Item collected."
         )
     }

@@ -20,6 +20,15 @@ data class GarageLayerSpec(
     val state: String?
 )
 
+data class WorldPropLayerSpec(
+    val assetPath: String,
+    val x: Int,
+    val y: Int,
+    val z: Int,
+    val group: String,
+    val state: String
+)
+
 data class PlacementConfig(
     val garageProps: Map<String, Point>,
     val radioEffectXy: Point,
@@ -45,6 +54,7 @@ class PixelAssetStore(context: Context) {
 
     val placement: PlacementConfig by lazy { loadPlacement() }
     val garageLayers: List<GarageLayerSpec> by lazy { loadGarageLayers() }
+    val worldPropLayers: Map<String, List<WorldPropLayerSpec>> by lazy { loadWorldPropLayers() }
     val mapLayout: MapNodeLayout by lazy { loadMapLayout() }
     val dialogueNodes: List<DialogueNodeData> by lazy { loadDialogueNodes() }
 
@@ -123,6 +133,33 @@ class PixelAssetStore(context: Context) {
             )
         }
         return out.sortedBy { it.z }
+    }
+
+    private fun loadWorldPropLayers(): Map<String, List<WorldPropLayerSpec>> {
+        val obj = JSONObject(readAssetText("data/world_props_layout.json"))
+        val scenesObj = obj.getJSONObject("scenes")
+        val map = mutableMapOf<String, List<WorldPropLayerSpec>>()
+        val keys = scenesObj.keys()
+        while (keys.hasNext()) {
+            val sceneKey = keys.next()
+            val arr = scenesObj.getJSONArray(sceneKey)
+            val list = mutableListOf<WorldPropLayerSpec>()
+            for (i in 0 until arr.length()) {
+                val l = arr.getJSONObject(i)
+                list.add(
+                    WorldPropLayerSpec(
+                        assetPath = "runtime/world_props/" + l.getString("file"),
+                        x = l.getInt("x"),
+                        y = l.getInt("y"),
+                        z = l.getInt("z"),
+                        group = l.getString("group"),
+                        state = l.getString("state")
+                    )
+                )
+            }
+            map[sceneKey] = list.sortedBy { it.z }
+        }
+        return map
     }
 
     private fun loadMapLayout(): MapNodeLayout {

@@ -1,0 +1,75 @@
+{
+  "canvas": [
+    320,
+    240
+  ],
+  "origin": "top-left",
+  "units": "source pixels",
+  "file_paths_relative_to": "C_World_Props",
+  "scenes": {
+    "scene_pine_woods_320x240": [
+      {
+        "file": "snare_armed.png",
+        "x": 80,
+        "y": 178,
+        "z": 20,
+        "group": "snare",
+        "state": "armed"
+      },
+      {
+        "file": "snare_caught.png",
+        "x": 80,
+        "y": 178,
+        "z": 20,
+        "group": "snare",
+        "state": "caught"
+      }
+    ],
+    "scene_market_320x240": [
+      {
+        "file": "market_closed_sign.png",
+        "x": 250,
+        "y": 90,
+        "z": 15,
+        "group": "market",
+        "state": "closed_drop_box_open"
+      }
+    ],
+    "scene_rail_yard_320x240": [
+      {
+        "file": "silas_boat.png",
+        "x": 45,
+        "y": 143,
+        "z": 10,
+        "group": "trader",
+        "state": "present"
+      },
+      {
+        "file": "crate_closed.png",
+        "x": 222,
+        "y": 161,
+        "z": 20,
+        "group": "crate",
+        "state": "closed"
+      },
+      {
+        "file": "crate_open.png",
+        "x": 222,
+        "y": 161,
+        "z": 20,
+        "group": "crate",
+        "state": "open"
+      }
+    ],
+    "scene_old_dam_320x240": [
+      {
+        "file": "silas_boat.png",
+        "x": 204,
+        "y": 183,
+        "z": 10,
+        "group": "trader",
+        "state": "present"
+      }
+    ]
+  }
+}

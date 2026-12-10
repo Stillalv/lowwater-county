@@ -295,7 +295,7 @@ class MainActivityUiTest {
         )
         val pinBtn = findTextView(activity.testWindowRoot()) { it == "Pin" }
         assertNotNull("Expected Pin button on open-world valley project", pinBtn)
-        pinBtn!!.performClick()
+        (pinBtn!!.parent as? View)?.performClick() ?: pinBtn.performClick()
         assertNotNull("Pinned label should appear after tapping Pin", findTextView(activity.testWindowRoot()) { it == "Dipantau" })
     }
 
@@ -321,6 +321,59 @@ class MainActivityUiTest {
             val bmp = store.getBitmap(layer.assetPath)
             assertNotNull("Missing garage sprite bitmap: ${layer.assetPath}", bmp)
             assertTrue("Expected modular sprite (<320px wide) for ${layer.id}, got ${bmp!!.width}", bmp.width < 320)
+        }
+    }
+
+    @Test
+    fun additionsCategoriesAThroughFAllLoadAndRenderCleanly() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val store = com.lowwatercounty.game.media.PixelAssetStore(ctx)
+
+        // Category A: 9-slice UI buttons, HUD frame & pin icon
+        for (path in listOf(
+            "runtime/ui/ui_btn_primary_48.png",
+            "runtime/ui/ui_btn_secondary_48.png",
+            "runtime/ui/ui_btn_disabled_48.png",
+            "runtime/ui/ui_hud_frame_48.png",
+            "runtime/ui/ic_pin_24.png"
+        )) {
+            assertNotNull("Missing Category A UI asset: $path", store.getBitmap(path))
+        }
+
+        // Category B: Scavenger portraits
+        assertNotNull(store.getBitmap("runtime/portraits/portrait_scavenger_neutral_96x112.png"))
+        assertNotNull(store.getBitmap("runtime/portraits/portrait_scavenger_guarded_96x112.png"))
+
+        // Category C: World modular props layout & sprites
+        val worldProps = store.worldPropLayers
+        assertEquals(4, worldProps.size)
+        for ((sceneKey, layers) in worldProps) {
+            assertEquals(layers.sortedBy { it.z }, layers)
+            for (l in layers) {
+                assertNotNull("Missing Category C prop for $sceneKey: ${l.assetPath}", store.getBitmap(l.assetPath))
+            }
+        }
+
+        // Category D: Effects sprite sheets
+        for (path in listOf(
+            "runtime/effects/fx_rain_4f.png",
+            "runtime/effects/fx_fog_tile.png",
+            "runtime/effects/fx_stove_smoke_4f.png",
+            "runtime/effects/fx_lamp_glow_4f.png"
+        )) {
+            assertNotNull("Missing Category D effect: $path", store.getBitmap(path))
+        }
+
+        // Category E: Night lighting overlays
+        assertNotNull(store.getBitmap("runtime/lighting/overlay_garage_lights_320x240.png"))
+        assertNotNull(store.getBitmap("runtime/lighting/overlay_market_lights_320x240.png"))
+
+        // Category F: All Location ambient assets & all SfxCue OGG assets exist in APK assets
+        for (loc in LocationId.entries) {
+            ctx.assets.open(loc.ambientAsset).use { assertTrue(it.available() > 0) }
+        }
+        for (cue in com.lowwatercounty.game.sim.SfxCue.entries) {
+            ctx.assets.open(cue.asset).use { assertTrue(it.available() > 0) }
         }
     }
 

@@ -1103,10 +1103,27 @@ object LocationScreenBuilder {
         val failDmg = if (conflict.braced) 5 else 10
         val rations = state.pack[ItemId.RATION] ?: 0
 
+        val scavExpr = if (conflict.talkTried || conflict.exchanges > 0 || conflict.braced) "guarded" else "neutral"
+        val scavPortrait = "runtime/portraits/portrait_scavenger_${scavExpr}_96x112.png"
+
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(ui.iconTextRow("runtime/ui/ic_fight_24.png", L10n.t("Contested Crate (5m / turn)", "Peti Diperebutkan (5m / giliran)"), ui.amber, bold = true))
-            addView(ui.smallText(L10n.t("Someone claimed this crate. Choose carefully — Withdraw stays open.", "Ada pemulung mengklaim peti ini. Mundur selalu tersedia."), ui.paper))
+            val headerRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = ui.dp(8) }
+                addView(ui.portraitImage(scavPortrait, 64, 74, L10n.t("Scavenger", "Pemulung")))
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    addView(ui.iconTextRow("runtime/ui/ic_fight_24.png", L10n.t("Contested Crate (5m / turn)", "Peti Diperebutkan (5m)"), ui.amber, bold = true))
+                    addView(ui.smallText(L10n.t("Someone claimed this crate. Choose carefully — Withdraw stays open.", "Ada pemulung mengklaim peti ini. Mundur selalu tersedia."), ui.paper))
+                })
+            }
+            addView(headerRow)
             if (conflict.braced) {
                 addView(ui.smallText(L10n.t("Braced: next hit halved to 5 HP.", "Bertahan: serangan berikut dikurangi jadi 5 HP."), ui.recovery, bold = true))
             }

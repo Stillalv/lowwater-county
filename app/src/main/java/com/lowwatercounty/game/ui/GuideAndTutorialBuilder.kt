@@ -350,16 +350,25 @@ object GuideAndTutorialBuilder {
                                 marginEnd = ui.dp(4)
                             }
                         })
-                        addView(TextView(context).apply {
-                            text = if (isPinned) L10n.t("Pinned", "Dipantau") else "Pin"
-                            setTextColor(if (isPinned) ui.riverInk else ui.recovery)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-                            setTypeface(null, Typeface.BOLD)
+                        addView(LinearLayout(context).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            isClickable = true
+                            isFocusable = true
                             background = ui.rippleBox(if (isPinned) ui.recovery else ui.deepSlot, if (isPinned) ui.recovery else ui.borderDim, radiusDp = 5, strokeWidthDp = 1)
-                            setPadding(ui.dp(6), ui.dp(3), ui.dp(6), ui.dp(3))
+                            setPadding(ui.dp(6), ui.dp(3), ui.dp(7), ui.dp(3))
                             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                                 marginEnd = ui.dp(4)
                             }
+                            addView(ui.pixelIcon("runtime/ui/ic_pin_24.png", 13).apply {
+                                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(3)
+                            })
+                            addView(TextView(context).apply {
+                                text = if (isPinned) L10n.t("Pinned", "Dipantau") else "Pin"
+                                setTextColor(if (isPinned) ui.riverInk else ui.recovery)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                                setTypeface(null, Typeface.BOLD)
+                            })
                             setOnClickListener {
                                 ui.haptic(it)
                                 onTogglePinGoal(step.id)

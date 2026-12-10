@@ -213,7 +213,7 @@ class MainActivity : AppCompatActivity() {
 
         topBarContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ui.panelPine)
+            background = ui.pixelHudFrameDrawable()
         }
 
         contentColumn = LinearLayout(this).apply {
@@ -252,7 +252,7 @@ class MainActivity : AppCompatActivity() {
 
         bottomNavContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(ui.panelPine)
+            background = ui.pixelHudFrameDrawable()
         }
 
         mainShell.addView(topBarContainer)

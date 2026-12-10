@@ -152,6 +152,21 @@ class UiKit(
     fun pixelDialogFrameDrawable(): Drawable =
         pixelFrameDrawable("runtime/ui/ui_frame_dialog_48.png", insetSrcPx = 8, borderDp = 8, fallbackFill = panelPine, fallbackStroke = amber)
 
+    fun pixelHudFrameDrawable(): Drawable =
+        pixelFrameDrawable("runtime/ui/ui_hud_frame_48.png", insetSrcPx = 8, borderDp = 6, fallbackFill = panelPine, fallbackStroke = borderDim)
+
+    fun pixelButtonDrawable(isPrimary: Boolean, enabled: Boolean): Drawable {
+        val content = when {
+            !enabled -> pixelFrameDrawable("runtime/ui/ui_btn_disabled_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = disabledBg, fallbackStroke = borderDim)
+            isPrimary -> pixelFrameDrawable("runtime/ui/ui_btn_primary_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = amber, fallbackStroke = amber)
+            else -> pixelFrameDrawable("runtime/ui/ui_btn_secondary_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = cardDark, fallbackStroke = moss)
+        }
+        if (!enabled) return content
+        val mask = roundedBox(Color.WHITE, null, radiusDp = 4, strokeWidthDp = 0)
+        val rippleCol = if (isPrimary) Color.parseColor("#3317232F") else rippleAmber
+        return RippleDrawable(ColorStateList.valueOf(rippleCol), content, mask)
+    }
+
     fun pixelSlotDrawable(isEmpty: Boolean, isSelected: Boolean, isQuest: Boolean): Drawable {
         val content = when {
             isSelected -> pixelFrameDrawable("runtime/ui/ui_slot_selected_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = Color.parseColor("#2E4354"), fallbackStroke = amber)
@@ -285,11 +300,7 @@ class UiKit(
     fun primaryButton(label: String, enabled: Boolean = true, compact: Boolean = false, onClick: () -> Unit): Button {
         return Button(context).apply {
             text = label
-            background = if (enabled) {
-                rippleBox(amber, amber, radiusDp = 7, strokeWidthDp = 1, rippleColor = Color.parseColor("#3317232F"))
-            } else {
-                roundedBox(disabledBg, borderDim, radiusDp = 7, strokeWidthDp = 1)
-            }
+            background = pixelButtonDrawable(isPrimary = true, enabled = enabled)
             setTextColor(if (enabled) riverInk else disabledText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 13.5f else 14.5f)
             setTypeface(null, Typeface.BOLD)
@@ -311,11 +322,7 @@ class UiKit(
     fun secondaryButton(label: String, enabled: Boolean = true, compact: Boolean = false, onClick: () -> Unit): Button {
         return Button(context).apply {
             text = label
-            background = if (enabled) {
-                rippleBox(cardDark, moss, radiusDp = 7, strokeWidthDp = 1, rippleColor = rippleAmber)
-            } else {
-                roundedBox(disabledBg, borderDim, radiusDp = 7, strokeWidthDp = 1)
-            }
+            background = pixelButtonDrawable(isPrimary = false, enabled = enabled)
             setTextColor(if (enabled) paper else disabledText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 13f else 14f)
             setTypeface(null, Typeface.BOLD)
@@ -372,11 +379,7 @@ class UiKit(
             isFocusable = enabled
             isEnabled = enabled
             minimumHeight = dp(54)
-            background = if (enabled) {
-                rippleBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1, rippleColor = if (highlight) Color.parseColor("#3317232F") else rippleAmber)
-            } else {
-                roundedBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1)
-            }
+            background = pixelButtonDrawable(isPrimary = highlight, enabled = enabled)
             setPadding(dp(10), dp(8), dp(10), dp(8))
 
             val header = LinearLayout(context).apply {
@@ -456,11 +459,7 @@ class UiKit(
             isFocusable = enabled
             isEnabled = enabled
             minimumHeight = dp(72)
-            background = if (enabled) {
-                rippleBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1, rippleColor = if (highlight) Color.parseColor("#3317232F") else rippleAmber)
-            } else {
-                roundedBox(fill, stroke, radiusDp = 8, strokeWidthDp = 1)
-            }
+            background = pixelButtonDrawable(isPrimary = highlight, enabled = enabled)
             setPadding(dp(6), dp(7), dp(6), dp(7))
 
             addView(pixelIcon(iconAsset, 26).apply {
