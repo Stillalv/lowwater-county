@@ -1,0 +1,159 @@
+{
+  "canvas": [
+    320,
+    320
+  ],
+  "origin": "top-left",
+  "nodes": {
+    "garage": [
+      68,
+      245
+    ],
+    "market": [
+      69,
+      79
+    ],
+    "quarry": [
+      246,
+      62
+    ],
+    "rail_yard": [
+      254,
+      239
+    ],
+    "woods": [
+      27,
+      151
+    ],
+    "dam": [
+      132,
+      27
+    ]
+  },
+  "pin_anchor": [
+    12,
+    22
+  ],
+  "routes_added": {
+    "market_woods": {
+      "points": [
+        [
+          69,
+          79
+        ],
+        [
+          47,
+          89
+        ],
+        [
+          42,
+          109
+        ],
+        [
+          27,
+          121
+        ],
+        [
+          27,
+          151
+        ]
+      ],
+      "open": "route_market_woods_open.png",
+      "selected": "route_market_woods_selected.png"
+    },
+    "garage_woods": {
+      "points": [
+        [
+          68,
+          245
+        ],
+        [
+          45,
+          238
+        ],
+        [
+          32,
+          216
+        ],
+        [
+          37,
+          194
+        ],
+        [
+          23,
+          176
+        ],
+        [
+          27,
+          151
+        ]
+      ],
+      "open": "route_garage_woods_open.png",
+      "selected": "route_garage_woods_selected.png"
+    },
+    "market_dam": {
+      "points": [
+        [
+          69,
+          79
+        ],
+        [
+          69,
+          60
+        ],
+        [
+          82,
+          49
+        ],
+        [
+          95,
+          48
+        ],
+        [
+          108,
+          31
+        ],
+        [
+          132,
+          27
+        ]
+      ],
+      "open": "route_market_dam_open.png",
+      "selected": "route_market_dam_selected.png"
+    },
+    "quarry_dam": {
+      "points": [
+        [
+          246,
+          62
+        ],
+        [
+          237,
+          40
+        ],
+        [
+          215,
+          26
+        ],
+        [
+          193,
+          27
+        ],
+        [
+          178,
+          18
+        ],
+        [
+          159,
+          17
+        ],
+        [
+          132,
+          27
+        ]
+      ],
+      "open": "route_quarry_dam_open.png",
+      "selected": "route_quarry_dam_selected.png"
+    }
+  }
+}

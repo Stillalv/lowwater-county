@@ -21,7 +21,8 @@ data class PlacementConfig(
 data class MapNodeLayout(
     val canvasW: Int,
     val canvasH: Int,
-    val nodeCoords: Map<LocationId, Point>
+    val nodeCoords: Map<LocationId, Point>,
+    val pinAnchor: Point
 )
 
 class PixelAssetStore(context: Context) {
@@ -70,6 +71,12 @@ class PixelAssetStore(context: Context) {
             val arr = garageObj.getJSONArray(k)
             props[k] = Point(arr.getInt(0), arr.getInt(1))
         }
+        // Chapter 2 Garage facility placements in 320x240 source space
+        props["camp_stove"] = Point(154, 174)
+        props["rain_barrel"] = Point(54, 118)
+        props["solar_lamp"] = Point(146, 62)
+        props["garage_sign"] = Point(128, 10)
+
         fun pt(name: String): Point {
             val arr = obj.getJSONArray(name)
             return Point(arr.getInt(0), arr.getInt(1))
@@ -84,7 +91,7 @@ class PixelAssetStore(context: Context) {
     }
 
     private fun loadMapLayout(): MapNodeLayout {
-        val obj = JSONObject(readAssetText("data/map.json"))
+        val obj = JSONObject(readAssetText("data/map_v2.json"))
         val canvas = obj.getJSONArray("canvas")
         val nodesObj = obj.getJSONObject("nodes")
         val map = mutableMapOf<LocationId, Point>()
@@ -92,7 +99,13 @@ class PixelAssetStore(context: Context) {
             val arr = nodesObj.getJSONArray(loc.id)
             map[loc] = Point(arr.getInt(0), arr.getInt(1))
         }
-        return MapNodeLayout(canvas.getInt(0), canvas.getInt(1), map)
+        val anchorArr = obj.optJSONArray("pin_anchor")
+        val pinAnchor = if (anchorArr != null && anchorArr.length() >= 2) {
+            Point(anchorArr.getInt(0), anchorArr.getInt(1))
+        } else {
+            Point(12, 22)
+        }
+        return MapNodeLayout(canvas.getInt(0), canvas.getInt(1), map, pinAnchor)
     }
 
     private fun loadDialogueNodes(): List<DialogueNodeData> =

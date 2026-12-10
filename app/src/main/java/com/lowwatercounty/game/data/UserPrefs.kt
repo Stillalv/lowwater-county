@@ -2,10 +2,15 @@ package com.lowwatercounty.game.data
 
 import android.content.Context
 import android.provider.Settings
+import com.lowwatercounty.game.sim.AppLang
 
 class UserPrefs(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("lowwater_prefs", Context.MODE_PRIVATE)
     private val appContext = context.applicationContext
+
+    var language: AppLang
+        get() = AppLang.fromCode(prefs.getString(KEY_LANG, AppLang.ID.code))
+        set(value) = prefs.edit().putString(KEY_LANG, value.code).apply()
 
     var reduceMotion: Boolean
         get() {
@@ -58,5 +63,6 @@ class UserPrefs(context: Context) {
         private const val KEY_PENDING_VER = "pending_install_version_code"
         private const val KEY_PENDING_NOTES = "pending_install_release_notes"
         private const val KEY_SHOWN_NOTES_VER = "last_shown_release_notes_vc"
+        private const val KEY_LANG = "app_language"
     }
 }

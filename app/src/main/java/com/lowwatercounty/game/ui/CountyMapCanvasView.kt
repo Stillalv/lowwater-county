@@ -14,6 +14,7 @@ import com.lowwatercounty.game.media.PixelAssetStore
 import com.lowwatercounty.game.sim.CountyGraph
 import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
+import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.RoutePlan
 import kotlin.math.hypot
@@ -49,22 +50,12 @@ class CountyMapCanvasView(
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
-    private val hereDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFC45C")
-        style = Paint.Style.FILL
-    }
-    private val hereRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#102927")
-        style = Paint.Style.STROKE
-        strokeWidth = 3f
-    }
-
     private val pressedHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#66FFC45C")
         style = Paint.Style.FILL
     }
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
 
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private val srcRect = Rect()
     private val dstRect = RectF()
 
@@ -84,7 +75,10 @@ class CountyMapCanvasView(
         } else {
             null
         }
-        contentDescription = "County map north-up. Current location ${newState.location.displayName}. Selected ${destination.displayName}. Use location list below for accessible travel."
+        contentDescription = L10n.t(
+            "County map north-up. Current location ${L10n.locationName(newState.location)}. Selected ${L10n.locationName(destination)}.",
+            "Peta lembah utara-atas. Posisi saat ini ${L10n.locationName(newState.location)}. Tujuan dipilih ${L10n.locationName(destination)}."
+        )
         invalidate()
     }
 
@@ -92,8 +86,8 @@ class CountyMapCanvasView(
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val density = resources.displayMetrics.density
         val maxByScreen = (resources.displayMetrics.heightPixels * 0.34f).toInt()
-        val maxCap = (240f * density).toInt()
-        val minCap = (176f * density).toInt()
+        val maxCap = (232f * density).toInt()
+        val minCap = (172f * density).toInt()
         val size = minOf(w, maxByScreen, maxCap).coerceAtLeast(minCap)
         setMeasuredDimension(w, size)
     }
@@ -104,7 +98,7 @@ class CountyMapCanvasView(
         val offsetX = (width - mapSide) / 2f
         val offsetY = (height - mapSide) / 2f
         val scale = mapSide / 320f
-        val touchRadius = 44f * resources.displayMetrics.density
+        val touchRadius = 40f * resources.displayMetrics.density
 
         var best: LocationId? = null
         var bestDist = Float.MAX_VALUE
@@ -169,9 +163,7 @@ class CountyMapCanvasView(
         return super.onTouchEvent(event)
     }
 
-    override fun performClick(): Boolean {
-        return super.performClick()
-    }
+    override fun performClick(): Boolean = super.performClick()
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -182,8 +174,8 @@ class CountyMapCanvasView(
         val scale = mapSide / 320f
         val mapRect = RectF(offsetX, offsetY, offsetX + mapSide, offsetY + mapSide)
 
-        // 1. Base terrain
-        assets.getBitmap("runtime/map/county_terrain_320.png")?.let { bmp ->
+        // 1. Base v2 Valley terrain (320x320)
+        assets.getBitmap("runtime/map/county_terrain_v2_320.png")?.let { bmp ->
             srcRect.set(0, 0, bmp.width, bmp.height)
             canvas.drawBitmap(bmp, srcRect, mapRect, pixelPaint)
         }
@@ -191,7 +183,7 @@ class CountyMapCanvasView(
         val bridgeOpen = GameRules.isBridgeOpen(state)
         val selectedEdgeIds = activePlan?.edges?.map { it.id }?.toSet() ?: emptySet()
 
-        // 2. Route overlays
+        // 2. All 9 route overlays (5 Chapter 1 + 4 Chapter 2) at exact (0, 0)
         for (edge in CountyGraph.allEdges) {
             val assetPath = when {
                 edge.requiresBridge && !bridgeOpen -> "runtime/map/route_footbridge_closed.png"
@@ -225,24 +217,27 @@ class CountyMapCanvasView(
             }
         }
 
-        // 4. Active event marker
-        val ev = GameRules.activeEvent(state)
-        if (ev != null) {
-            val pt = assets.mapLayout.nodeCoords[ev.location]
-            val marker = assets.getBitmap(ev.markerAsset)
-            if (pt != null && marker != null) {
-                val mx = offsetX + pt.x * scale
-                val my = offsetY + (pt.y - 26f) * scale
-                val sz = 28f * scale
-                srcRect.set(0, 0, marker.width, marker.height)
-                dstRect.set(mx - sz / 2f, my - sz / 2f, mx + sz / 2f, my + sz / 2f)
-                canvas.drawBitmap(marker, srcRect, dstRect, pixelPaint)
-            }
+        // 4. All active event markers (Chapter 1 + Chapter 2 Valley events)
+        val drawnEventLocs = mutableSetOf<LocationId>()
+        for (ev in GameRules.allActiveEvents(state)) {
+            if (!drawnEventLocs.add(ev.location)) continue
+            val pt = assets.mapLayout.nodeCoords[ev.location] ?: continue
+            val marker = assets.getBitmap(ev.markerAsset) ?: continue
+            val mx = offsetX + (pt.x + 14f) * scale
+            val my = offsetY + (pt.y - 24f) * scale
+            val sz = 24f * scale
+            srcRect.set(0, 0, marker.width, marker.height)
+            dstRect.set(mx - sz / 2f, my - sz / 2f, mx + sz / 2f, my + sz / 2f)
+            canvas.drawBitmap(marker, srcRect, dstRect, pixelPaint)
         }
 
-        // 5. Location pins and live crisp labels
+        // 5. Location pins anchored at pixel (12, 22) per BACA_SAYA.txt + player pin + crisp labels
         val density = resources.displayMetrics.density
-        labelTextPaint.textSize = 10.5f * density
+        val anchor = assets.mapLayout.pinAnchor
+        val pinDrawSize = 24f * scale * 1.15f
+        val pinScale = pinDrawSize / 24f
+        labelTextPaint.textSize = 9.5f * density
+
         for ((loc, pt) in assets.mapLayout.nodeCoords) {
             val nx = offsetX + pt.x * scale
             val ny = offsetY + pt.y * scale
@@ -250,41 +245,48 @@ class CountyMapCanvasView(
             val isSelected = loc == selectedDestination
             val isPressed = loc == pressedNode
 
-            val pinRadius = 6f * density
             if (isPressed || isSelected) {
-                canvas.drawCircle(nx, ny, pinRadius + 8f * density, pressedHaloPaint)
-            }
-            if (isCurrent) {
-                canvas.drawCircle(nx, ny, pinRadius + 2f * density, hereDotPaint)
-                canvas.drawCircle(nx, ny, pinRadius + 2f * density, hereRingPaint)
-            } else {
-                canvas.drawCircle(nx, ny, pinRadius, labelBgPaint)
-                canvas.drawCircle(nx, ny, pinRadius, if (isSelected) selectedBorderPaint else labelBorderPaint)
+                canvas.drawCircle(nx, ny, if (isPressed) 15f * density else 11f * density, pressedHaloPaint)
             }
 
-            val shortName = when (loc) {
-                LocationId.GARAGE -> if (isCurrent) "Garage ★" else "Garage"
-                LocationId.MARKET -> if (isCurrent) "Market ★" else "Market"
-                LocationId.QUARRY -> if (isCurrent) "Quarry ★" else "Quarry"
-                LocationId.RAIL_YARD -> if (isCurrent) "Rail Yard ★" else "Rail Yard"
+            // Draw custom location pin anchored at (12, 22)
+            assets.getBitmap(loc.pinAsset)?.let { pinBmp ->
+                val left = nx - anchor.x * pinScale
+                val top = ny - anchor.y * pinScale
+                srcRect.set(0, 0, pinBmp.width, pinBmp.height)
+                dstRect.set(left, top, left + pinDrawSize, top + pinDrawSize)
+                canvas.drawBitmap(pinBmp, srcRect, dstRect, pixelPaint)
             }
+
+            // Draw player pin right above current location!
+            if (isCurrent) {
+                assets.getBitmap("runtime/map/pin_player_24.png")?.let { pBmp ->
+                    val pSize = 22f * scale * 1.15f
+                    val pLeft = nx - (pSize / 2f)
+                    val pTop = ny - pinDrawSize - pSize * 0.45f
+                    srcRect.set(0, 0, pBmp.width, pBmp.height)
+                    dstRect.set(pLeft, pTop.coerceAtLeast(offsetY + 2f), pLeft + pSize, (pTop.coerceAtLeast(offsetY + 2f)) + pSize)
+                    canvas.drawBitmap(pBmp, srcRect, dstRect, pixelPaint)
+                }
+            }
+
+            // Compact readable label pill below the pin
+            val shortName = L10n.shortLocName(loc)
             val tw = labelTextPaint.measureText(shortName)
             val padH = 5f * density
-            val padV = 3f * density
-            val boxH = labelTextPaint.textSize + padV * 2f
-            val boxTop = (ny + 9f * density).coerceIn(offsetY + 2f, offsetY + mapSide - boxH - 2f)
-            val boxBottom = boxTop + boxH
-            val boxW = tw + padH * 2f
-            val left = (nx - boxW / 2f).coerceIn(offsetX + 3f, (offsetX + mapSide - boxW - 3f).coerceAtLeast(offsetX + 3f))
-            val right = (left + boxW).coerceAtMost(offsetX + mapSide - 3f)
+            val padV = 2.5f * density
+            val boxTop = (ny + 3f * density).coerceAtMost(offsetY + mapSide - 20f * density)
+            val boxBottom = boxTop + labelTextPaint.textSize + padV * 2f
+            val left = (nx - tw / 2f - padH).coerceIn(offsetX + 3f, offsetX + mapSide - tw - padH * 2f - 3f)
+            val right = left + tw + padH * 2f
 
             dstRect.set(left, boxTop, right, boxBottom)
-            canvas.drawRoundRect(dstRect, 4f * density, 4f * density, labelBgPaint)
+            canvas.drawRoundRect(dstRect, 3f * density, 3f * density, labelBgPaint)
             canvas.drawRoundRect(
                 dstRect,
-                4f * density,
-                4f * density,
-                if (isSelected || isCurrent || isPressed) selectedBorderPaint else labelBorderPaint
+                3f * density,
+                3f * density,
+                if (isSelected || isCurrent) selectedBorderPaint else labelBorderPaint
             )
             val textY = boxTop + padV - labelTextPaint.ascent() * 0.88f
             canvas.drawText(shortName, (left + right) / 2f, textY, labelTextPaint)

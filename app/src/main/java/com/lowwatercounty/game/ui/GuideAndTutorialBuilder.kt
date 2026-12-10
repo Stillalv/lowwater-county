@@ -8,9 +8,12 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.lowwatercounty.game.sim.AppLang
+import com.lowwatercounty.game.sim.CraftToolRecipe
 import com.lowwatercounty.game.sim.GameClock
 import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
+import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.NpcId
 import com.lowwatercounty.game.sim.ObjectiveStatus
@@ -20,17 +23,15 @@ import com.lowwatercounty.game.sim.SkillId
 
 object GuideAndTutorialBuilder {
 
-    /**
-     * Interactive 4-step Quick-Start Tutorial Modal (shown on fresh launch, replayable anytime).
-     */
     fun buildTutorialModal(
         context: Context,
         ui: UiKit,
         stepIndex: Int,
         onStepChange: (Int) -> Unit,
+        onLanguageToggle: (AppLang) -> Unit,
         onFinish: () -> Unit
     ): View {
-        val pages = ObjectiveTracker.tutorialPages
+        val pages = ObjectiveTracker.tutorialPages()
         val idx = stepIndex.coerceIn(0, pages.lastIndex)
         val page = pages[idx]
         val isFirst = idx == 0
@@ -39,25 +40,42 @@ object GuideAndTutorialBuilder {
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
 
-            // Top step indicator + Skip
             val topRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = ui.dp(8) }
-                addView(ui.pillBadge("Tutorial · Step ${page.stepNumber} of ${page.totalSteps}", ui.deepSlot, ui.amber, ui.amber))
+                ).apply { bottomMargin = ui.dp(6) }
+                addView(ui.pillBadge("${L10n.t("Tutorial", "Panduan")} · ${page.stepNumber}/${page.totalSteps}", ui.deepSlot, ui.amber, ui.amber))
                 addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+                // Instant ID/EN toggle right inside Tutorial!
                 addView(TextView(context).apply {
-                    text = "Skip ×"
+                    text = if (L10n.isId()) "ID | EN" else "EN | ID"
+                    gravity = Gravity.CENTER
+                    setTextColor(ui.amber)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    setTypeface(null, Typeface.BOLD)
+                    background = ui.rippleBox(ui.deepSlot, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
+                    setPadding(ui.dp(8), ui.dp(5), ui.dp(8), ui.dp(5))
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        marginEnd = ui.dp(6)
+                    }
+                    setOnClickListener {
+                        ui.haptic(it)
+                        val nextLang = if (L10n.isId()) AppLang.EN else AppLang.ID
+                        onLanguageToggle(nextLang)
+                    }
+                })
+                addView(TextView(context).apply {
+                    text = L10n.t("Skip ×", "Lewati ×")
                     gravity = Gravity.CENTER
                     setTextColor(ui.recovery)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
                     setTypeface(null, Typeface.BOLD)
-                    minHeight = ui.dp(36)
-                    minWidth = ui.dp(56)
-                    setPadding(ui.dp(10), ui.dp(6), ui.dp(6), ui.dp(6))
+                    minHeight = ui.dp(34)
+                    minWidth = ui.dp(52)
+                    setPadding(ui.dp(6), ui.dp(5), ui.dp(4), ui.dp(5))
                     setOnClickListener {
                         ui.haptic(it)
                         onFinish()
@@ -66,11 +84,9 @@ object GuideAndTutorialBuilder {
             }
             addView(topRow)
 
-            // Step progress bar
             addView(ui.progressBar((idx + 1).toFloat() / pages.size.toFloat(), ui.amber, heightDp = 5))
-            addView(ui.spacer(10))
+            addView(ui.spacer(8))
 
-            // Icon + Title
             val heroRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -78,39 +94,34 @@ object GuideAndTutorialBuilder {
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = ui.dp(8) }
-                addView(ui.pixelIcon(page.iconAsset, 36).apply {
+                addView(ui.pixelIcon(page.iconAsset, 34).apply {
                     (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(10)
                 })
-                addView(ui.titleText(page.title, ui.paper, sizeSp = 17f))
+                addView(ui.titleText(page.title, ui.paper, sizeSp = 16.5f))
             }
             addView(heroRow)
 
-            addView(ui.bodyText(page.body, ui.paper, sizeSp = 14.5f))
+            addView(ui.bodyText(page.body, ui.paper, sizeSp = 14f))
 
-            // Tip Box
-            addView(ui.subCard(ui.deepSlot, ui.recovery, paddingH = 10, paddingV = 8, bottomMarginDp = 10).apply {
-                addView(ui.smallText("💡 TIP", ui.amber, bold = true))
+            addView(ui.subCard(ui.deepSlot, ui.recovery, paddingH = 10, paddingV = 7, bottomMarginDp = 10).apply {
+                addView(ui.iconTextRow("runtime/ui/ic_hint_bulb_24.png", L10n.t("TIP", "TIPS"), ui.amber, bold = true))
                 addView(ui.smallText(page.tip, ui.recovery))
             })
 
-            // Navigation row
             val leftBtn = if (!isFirst) {
-                ui.secondaryButton("← Back", compact = true) { onStepChange(idx - 1) }
+                ui.secondaryButton(L10n.t("← Back", "← Kembali"), compact = true) { onStepChange(idx - 1) }
             } else {
-                ui.secondaryButton("Skip Tutorial", compact = true) { onFinish() }
+                ui.secondaryButton(L10n.t("Skip", "Lewati"), compact = true) { onFinish() }
             }
             val rightBtn = if (!isLast) {
-                ui.primaryButton("Next →", compact = true) { onStepChange(idx + 1) }
+                ui.primaryButton(L10n.t("Next →", "Lanjut →"), compact = true) { onStepChange(idx + 1) }
             } else {
-                ui.primaryButton("Start Playing!", compact = true) { onFinish() }
+                ui.primaryButton(L10n.t("Start Playing!", "Mulai Main!"), compact = true) { onFinish() }
             }
             addView(ui.twoColumnRow(leftBtn, rightBtn, 0))
         }
     }
 
-    /**
-     * Quick Smart Hint & Reference Sheet (opened via top '?' button or Goal Strip — zero scrolling!).
-     */
     fun buildQuickHintModal(
         context: Context,
         ui: UiKit,
@@ -126,7 +137,7 @@ object GuideAndTutorialBuilder {
         val hint = ObjectiveTracker.contextualHint(state)
         val goal = ObjectiveTracker.currentObjective(state)
         val (doneCnt, totalCnt) = ObjectiveTracker.completedCount(state)
-        val refs = ObjectiveTracker.quickReferenceGuides
+        val refs = ObjectiveTracker.quickReferenceGuides()
         val safeRef = selectedRefIdx.coerceIn(0, refs.lastIndex)
 
         return LinearLayout(context).apply {
@@ -139,72 +150,74 @@ object GuideAndTutorialBuilder {
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = ui.dp(6) }
-                addView(ui.pixelIcon("runtime/ui/ic_insight_24.png", 20).apply {
+                addView(ui.pixelIcon("runtime/ui/ic_hint_bulb_24.png", 20).apply {
                     (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(6)
                 })
                 addView(TextView(context).apply {
-                    text = "Guide & Smart Hint"
+                    text = L10n.t("Guide & Smart Hint", "Panduan & Petunjuk")
                     setTextColor(ui.amber)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
                     setTypeface(null, Typeface.BOLD)
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
-                addView(ui.pillBadge("Goals $doneCnt/$totalCnt", ui.deepSlot, ui.recovery, ui.borderDim))
+                addView(ui.pillBadge("${L10n.t("Goals", "Misi")} $doneCnt/$totalCnt", ui.deepSlot, ui.recovery, ui.borderDim))
             }
             addView(topRow)
 
-            // Smart Hint Card
-            addView(ui.subCard(ui.deepSlot, if (hint.isUrgent) ui.alert else ui.amber, paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-                addView(ui.smallText(if (hint.isUrgent) "⚠ URGENT HINT" else "💡 RECOMMENDED NEXT MOVE", if (hint.isUrgent) ui.alert else ui.amber, bold = true))
-                addView(ui.titleText(hint.title, ui.paper, sizeSp = 15f))
+            addView(ui.subCard(ui.deepSlot, if (hint.isUrgent) ui.alert else ui.amber, paddingH = 10, paddingV = 7, bottomMarginDp = 6).apply {
+                addView(ui.smallText(if (hint.isUrgent) L10n.t("⚠ URGENT", "⚠ PENTING") else L10n.t("NEXT STEP", "LANGKAH BERIKUT"), if (hint.isUrgent) ui.alert else ui.amber, bold = true))
+                addView(ui.titleText(hint.title, ui.paper, sizeSp = 14.5f))
                 addView(ui.smallText(hint.body, ui.paper))
                 addView(ui.smallText("▶ ${hint.actionCue}", ui.recovery, bold = true))
 
                 val target = hint.targetLocation
                 if (target != null && target != state.location) {
-                    addView(ui.primaryButton("Show ${target.displayName} on Map ›", compact = true) {
+                    addView(ui.primaryButton(L10n.t("Go to ${L10n.shortLocName(target)} on Map ›", "Lihat ${L10n.shortLocName(target)} di Peta ›"), compact = true) {
                         onJumpToLocation(target)
                     })
                 } else if (target == null && state.cp > 0) {
-                    addView(ui.primaryButton("Spend ${state.cp} CP in Skills ›", compact = true) {
+                    addView(ui.primaryButton(L10n.t("Spend ${state.cp} CP in Skills ›", "Pakai ${state.cp} CP di Skill ›"), compact = true) {
                         onOpenSkillsTab()
                     })
                 }
             })
 
-            // Current Main Objective Pill
-            addView(ui.subCard(ui.cardDark, ui.borderDim, paddingH = 10, paddingV = 7, bottomMarginDp = 6).apply {
-                addView(ui.smallText("🎯 ACTIVE OBJECTIVE: ${goal.title}", ui.amber, bold = true))
+            addView(ui.subCard(ui.cardDark, ui.borderDim, paddingH = 9, paddingV = 6, bottomMarginDp = 6).apply {
+                addView(ui.iconTextRow("runtime/ui/ic_objective_24.png", goal.title, ui.amber, bold = true))
                 addView(ui.smallText(goal.progressText, ui.recovery))
             })
 
-            // Compact Quick Reference Selector (Events | NPCs | Pack | Buffs)
             addView(
                 ui.segmentedTabs(
-                    labels = listOf("Events", "NPCs", "Pack", "Buffs"),
+                    labels = listOf(
+                        L10n.t("Events", "Event"),
+                        L10n.t("NPCs", "Warga"),
+                        L10n.t("Pack", "Tas"),
+                        L10n.t("Food", "Masak")
+                    ),
                     selectedIndex = safeRef
                 ) { onSelectRefIdx(it) }
             )
             val (refTitle, refBody) = refs[safeRef]
-            addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 8).apply {
+            addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 9, paddingV = 6, bottomMarginDp = 6).apply {
                 addView(ui.smallText(refTitle, ui.amber, bold = true))
                 addView(ui.smallText(refBody, ui.paper))
             })
 
-            // Footer Actions
-            val row1 = ui.twoColumnRow(
-                ui.secondaryButton("All Objectives", compact = true) { onOpenObjectivesTab() },
-                ui.secondaryButton("Replay Tutorial", compact = true) { onReplayTutorial() },
-                bottomMarginDp = 5
+            addView(
+                ui.twoColumnRow(
+                    ui.secondaryButton(L10n.t("All Missions", "Semua Misi"), compact = true) { onOpenObjectivesTab() },
+                    ui.secondaryButton(L10n.t("Replay Tutorial", "Ulang Panduan"), compact = true) { onReplayTutorial() },
+                    bottomMarginDp = 5
+                )
             )
-            addView(row1)
-            addView(ui.primaryButton("Got It", compact = true) { onClose() })
+            addView(ui.primaryButton(L10n.t("Got It", "Mengerti"), compact = true) { onClose() })
         }
     }
 
     /**
-     * Hero / Guide Main Tab — 3 crisp zero-scroll-friendly sub-tabs:
-     * 0 = Objectives & Hints, 1 = Skills & Status, 2 = Residents & Journal
+     * Missions & Hero Tab — 3 crisp static sub-tabs:
+     * 0 = Missions & Chapter Goals, 1 = Skills & Crafted Gear, 2 = Residents & Journal
      */
     fun buildHeroTab(
         context: Context,
@@ -224,24 +237,53 @@ object GuideAndTutorialBuilder {
             )
         }
 
-        val skillsLabel = if (state.cp > 0) "Skills (${state.cp} CP!)" else "Skills (Lv${state.level})"
+        // Compact Player Profile Header with authentic portrait_player_96x112.png
+        val (doneCnt, totalCnt) = ObjectiveTracker.completedCount(state)
+        root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(ui.portraitImage("runtime/portraits/portrait_player_96x112.png", 44, 52, "Player"))
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    addView(ui.bodyText(
+                        L10n.t("Level ${state.level}/${GameState.MAX_LEVEL} · ${state.xp} XP · ${state.cp} CP", "Level ${state.level}/${GameState.MAX_LEVEL} · ${state.xp} XP · ${state.cp} CP"),
+                        ui.amber,
+                        bold = true,
+                        sizeSp = 13.5f
+                    ))
+                    addView(ui.smallText(
+                        L10n.t("Goals $doneCnt/$totalCnt · Gear ${state.craftedTools.size}/5 · Cash $${state.cash}", "Misi $doneCnt/$totalCnt · Alat ${state.craftedTools.size}/5 · Uang $${state.cash}"),
+                        ui.recovery
+                    ))
+                })
+            }
+            addView(row)
+        })
+
+        val skillsLabel = if (state.cp > 0) "${L10n.t("Skills", "Skill")} (${state.cp}!)" else L10n.t("Skills", "Skill")
         root.addView(
             ui.segmentedTabs(
-                labels = listOf("Objectives", skillsLabel, "Folks & Log"),
+                labels = listOf(
+                    L10n.t("Missions", "Misi"),
+                    skillsLabel,
+                    L10n.t("Folks & Log", "Warga")
+                ),
                 selectedIndex = subTab.coerceIn(0, 2)
             ) { onSelectSubTab(it) }
         )
 
         when (subTab) {
-            0 -> buildObjectivesSubTab(context, ui, state, onJumpToLocation, onReplayTutorial, root)
-            1 -> buildSkillsSubTab(context, ui, state, onSpendPoint, root)
-            else -> buildResidentsAndJournalSubTab(context, ui, state, root)
+            0 -> buildMissionsSubTab(context, ui, state, onJumpToLocation, onReplayTutorial, root)
+            1 -> buildSkillsAndGearSubTab(context, ui, state, onSpendPoint, root)
+            else -> buildResidentsSubTab(context, ui, state, onJumpToLocation, root)
         }
 
         return root
     }
 
-    private fun buildObjectivesSubTab(
+    private fun buildMissionsSubTab(
         context: Context,
         ui: UiKit,
         state: GameState,
@@ -249,392 +291,231 @@ object GuideAndTutorialBuilder {
         onReplayTutorial: () -> Unit,
         root: LinearLayout
     ) {
-        val hint = ObjectiveTracker.contextualHint(state)
-        val (done, total) = ObjectiveTracker.completedCount(state)
+        // 1. Active NPC Promises & Missions right on top so players NEVER get confused about NPC missions!
+        val activeNpcPromises = state.activePromises.filter { it.status == PromiseStatus.ACTIVE }
+        val dailyJob = GameRules.dailyJobForDay(state.worldSeed, state.day)
+        val jobDone = state.dailyJobCompletedDay == state.day
 
-        // Smart Hint Banner
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-            val headRow = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = ui.dp(4) }
-                addView(ui.pixelIcon("runtime/ui/ic_insight_24.png", 18).apply {
-                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(6)
-                })
-                addView(TextView(context).apply {
-                    text = hint.title
-                    setTextColor(if (hint.isUrgent) ui.alert else ui.amber)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                    setTypeface(null, Typeface.BOLD)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                addView(TextView(context).apply {
-                    text = "Tutorial ›"
-                    setTextColor(ui.recovery)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                    setTypeface(null, Typeface.BOLD)
-                    background = ui.rippleBox(ui.deepSlot, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
-                    setPadding(ui.dp(7), ui.dp(3), ui.dp(7), ui.dp(3))
-                    setOnClickListener {
-                        ui.haptic(it)
-                        onReplayTutorial()
-                    }
-                })
-            }
-            addView(headRow)
-            addView(ui.smallText(hint.actionCue, ui.paper))
-            val target = hint.targetLocation
-            if (target != null && target != state.location) {
-                addView(ui.secondaryButton("Preview Route to ${target.displayName} ›", compact = true) {
-                    onJumpToLocation(target)
-                })
+        root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+            addView(ui.iconTextRow("runtime/ui/ic_quest_new_24.png", L10n.t("NPC Missions & Daily Job", "Misi NPC & Kontrak Harian"), ui.amber, bold = true))
+
+            // Daily Market Job summary
+            val haveJobQty = state.pack[dailyJob.item] ?: 0
+            val jobTitle = if (L10n.isId()) dailyJob.titleId else dailyJob.titleEn
+            val jobStatus = if (jobDone) L10n.t("Done today!", "Selesai hari ini!") else "$haveJobQty/${dailyJob.qty} → $${dailyJob.cashReward} (Market)"
+            addView(ui.subCard(ui.deepSlot, if (!jobDone && haveJobQty >= dailyJob.qty) ui.recovery else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 5).apply {
+                addView(ui.iconTextRow(dailyJob.item.iconAsset, "${L10n.t("Daily Job", "Kontrak")}: $jobTitle", ui.paper, bold = true))
+                addView(ui.smallText(jobStatus, if (jobDone) ui.recovery else ui.amber))
+            })
+
+            // Active NPC promises
+            if (activeNpcPromises.isEmpty()) {
+                addView(ui.smallText(L10n.t("No timed NPC promises active. Watch [!] badges on residents!", "Belum ada janji NPC aktif. Cek tanda [!] di wajah warga!"), ui.recovery))
+            } else {
+                for (p in activeNpcPromises) {
+                    addView(ui.subCard(ui.deepSlot, ui.amber, paddingH = 8, paddingV = 6, bottomMarginDp = 4).apply {
+                        addView(ui.smallText("${p.npcId.displayName}: ${p.title}", ui.amber, bold = true))
+                        addView(ui.smallText("${p.terms} (${GameClock.formatDayTime(p.deadlineDay, p.deadlineMinute)})", ui.paper))
+                    })
+                }
             }
         })
 
-        // Chapter Checklist
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 4).apply {
-            val headRow = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = ui.dp(5) }
-                addView(TextView(context).apply {
-                    text = "COUNTY OBJECTIVES"
-                    setTextColor(ui.amber)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                    setTypeface(null, Typeface.BOLD)
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                addView(ui.pillBadge("$done / $total Done", ui.deepSlot, ui.recovery, ui.borderDim))
-            }
-            addView(headRow)
-            addView(ui.progressBar(done.toFloat() / total.coerceAtLeast(1).toFloat(), ui.recovery, heightDp = 6))
-            addView(ui.spacer(6))
+        // 2. Chapter 1 & Chapter 2 Objective Roadmap (compact active-first view!)
+        val all = ObjectiveTracker.milestones(state)
+        val activeGoals = all.filter { it.status == ObjectiveStatus.ACTIVE }
+        val doneGoals = all.filter { it.status == ObjectiveStatus.COMPLETED }
 
-            for (step in ObjectiveTracker.milestones(state)) {
-                val (badge, borderColor, titleColor) = when (step.status) {
-                    ObjectiveStatus.COMPLETED -> Triple("✓", ui.borderDim, ui.recovery)
-                    ObjectiveStatus.ACTIVE -> Triple("▶", ui.amber, ui.amber)
-                    ObjectiveStatus.LOCKED -> Triple("🔒", ui.borderDim, ui.moss)
-                }
-                val card = ui.subCard(
-                    fillColor = if (step.status == ObjectiveStatus.ACTIVE) ui.cardDark else ui.deepSlot,
-                    strokeColor = borderColor,
-                    paddingH = 9,
-                    paddingV = 6,
-                    bottomMarginDp = 5
-                )
-                val titleRow = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(TextView(context).apply {
-                        text = "$badge ${step.title}"
-                        setTextColor(titleColor)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                        setTypeface(null, Typeface.BOLD)
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    })
-                    step.locationHint?.let { loc ->
-                        if (step.status == ObjectiveStatus.ACTIVE) {
+        root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+            addView(ui.iconTextRow("runtime/ui/ic_objective_24.png", L10n.t("Active Objectives (${activeGoals.size})", "Objektif Aktif (${activeGoals.size})"), ui.amber, bold = true))
+
+            for (step in activeGoals.take(5)) {
+                addView(ui.subCard(ui.cardDark, if (step.chapter == 2) ui.recovery else ui.amber, paddingH = 8, paddingV = 6, bottomMarginDp = 4).apply {
+                    val top = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(TextView(context).apply {
+                            text = "▶ ${step.title}"
+                            setTextColor(ui.paper)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                            setTypeface(null, Typeface.BOLD)
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        })
+                        if (step.locationHint != null && step.locationHint != state.location) {
                             addView(TextView(context).apply {
-                                text = when (loc) {
-                                    LocationId.GARAGE -> "Garage"
-                                    LocationId.MARKET -> "Market"
-                                    LocationId.QUARRY -> "Quarry"
-                                    LocationId.RAIL_YARD -> "Rail Yard"
-                                }
+                                text = "${L10n.shortLocName(step.locationHint)} ›"
                                 setTextColor(ui.riverInk)
-                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                                 setTypeface(null, Typeface.BOLD)
-                                background = ui.roundedBox(ui.amber, null, radiusDp = 8, strokeWidthDp = 0)
-                                setPadding(ui.dp(6), ui.dp(2), ui.dp(6), ui.dp(2))
-                                if (loc != state.location) {
-                                    setOnClickListener {
-                                        ui.haptic(it)
-                                        onJumpToLocation(loc)
-                                    }
+                                background = ui.rippleBox(ui.amber, ui.amber, radiusDp = 6, strokeWidthDp = 1)
+                                setPadding(ui.dp(7), ui.dp(3), ui.dp(7), ui.dp(3))
+                                setOnClickListener {
+                                    ui.haptic(it)
+                                    onJumpToLocation(step.locationHint)
                                 }
                             })
                         }
                     }
-                }
-                card.addView(titleRow)
-                card.addView(ui.smallText(step.progressText, if (step.status == ObjectiveStatus.LOCKED) ui.moss else ui.paper))
-                addView(card)
+                    addView(top)
+                    addView(ui.smallText(step.progressText, ui.recovery))
+                })
             }
+
+            if (doneGoals.isNotEmpty()) {
+                addView(ui.smallText(
+                    "${L10n.t("Completed", "Selesai")} (${doneGoals.size}): " + doneGoals.joinToString(" · ") { it.title },
+                    ui.moss
+                ))
+            }
+            addView(ui.secondaryButton(L10n.t("Replay Tutorial", "Ulang Panduan"), compact = true) { onReplayTutorial() })
         })
     }
 
-    private fun buildSkillsSubTab(
+    private fun buildSkillsAndGearSubTab(
         context: Context,
         ui: UiKit,
         state: GameState,
         onSpendPoint: (SkillId) -> Unit,
         root: LinearLayout
     ) {
-        // Compact 3-Ledger Strip
-        val xpInLevel = state.xp % GameState.XP_PER_LEVEL
-        val xpRatio = if (state.level >= GameState.MAX_LEVEL) 1f else xpInLevel.toFloat() / GameState.XP_PER_LEVEL.toFloat()
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = ui.dp(5) }
-
-                val items = listOf(
-                    Triple("Cash", "$${state.cash}", ui.recovery),
-                    Triple("Level ${state.level}/${GameState.MAX_LEVEL}", if (state.level >= GameState.MAX_LEVEL) "MAX XP" else "$xpInLevel/100 XP", ui.paper),
-                    Triple("Points", "${state.cp} CP", if (state.cp > 0) ui.amber else ui.moss)
-                )
-                items.forEach { (k, v, col) ->
-                    addView(LinearLayout(context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        gravity = Gravity.CENTER
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                        addView(TextView(context).apply {
-                            text = k
-                            setTextColor(ui.moss)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-                        })
-                        addView(TextView(context).apply {
-                            text = v
-                            setTextColor(col)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                            setTypeface(null, Typeface.BOLD)
-                        })
-                    })
-                }
-            }
-            addView(row)
-            addView(ui.progressBar(xpRatio, ui.amber, heightDp = 5))
-        })
-
-        // Compact Skill Cards
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-            addView(ui.sectionHeader("Skills (1 CP per rank · Instant, 0 min)"))
+        // Skills
+        root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+            addView(ui.sectionHeader(L10n.t("Skills (1 CP per rank, max 3)", "Skill (1 CP per rank, maks 3)")))
             for (skill in SkillId.entries) {
                 val rank = state.skills[skill] ?: 1
-                val pips = buildString {
-                    for (r in 1..3) append(if (r <= rank) "● " else "○ ")
-                }.trim()
-
-                val card = ui.subCard(ui.cardDark, if (state.cp > 0 && rank < 3) ui.amber else ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 6)
-                val head = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(ui.pixelIcon(skill.iconAsset, 22).apply {
-                        (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(7)
-                    })
-                    addView(TextView(context).apply {
-                        text = "${skill.displayName} ($pips)"
-                        setTextColor(ui.paper)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                        setTypeface(null, Typeface.BOLD)
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                            marginEnd = ui.dp(6)
-                        }
-                    })
+                addView(ui.subCard(ui.cardDark, ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 5).apply {
+                    addView(ui.iconTextRow(skill.iconAsset, "${skill.displayName} — Rank $rank / 3", ui.paper, bold = true))
                     if (rank < GameState.MAX_SKILL_RANK) {
                         val nextRank = rank + 1
-                        val nextPrev = nextSkillPreview(skill, nextRank)
-                        addView(
-                            ui.primaryButton(
-                                if (state.cp > 0) "+1 Rank" else "Need CP",
-                                enabled = state.cp > 0,
-                                compact = true
-                            ) {
+                        val preview = skillNextPreview(skill, nextRank)
+                        addView(ui.smallText(preview, ui.recovery))
+                        val canSpend = state.cp > 0
+                        val btn = if (canSpend) {
+                            ui.primaryButton(L10n.t("Spend 1 CP → Rank $nextRank", "Pakai 1 CP → Rank $nextRank"), compact = true) {
                                 ui.showAccessibleConfirmDialog(
-                                    title = "Upgrade ${skill.displayName}?",
-                                    message = "Spend 1 Character Point to raise ${skill.displayName} to Rank $nextRank?\n\nEffect: $nextPrev\n\nNo time passes.",
-                                    confirmLabel = "Upgrade",
-                                    cancelLabel = "Cancel"
+                                    title = L10n.t("Spend Character Point", "Pakai Poin Skill"),
+                                    message = L10n.t(
+                                        "Spend 1 Character Point to raise ${skill.displayName} to rank $nextRank?\n\n$preview",
+                                        "Gunakan 1 CP untuk menaikkan ${skill.displayName} ke rank $nextRank?\n\n$preview"
+                                    ),
+                                    confirmLabel = L10n.t("Confirm", "Ya, Naikkan"),
+                                    cancelLabel = L10n.t("Cancel", "Batal")
                                 ) { onSpendPoint(skill) }
-                            }.apply {
-                                layoutParams = LinearLayout.LayoutParams(
-                                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                                    LinearLayout.LayoutParams.WRAP_CONTENT
-                                )
                             }
-                        )
+                        } else {
+                            ui.secondaryButton(L10n.t("Needs 1 CP (100 XP)", "Butuh 1 CP (100 XP)"), enabled = false, compact = true) {}
+                        }
+                        addView(btn)
                     } else {
-                        addView(ui.pillBadge("MAX", ui.deepSlot, ui.amber, ui.amber))
+                        addView(ui.smallText(L10n.t("MAX rank reached!", "Rank maksimal tercapai!"), ui.amber, bold = true))
                     }
-                }
-                card.addView(head)
-                card.addView(ui.smallText(currentSkillEffect(skill, rank), ui.recovery))
-                if (rank < GameState.MAX_SKILL_RANK) {
-                    card.addView(ui.smallText("Next (Rank ${rank + 1}): ${nextSkillPreview(skill, rank + 1)}", ui.paper))
-                }
-                addView(card)
+                })
             }
         })
 
-        // Active Status Effects
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 4).apply {
-            addView(ui.sectionHeader("Active Status Effects"))
-            var any = false
-            if (GameRules.isRested(state)) {
-                any = true
-                addView(ui.iconTextRow("runtime/ui/ic_rested_24.png", "Rested (${state.restedCharges} uses) — Search/mine -2 stamina.", ui.recovery, iconSizeDp = 18, textSizeSp = 12.5f))
-            }
-            if (GameRules.isWellFed(state)) {
-                any = true
-                addView(ui.iconTextRow("runtime/ui/ic_well_fed_24.png", "Well Fed (${GameRules.wellFedRemainingMin(state)}m) — Walk -1 stamina/leg.", ui.recovery, iconSizeDp = 18, textSizeSp = 12.5f))
-            }
-            if (GameRules.isSoaked(state)) {
-                any = true
-                addView(ui.iconTextRow("runtime/ui/ic_soaked_24.png", "Soaked (${GameRules.soakedRemainingMin(state)}m) — Search +2 stamina. Rest home to dry.", ui.alert, iconSizeDp = 18, textSizeSp = 12.5f))
-            }
-            if (state.bruised) {
-                any = true
-                addView(ui.iconTextRow("runtime/ui/ic_bruised_24.png", "Bruised — Carry weight -2 lb until Sleep or First Aid.", ui.alert, iconSizeDp = 18, textSizeSp = 12.5f))
-            }
-            if (!any) {
-                addView(ui.smallText("No active buffs or injuries. Sleep for Rested, or eat a Ration for Well Fed.", ui.paper))
+        // Crafted Gear summary
+        root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+            addView(ui.sectionHeader(L10n.t("Crafted Gear (0 lb equipped)", "Alat Terpasang (0 lb)")))
+            val ownedTools = CraftToolRecipe.entries.filter { it.tool in state.craftedTools }
+            if (ownedTools.isEmpty()) {
+                addView(ui.smallText(L10n.t("Craft Fishing Rod, Hatchet, Raincoat, Snare & Lantern at Mercer Garage Workbench!", "Craft Alat Pancing, Kapak, Jas Hujan, Jerat & Lentera di Meja Kerja Garasi!"), ui.recovery))
+            } else {
+                for (r in ownedTools) {
+                    addView(ui.iconTextRow(r.tool.iconAsset, "${L10n.itemName(r.tool)} — ${L10n.itemDescription(r.tool)}", ui.recovery))
+                }
             }
         })
     }
 
-    private fun buildResidentsAndJournalSubTab(
+    private fun buildResidentsSubTab(
         context: Context,
         ui: UiKit,
         state: GameState,
+        onJumpToLocation: (LocationId) -> Unit,
         root: LinearLayout
     ) {
-        // Residents & Live Locations
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-            addView(ui.sectionHeader("Residents & Live Locations"))
+        root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+            addView(ui.sectionHeader(L10n.t("Valley Residents (4)", "Warga Lembah (4)")))
             for (npc in NpcId.entries) {
                 val trust = state.npcTrust[npc] ?: 0
                 val loc = GameRules.npcLocation(state, npc)
+                val qInd = GameRules.npcQuestIndicator(state, npc)
                 val expr = when {
                     trust >= 1 -> "relieved"
                     trust <= -1 -> "guarded"
                     else -> "neutral"
                 }
                 val trustStr = if (trust > 0) "+$trust" else "$trust"
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = ui.roundedBox(ui.cardDark, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
-                    setPadding(ui.dp(7), ui.dp(6), ui.dp(7), ui.dp(6))
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = ui.dp(5) }
-                    addView(ui.portraitImage(npc.portraitAsset(expr), 46, 54, npc.displayName))
-                    addView(LinearLayout(context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                        addView(TextView(context).apply {
-                            text = "${npc.displayName} · Trust $trustStr"
-                            setTextColor(if (trust >= 1) ui.recovery else if (trust < 0) ui.alert else ui.amber)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                            setTypeface(null, Typeface.BOLD)
+
+                addView(ui.subCard(ui.cardDark, if (qInd.iconAsset != null) ui.amber else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 5).apply {
+                    val row = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(ui.portraitImage(npc.portraitAsset(expr), 44, 52, npc.displayName))
+                        addView(LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                            val titleLine = LinearLayout(context).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
+                                addView(TextView(context).apply {
+                                    text = "${npc.displayName} (Trust $trustStr)"
+                                    setTextColor(ui.paper)
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                                    setTypeface(null, Typeface.BOLD)
+                                    maxLines = 1
+                                    ellipsize = TextUtils.TruncateAt.END
+                                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                                })
+                                qInd.iconAsset?.let { qIcon ->
+                                    addView(ui.pixelIcon(qIcon, 18))
+                                }
+                            }
+                            addView(titleLine)
+                            addView(ui.smallText("${L10n.npcRole(npc)} · ${L10n.shortLocName(loc)}", ui.recovery))
                         })
-                        addView(ui.smallText("Now at: ${loc.displayName} (${npc.role})", ui.paper))
-                        addView(ui.smallText(npcMemorySummary(state, npc), ui.recovery))
-                    })
-                }
-                addView(row)
+                        if (loc != state.location) {
+                            addView(TextView(context).apply {
+                                text = "Map ›"
+                                setTextColor(ui.amber)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                                setTypeface(null, Typeface.BOLD)
+                                setPadding(ui.dp(6), ui.dp(6), ui.dp(4), ui.dp(6))
+                                setOnClickListener {
+                                    ui.haptic(it)
+                                    onJumpToLocation(loc)
+                                }
+                            })
+                        }
+                    }
+                    addView(row)
+                })
             }
         })
 
-        // Promises
-        if (state.activePromises.isNotEmpty()) {
-            root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-                addView(ui.sectionHeader("Promises"))
-                for (p in state.activePromises.take(6)) {
-                    val (tag, col) = when (p.status) {
-                        PromiseStatus.ACTIVE -> "[ACTIVE]" to ui.amber
-                        PromiseStatus.KEPT -> "[KEPT]" to ui.recovery
-                        PromiseStatus.BROKEN -> "[BROKEN]" to ui.alert
-                    }
-                    addView(ui.smallText("$tag ${p.title} (${p.npcId.displayName}) · Due ${GameClock.formatDayTime(p.deadlineDay, p.deadlineMinute)} at ${p.destination.displayName}", col, bold = p.status == PromiseStatus.ACTIVE))
-                }
-            })
-        }
-
-        // County Journal
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 4).apply {
-            addView(ui.iconTextRow("runtime/ui/ic_journal_24.png", "County Journal", ui.amber, bold = true, iconSizeDp = 18, textSizeSp = 13.5f))
-            if ("story.resident_unlocked" in state.flags) {
-                addView(ui.smallText("★ Resident Story — The Night the Trestle Went: June cut the couplings on the flooded boxcar while Eli hauled timber up Slate Run and Mae turned the old feed store into a clinic.", ui.recovery, bold = true))
-            }
-            for (entry in state.journalEntries.take(15)) {
+        // Recent Journal Log
+        root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+            addView(ui.iconTextRow("runtime/ui/ic_journal_24.png", L10n.t("Recent Journal", "Catatan Terbaru"), ui.amber, bold = true))
+            for (entry in state.journalEntries.take(6)) {
                 addView(ui.smallText("• $entry", ui.paper))
             }
         })
     }
 
-    private fun currentSkillEffect(skill: SkillId, rank: Int): String = when (skill) {
-        SkillId.STRENGTH -> {
-            val baseLb = 16 + 4 * (rank - 1)
-            val baseSlots = 8 + 2 * (rank - 1)
-            val odds = when (rank) { 1 -> 50; 2 -> 65; else -> 80 }
-            "Now: $baseLb lb cap, $baseSlots pack slots, Push Back $odds%."
-        }
-        SkillId.MECHANICS -> when (rank) {
-            1 -> "Now: Standard repairs. Field Cart needs Rank 2 or June Trust +1."
-            2 -> "Now: Solo Field Cart assembly unlocked."
-            else -> "Now: Solo Field Cart + garage builds 10 min faster."
-        }
-        SkillId.INSIGHT -> when (rank) {
-            1 -> "Now: Standard salvage awareness."
-            2 -> "Now: Extra crate clues + peaceful Talk at contested crates."
-            else -> "Now: Clues, peaceful Talk, and reveal best crate daily."
-        }
-    }
-
-    private fun nextSkillPreview(skill: SkillId, nextRank: Int): String = when (skill) {
-        SkillId.STRENGTH -> {
-            val baseLb = 16 + 4 * (nextRank - 1)
-            val baseSlots = 8 + 2 * (nextRank - 1)
-            val odds = if (nextRank == 2) 65 else 80
-            "Raises base cap to $baseLb lb & $baseSlots slots; Push Back $odds%."
-        }
+    private fun skillNextPreview(skill: SkillId, nextRank: Int): String = when (skill) {
+        SkillId.STRENGTH -> L10n.t(
+            "Next: +4 lb weight (${16 + 4 * (nextRank - 1)} lb) & +2 pack boxes.",
+            "Berikutnya: +4 lb beban (${16 + 4 * (nextRank - 1)} lb) & +2 kotak tas."
+        )
         SkillId.MECHANICS -> if (nextRank == 2) {
-            "Unlocks solo Field Cart assembly (+6 lb & +4 slots)."
+            L10n.t("Next: Unlocks solo Field Cart build.", "Berikutnya: Buka rakit Gerobak Dorong sendiri.")
         } else {
-            "Garage builds take 10 minutes less (min 10m)."
+            L10n.t("Next: Garage builds 10 min faster.", "Berikutnya: Bangun garasi 10 menit lebih cepat.")
         }
         SkillId.INSIGHT -> if (nextRank == 2) {
-            "Shows crate clues & resolves contested crates peacefully."
+            L10n.t("Next: Extra crate clues & peaceful Talk in conflicts.", "Berikutnya: Petunjuk peti & selesai damai saat konflik.")
         } else {
-            "Reveals highest-value ordinary crate once per day."
-        }
-    }
-
-    private fun npcMemorySummary(state: GameState, npc: NpcId): String = when (npc) {
-        NpcId.JUNE -> when {
-            "june.share.kept" in state.flags -> "Remembers your kept share. Offers dry boxcar clue & cart assembly."
-            "june.share.broken" in state.flags -> "Remembers the unshared haul. Guarded."
-            else -> "Offer to split the Low Water boxcar haul to earn Trust +1."
-        }
-        NpcId.ELI -> when {
-            "eli.loan.overdue" in state.flags -> "Cart overdue. Bring 2 Lumber to restore borrowing."
-            "eli.loan.kept" in state.flags -> "Lends his +6 lb / +4 slot cart once per day until 6 PM."
-            else -> "Lends his quarry cart if returned to Quarry by 6:00 PM."
-        }
-        NpcId.MAE -> when {
-            "mae.free_aid_available" in state.flags -> "One free first-aid treatment waiting at Bell's Market."
-            "mae.delivery.kept" in state.flags -> "Remembers your ration delivery during Quarry Call."
-            "mae.delivery.broken" in state.flags -> "Remembers missed Quarry Call delivery."
-            else -> "Staffs Bell's Market 8 AM–6 PM (drop box always open)."
+            L10n.t("Next: Reveals best daily crate once per day.", "Berikutnya: Tunjukkan peti terbaik 1× per hari.")
         }
     }
 }

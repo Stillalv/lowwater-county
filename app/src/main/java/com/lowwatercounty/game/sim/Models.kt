@@ -4,23 +4,80 @@ enum class LocationId(
     val id: String,
     val displayName: String,
     val sceneAsset: String,
-    val ambientAsset: String
+    val ambientAsset: String,
+    val pinAsset: String
 ) {
-    GARAGE("garage", "Mercer Garage", "runtime/scenes/scene_garage_320x240.png", "runtime/audio/amb_garage.ogg"),
-    MARKET("market", "Bell's Market", "runtime/scenes/scene_market_320x240.png", "runtime/audio/amb_market.ogg"),
-    QUARRY("quarry", "Slate Run Quarry", "runtime/scenes/scene_quarry_320x240.png", "runtime/audio/amb_quarry.ogg"),
-    RAIL_YARD("rail_yard", "Lowwater Rail Yard", "runtime/scenes/scene_rail_yard_320x240.png", "runtime/audio/amb_rail_yard.ogg");
+    GARAGE(
+        "garage",
+        "Mercer Garage",
+        "runtime/scenes/scene_garage_320x240.png",
+        "runtime/audio/amb_garage.ogg",
+        "runtime/map/pin_garage_24.png"
+    ),
+    MARKET(
+        "market",
+        "Bell's Market",
+        "runtime/scenes/scene_market_320x240.png",
+        "runtime/audio/amb_market.ogg",
+        "runtime/map/pin_market_24.png"
+    ),
+    QUARRY(
+        "quarry",
+        "Slate Run Quarry",
+        "runtime/scenes/scene_quarry_320x240.png",
+        "runtime/audio/amb_quarry.ogg",
+        "runtime/map/pin_quarry_24.png"
+    ),
+    RAIL_YARD(
+        "rail_yard",
+        "Lowwater Rail Yard",
+        "runtime/scenes/scene_rail_yard_320x240.png",
+        "runtime/audio/amb_rail_yard.ogg",
+        "runtime/map/pin_rail_yard_24.png"
+    ),
+    WOODS(
+        "woods",
+        "Pine Ridge Woods",
+        "runtime/scenes/scene_pine_woods_320x240.png",
+        "runtime/audio/amb_quarry.ogg",
+        "runtime/map/pin_woods_24.png"
+    ),
+    DAM(
+        "dam",
+        "Old Hydro Dam",
+        "runtime/scenes/scene_old_dam_320x240.png",
+        "runtime/audio/amb_rail_yard.ogg",
+        "runtime/map/pin_dam_24.png"
+    );
 
     companion object {
         fun fromId(id: String): LocationId = entries.first { it.id == id }
     }
 }
 
+enum class WeatherType(val id: String, val iconAsset: String) {
+    CLEAR("clear", "runtime/ui/ic_weather_clear_24.png"),
+    RAIN("rain", "runtime/ui/ic_weather_rain_24.png"),
+    FOG("fog", "runtime/ui/ic_weather_fog_24.png");
+
+    companion object {
+        fun fromId(id: String?): WeatherType = entries.firstOrNull { it.id == id } ?: CLEAR
+    }
+}
+
+enum class NpcQuestIndicator(val iconAsset: String?) {
+    NEW("runtime/ui/ic_quest_new_24.png"),
+    TURN_IN("runtime/ui/ic_quest_turnin_24.png"),
+    ACTIVE("runtime/ui/ic_quest_active_24.png"),
+    NONE(null)
+}
+
 enum class ItemCategory(val label: String) {
     MATERIAL("Material"),
     QUEST("Quest"),
     SUPPLY("Supply"),
-    PRODUCE("Produce")
+    PRODUCE("Produce"),
+    GEAR("Gear")
 }
 
 enum class ItemId(
@@ -34,7 +91,13 @@ enum class ItemId(
     val iconAsset: String,
     val description: String,
     val usageHint: String,
-    val sourceHint: String
+    val sourceHint: String,
+    val hungerRestore: Int = 0,
+    val staminaRestore: Int = 0,
+    val healthRestore: Int = 0,
+    val wellFedMinutes: Int = 0,
+    val curesBruised: Boolean = false,
+    val isEquipTool: Boolean = false
 ) {
     LUMBER(
         id = "lumber",
@@ -45,9 +108,9 @@ enum class ItemId(
         sellPrice = 2,
         buyPrice = null,
         iconAsset = "runtime/items/item_lumber_32.png",
-        description = "Cut planks for framing garage upgrades and repairing the county footbridge.",
-        usageHint = "Build Garden Bed, Workbench, Shelves, Cart, Footbridge, or Market Run.",
-        sourceHint = "Gather offcuts at Slate Run Quarry (2 per 30 min)."
+        description = "Cut planks for framing garage upgrades, smoking fish, and repairing the county footbridge.",
+        usageHint = "Build facilities, smoke fish, or fill Market Run & bridge batches.",
+        sourceHint = "Gather offcuts at Slate Run Quarry or chop timber in Pine Ridge Woods."
     ),
     SCRAP(
         id = "scrap",
@@ -58,9 +121,9 @@ enum class ItemId(
         sellPrice = 2,
         buyPrice = null,
         iconAsset = "runtime/items/item_scrap_32.png",
-        description = "Bolts, brackets, and sheet iron salvaged from old rail and quarry gear.",
-        usageHint = "Build garage facilities, repair Irrigation Pump, or sell for $2.",
-        sourceHint = "Sort bins at Slate Run Quarry or salvage crates at Rail Yard."
+        description = "Bolts, brackets, and sheet iron salvaged from old rail, quarry, and dam gear.",
+        usageHint = "Build facilities, craft gear, repair Pump & Hydro Dam, or sell for $2.",
+        sourceHint = "Quarry bins, Rail Yard crates, or Old Hydro Dam salvage."
     ),
     STONE(
         id = "stone",
@@ -71,9 +134,9 @@ enum class ItemId(
         sellPrice = 1,
         buyPrice = null,
         iconAsset = "runtime/items/item_stone_32.png",
-        description = "Heavy quarried slate blocks used for foundations and bridge piers.",
-        usageHint = "Build Stash Shelves (2) and County Footbridge (8).",
-        sourceHint = "Mine the work face at Slate Run Quarry (3 lb each — borrow Eli's cart!)."
+        description = "Heavy quarried slate blocks used for foundations, stove masonry, and bridge piers.",
+        usageHint = "Build Stash Shelves (2), Camp Stove (2), Iron Hatchet (2), and Footbridge (8).",
+        sourceHint = "Mine the work face at Slate Run Quarry (3 lb each)."
     ),
     PUMP_BEARING(
         id = "pump_bearing",
@@ -86,7 +149,7 @@ enum class ItemId(
         iconAsset = "runtime/items/item_pump_bearing_32.png",
         description = "Precision steel bearing needed to restore the Mercer Garage Irrigation Pump.",
         usageHint = "Repair Irrigation Pump at Mercer Garage (requires Workbench first).",
-        sourceHint = "Search the Blue Boxcar at Rail Yard during Low Water, or buy at Market ($12)."
+        sourceHint = "Blue Boxcar at Rail Yard during Low Water, or buy at Bell's Market ($12)."
     ),
     SEED_PACKET(
         id = "seed_packet",
@@ -99,7 +162,7 @@ enum class ItemId(
         iconAsset = "runtime/items/item_seed_packet_32.png",
         description = "Hardy valley vegetable seeds that grow into 3 Produce after 2 watered dawns.",
         usageHint = "Plant in your Mercer Garage Garden Bed (10 min, 2 stamina).",
-        sourceHint = "Start with 1 in Garage Stash; buy more at Bell's Market ($2)."
+        sourceHint = "Buy at Bell's Market ($2) or occasionally forage in Pine Ridge Woods."
     ),
     RATION(
         id = "ration",
@@ -110,9 +173,12 @@ enum class ItemId(
         sellPrice = null,
         buyPrice = 3,
         iconAsset = "runtime/items/item_ration_32.png",
-        description = "Sealed tin meal. Eating restores +15 stamina and grants Well Fed (-1 walk stam).",
-        usageHint = "Eat anytime from Pack/Garage, trade at contested crates, or help Mae in Quarry Call.",
-        sourceHint = "Buy at Bell's Market ($3), trade 1 Produce, or salvage at Rail Yard."
+        description = "Sealed tin meal. Eating restores +35 Hunger, +15 Stamina, and grants Well Fed.",
+        usageHint = "Quick-Eat when hungry, trade at contested crates, or help Mae during Quarry Call.",
+        sourceHint = "Buy at Bell's Market ($3), trade 1 Produce, or salvage at Rail Yard.",
+        hungerRestore = 35,
+        staminaRestore = 15,
+        wellFedMinutes = 120
     ),
     PRODUCE(
         id = "produce",
@@ -123,10 +189,215 @@ enum class ItemId(
         sellPrice = 4,
         buyPrice = null,
         iconAsset = "runtime/items/item_produce_32.png",
-        description = "Fresh harvest from your Mercer Garage Garden Bed. High value at the market.",
-        usageHint = "Sell at Bell's Market for $4 each or exchange 1 Produce for 1 Ration.",
-        sourceHint = "Harvest 3 Produce per ripe crop in your Garden Bed."
+        description = "Fresh harvest from Mercer Garage Garden Bed. Eat raw, cook into Camp Stew, or sell for $4.",
+        usageHint = "Cook Camp Stew at Garage Stove, sell for $4, trade for Ration, or eat (+20 Hunger).",
+        sourceHint = "Harvest 3 Produce per ripe crop in your Garden Bed.",
+        hungerRestore = 20,
+        staminaRestore = 8
+    ),
+    // --- Chapter 2: Valley Expansion Items ---
+    BERRIES(
+        id = "berries",
+        displayName = "Wild Berries",
+        category = ItemCategory.PRODUCE,
+        weightHalfLb = 1,
+        maxStack = 10,
+        sellPrice = 2,
+        buyPrice = 2,
+        iconAsset = "runtime/items/item_berries_32.png",
+        description = "Sweet mountain berries foraged in Pine Ridge Woods. Light travel snack or stew ingredient.",
+        usageHint = "Eat quickly (+18 Hunger, +8 Stamina), cook Camp Stew, or sell for $2.",
+        sourceHint = "Forage in Pine Ridge Woods or buy at Bell's Market ($2).",
+        hungerRestore = 18,
+        staminaRestore = 8
+    ),
+    HERBS(
+        id = "herbs",
+        displayName = "Medicinal Herbs",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 1,
+        maxStack = 10,
+        sellPrice = 3,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_herbs_32.png",
+        description = "Aromatic Appalachian herbs used to craft Field Bandages and waterproof oilskin.",
+        usageHint = "Craft Field Bandage (2 Herbs + 1 Scrap), craft Raincoat, or trade with Silas.",
+        sourceHint = "Forage in Pine Ridge Woods (higher yield during Fog or Rain)."
+    ),
+    FISH(
+        id = "fish",
+        displayName = "River Catfish",
+        category = ItemCategory.PRODUCE,
+        weightHalfLb = 3,
+        maxStack = 5,
+        sellPrice = 5,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_fish_32.png",
+        description = "Fresh reservoir catfish. Cook on the Camp Stove into Smoked Fish or Hot Camp Stew, or sell for $5.",
+        usageHint = "Cook Smoked Fish / Camp Stew, fill Silas & Market jobs, or sell for $5.",
+        sourceHint = "Fish at Lowwater Rail Yard or Old Hydro Dam (requires Fishing Rod)."
+    ),
+    SMOKED_FISH(
+        id = "smoked_fish",
+        displayName = "Smoked Fish",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 2,
+        maxStack = 6,
+        sellPrice = 7,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_smoked_fish_32.png",
+        description = "Hearty hickory-smoked fish fillet. Restores +45 Hunger, +22 Stamina & Well Fed (2h).",
+        usageHint = "Best compact travel meal for Woods and Old Dam expeditions, or sell for $7.",
+        sourceHint = "Cook at Mercer Garage Camp Stove (1 River Catfish + 1 Lumber → 2 Smoked Fish).",
+        hungerRestore = 45,
+        staminaRestore = 22,
+        wellFedMinutes = 120
+    ),
+    CAMP_STEW(
+        id = "camp_stew",
+        displayName = "Hot Camp Stew",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 3,
+        maxStack = 4,
+        sellPrice = 11,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_camp_stew_32.png",
+        description = "Rich valley stew made from garden crops, catfish, and wild berries. Full survival meal.",
+        usageHint = "Eat for +75 Hunger, +35 Stamina, +15 HP & 3h Well Fed, or sell for $11.",
+        sourceHint = "Cook at Mercer Garage Camp Stove (1 Produce + 1 Fish + 1 Berries).",
+        hungerRestore = 75,
+        staminaRestore = 35,
+        healthRestore = 15,
+        wellFedMinutes = 180
+    ),
+    BANDAGE(
+        id = "bandage",
+        displayName = "Field Bandage",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 1,
+        maxStack = 6,
+        sellPrice = 3,
+        buyPrice = 6,
+        iconAsset = "runtime/items/item_bandage_32.png",
+        description = "Clean herbal-treated cloth wrap. Restores +30 HP and clears Bruised anywhere in 1 tap.",
+        usageHint = "Use on the road from HUD or Pack to heal +30 HP and clear Bruised.",
+        sourceHint = "Craft at Camp Stove/Workbench (2 Herbs + 1 Scrap) or buy at Bell's Market ($6).",
+        healthRestore = 30,
+        curesBruised = true
+    ),
+    COPPER_WIRE(
+        id = "copper_wire",
+        displayName = "Copper Wire",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 2,
+        maxStack = 8,
+        sellPrice = 4,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_copper_wire_32.png",
+        description = "Spools of thick insulated copper cable recovered from the Old Hydro Dam powerhouse.",
+        usageHint = "Restore Old Hydro Dam (6), build Solar Lamp (2), craft Brass Lantern (1).",
+        sourceHint = "Salvage Old Hydro Dam turbine room or trade with Silas Boone."
+    ),
+    BATTERY_CELL(
+        id = "battery_cell",
+        displayName = "Battery Cell",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 3,
+        maxStack = 6,
+        sellPrice = 5,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_battery_cell_32.png",
+        description = "Heavy deep-cycle industrial cell capable of holding a steady valley charge.",
+        usageHint = "Restore Old Hydro Dam (4), build Solar Lamp (2), craft Brass Lantern (1).",
+        sourceHint = "Salvage Old Hydro Dam turbine room or buy from Silas Boone."
+    ),
+    TURBINE_FUSE(
+        id = "turbine_fuse",
+        displayName = "Heavy Fuse",
+        category = ItemCategory.QUEST,
+        weightHalfLb = 4,
+        maxStack = 1,
+        sellPrice = null,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_turbine_fuse_32.png",
+        description = "High-amp ceramic breaker fuse required to bring Old Hydro Dam turbines back online.",
+        usageHint = "Contribute to Restore Hydro Power at Old Hydro Dam (Chapter 2 main goal).",
+        sourceHint = "Salvage Old Hydro Dam turbine room (guaranteed first time / Dam Surge) or buy from Silas ($18)."
+    ),
+    // --- Craftable Permanent Gear Tools (0 lb equipped in Gear slot) ---
+    FISHING_ROD(
+        id = "fishing_rod",
+        displayName = "Fishing Rod",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 0,
+        maxStack = 1,
+        sellPrice = null,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_fishing_rod_32.png",
+        description = "Hand-rigged willow rod & salvage reel. Unlocks Fishing at Lowwater Rail Yard and Old Hydro Dam.",
+        usageHint = "Equipped automatically in Gear. Fish for River Catfish & sunken salvage.",
+        sourceHint = "Craft at Mercer Garage Workbench (2 Lumber, 2 Scrap, $5).",
+        isEquipTool = true
+    ),
+    IRON_AXE(
+        id = "iron_axe",
+        displayName = "Iron Hatchet",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 0,
+        maxStack = 1,
+        sellPrice = null,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_iron_axe_32.png",
+        description = "Balanced forged hatchet. Saves -2 stamina and grants +1 extra Lumber when chopping or mining.",
+        usageHint = "Equipped automatically in Gear. Speeds up Pine Ridge Woods & Quarry work.",
+        sourceHint = "Craft at Mercer Garage Workbench (2 Lumber, 4 Scrap, 2 Stone, $10).",
+        isEquipTool = true
+    ),
+    RAINCOAT(
+        id = "raincoat",
+        displayName = "Oilskin Raincoat",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 0,
+        maxStack = 1,
+        sellPrice = null,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_raincoat_32.png",
+        description = "Waxed canvas coat sealed with pine resin. Grants full immunity to Soaked during Rain and High Water.",
+        usageHint = "Equipped automatically in Gear. Work safely in storms without stamina penalty.",
+        sourceHint = "Craft at Mercer Garage Workbench (3 Scrap, 2 Herbs, $10).",
+        isEquipTool = true
+    ),
+    SNARE_TRAP(
+        id = "snare_trap",
+        displayName = "Wire Snare",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 0,
+        maxStack = 1,
+        sellPrice = null,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_snare_trap_32.png",
+        description = "Reusable spring-wire snare. Set in Pine Ridge Woods and collect passive food & salvage next morning.",
+        usageHint = "Equipped automatically in Gear. Use 'Set Snare' in Pine Ridge Woods.",
+        sourceHint = "Craft at Mercer Garage Workbench (2 Scrap, 1 Lumber, $4).",
+        isEquipTool = true
+    ),
+    LANTERN(
+        id = "lantern",
+        displayName = "Brass Lantern",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 0,
+        maxStack = 1,
+        sellPrice = null,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_lantern_32.png",
+        description = "Bright battery-backed brass lamp. Grants +1 bonus item when salvaging the dark Old Hydro Dam interior.",
+        usageHint = "Equipped automatically in Gear. Boosts Old Hydro Dam turbine salvage.",
+        sourceHint = "Craft at Mercer Garage Workbench (2 Scrap, 1 Copper Wire, 1 Battery Cell, $8).",
+        isEquipTool = true
     );
+
+    val isEdible: Boolean get() = hungerRestore > 0
+    val isMedical: Boolean get() = !isEdible && (healthRestore > 0 || curesBruised)
 
     companion object {
         fun fromId(id: String): ItemId = entries.first { it.id == id }
@@ -153,7 +424,8 @@ data class ObjectiveStep(
     val summary: String,
     val progressText: String,
     val locationHint: LocationId?,
-    val status: ObjectiveStatus
+    val status: ObjectiveStatus,
+    val chapter: Int = 1
 )
 
 data class SmartHint(
@@ -197,7 +469,7 @@ enum class FacilityId(
         materials = mapOf(ItemId.LUMBER to 4, ItemId.SCRAP to 4),
         cashCost = 10,
         baseMinutes = 45,
-        effectSummary = "Opens pump repair and field-cart assembly.",
+        effectSummary = "Opens pump repair, field-cart assembly, and gear crafting.",
         propAsset = "runtime/facilities/prop_workbench_64x48.png"
     ),
     IRRIGATION_PUMP(
@@ -224,8 +496,35 @@ enum class FacilityId(
         materials = mapOf(ItemId.SCRAP to 4, ItemId.LUMBER to 2),
         cashCost = 15,
         baseMinutes = 45,
-        effectSummary = "Adds 6 lb carry capacity permanently.",
+        effectSummary = "Adds 6 lb carry weight and 4 backpack slots permanently.",
         propAsset = "runtime/facilities/prop_field_cart_64x48.png"
+    ),
+    CAMP_STOVE(
+        id = "camp_stove",
+        displayName = "Camp Stove",
+        materials = mapOf(ItemId.STONE to 2, ItemId.SCRAP to 3),
+        cashCost = 10,
+        baseMinutes = 30,
+        effectSummary = "Unlocks cooking Camp Stew, Smoked Fish, and Field Bandages.",
+        propAsset = "runtime/facilities/prop_camp_stove_64x48.png"
+    ),
+    RAIN_BARREL(
+        id = "rain_barrel",
+        displayName = "Rain Barrel",
+        materials = mapOf(ItemId.LUMBER to 3, ItemId.SCRAP to 2),
+        cashCost = 8,
+        baseMinutes = 25,
+        effectSummary = "Collects rainwater on Rain days for free hydration (+15 Hunger, +10 Stam).",
+        propAsset = "runtime/facilities/prop_rain_barrel_64x48.png"
+    ),
+    SOLAR_LAMP(
+        id = "solar_lamp",
+        displayName = "Solar Lamp",
+        materials = mapOf(ItemId.COPPER_WIRE to 2, ItemId.BATTERY_CELL to 2),
+        cashCost = 12,
+        baseMinutes = 35,
+        effectSummary = "Brightens Mercer Garage: sleeping gives 3 Rested charges and +30 HP.",
+        propAsset = "runtime/facilities/prop_solar_lamp_64x48.png"
     ),
     COUNTY_FOOTBRIDGE(
         id = "county_footbridge",
@@ -235,12 +534,82 @@ enum class FacilityId(
         baseMinutes = 120,
         effectSummary = "Opens the 15-minute Market to Rail Yard shortcut permanently.",
         propAsset = "runtime/facilities/prop_footbridge_64x48.png"
+    ),
+    HYDRO_DAM(
+        id = "hydro_dam",
+        displayName = "Hydro Dam Power",
+        materials = mapOf(
+            ItemId.TURBINE_FUSE to 1,
+            ItemId.COPPER_WIRE to 6,
+            ItemId.BATTERY_CELL to 4,
+            ItemId.SCRAP to 8
+        ),
+        cashCost = 40,
+        baseMinutes = 120,
+        effectSummary = "Restores valley electricity, lights Old Hydro Dam, and cuts Garage build times.",
+        propAsset = "runtime/scenes/scene_old_dam_powered_320x240.png"
     );
 
     companion object {
         fun fromId(id: String): FacilityId = entries.first { it.id == id }
     }
 }
+
+enum class CookRecipeId(
+    val id: String,
+    val outputItem: ItemId,
+    val outputQty: Int,
+    val ingredients: Map<ItemId, Int>,
+    val minutes: Int,
+    val requiresStove: Boolean = true
+) {
+    CAMP_STEW(
+        id = "cook_camp_stew",
+        outputItem = ItemId.CAMP_STEW,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.PRODUCE to 1, ItemId.FISH to 1, ItemId.BERRIES to 1),
+        minutes = 15,
+        requiresStove = true
+    ),
+    SMOKED_FISH(
+        id = "cook_smoked_fish",
+        outputItem = ItemId.SMOKED_FISH,
+        outputQty = 2,
+        ingredients = mapOf(ItemId.FISH to 1, ItemId.LUMBER to 1),
+        minutes = 15,
+        requiresStove = true
+    ),
+    FIELD_BANDAGE(
+        id = "craft_bandage",
+        outputItem = ItemId.BANDAGE,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.HERBS to 2, ItemId.SCRAP to 1),
+        minutes = 10,
+        requiresStove = false
+    );
+}
+
+enum class CraftToolRecipe(
+    val tool: ItemId,
+    val materials: Map<ItemId, Int>,
+    val cashCost: Int,
+    val minutes: Int
+) {
+    FISHING_ROD(ItemId.FISHING_ROD, mapOf(ItemId.LUMBER to 2, ItemId.SCRAP to 2), 5, 20),
+    SNARE_TRAP(ItemId.SNARE_TRAP, mapOf(ItemId.SCRAP to 2, ItemId.LUMBER to 1), 4, 15),
+    RAINCOAT(ItemId.RAINCOAT, mapOf(ItemId.SCRAP to 3, ItemId.HERBS to 2), 10, 25),
+    IRON_AXE(ItemId.IRON_AXE, mapOf(ItemId.LUMBER to 2, ItemId.SCRAP to 4, ItemId.STONE to 2), 10, 30),
+    LANTERN(ItemId.LANTERN, mapOf(ItemId.SCRAP to 2, ItemId.COPPER_WIRE to 1, ItemId.BATTERY_CELL to 1), 8, 25);
+}
+
+data class DailyJobData(
+    val day: Int,
+    val item: ItemId,
+    val qty: Int,
+    val cashReward: Int,
+    val titleEn: String,
+    val titleId: String
+)
 
 enum class SkillId(val id: String, val displayName: String, val iconAsset: String) {
     STRENGTH("strength", "Strength", "runtime/ui/ic_strength_24.png"),
@@ -255,7 +624,8 @@ enum class SkillId(val id: String, val displayName: String, val iconAsset: Strin
 enum class NpcId(val id: String, val displayName: String, val role: String) {
     JUNE("june", "June Mercer", "Retired rail mechanic"),
     ELI("eli", "Eli Reed", "Quarry foreman"),
-    MAE("mae", "Mae Collins", "Market clerk and medic");
+    MAE("mae", "Mae Collins", "Market clerk and medic"),
+    SILAS("silas", "Silas Boone", "Wandering river trader");
 
     fun portraitAsset(expression: String): String =
         "runtime/portraits/portrait_${id}_${expression}_96x112.png"
@@ -274,7 +644,8 @@ enum class EventId(
     val repeatDays: Int,
     val openMinute: Int,
     val closeMinute: Int,
-    val markerAsset: String
+    val markerAsset: String,
+    val isValleyEvent: Boolean = false
 ) {
     LOW_WATER(
         id = "low_water",
@@ -308,6 +679,43 @@ enum class EventId(
         openMinute = 8 * 60,
         closeMinute = 16 * 60,
         markerAsset = "runtime/events/marker_market_run_32.png"
+    ),
+    // Chapter 2 Valley Events
+    TRADER_VISIT(
+        id = "trader_visit",
+        title = "River Trader",
+        announcement = "Silas Boone moored his skiff with copper wire, batteries, and rare gear.",
+        location = LocationId.MARKET,
+        startDay = 2,
+        repeatDays = 3,
+        openMinute = 13 * 60,
+        closeMinute = 18 * 60,
+        markerAsset = "runtime/events/marker_trader_visit_32.png",
+        isValleyEvent = true
+    ),
+    STORM_SURGE(
+        id = "storm_surge",
+        title = "Storm Driftwood",
+        announcement = "Heavy rain washed extra timber and herbs along Pine Ridge Woods.",
+        location = LocationId.WOODS,
+        startDay = 3,
+        repeatDays = 3,
+        openMinute = 7 * 60,
+        closeMinute = 17 * 60,
+        markerAsset = "runtime/events/marker_storm_surge_32.png",
+        isValleyEvent = true
+    ),
+    DAM_SURGE(
+        id = "dam_surge",
+        title = "Dam Inspection",
+        announcement = "Spillway sluice lowered at Old Hydro Dam — turbine bay accessible for Heavy Fuse!",
+        location = LocationId.DAM,
+        startDay = 1,
+        repeatDays = 3,
+        openMinute = 12 * 60,
+        closeMinute = 17 * 60,
+        markerAsset = "runtime/events/marker_dam_surge_32.png",
+        isValleyEvent = true
     );
 
     fun isScheduledDay(day: Int): Boolean =
@@ -324,7 +732,7 @@ enum class EventId(
 enum class HintId(val id: String, val text: String) {
     FIRST_ROUTE("first_route", "Tip: Walking costs time and stamina. Preview arrival times before leaving."),
     FIRST_OVERLOADED_PACK("first_overloaded_pack", "Tip: Your pack has a weight limit. Unload ordinary stock into your garage stash for free."),
-    FIRST_PROMISE("first_promise", "Tip: Residents remember kept and broken promises. Check deadlines in Character / Journal."),
+    FIRST_PROMISE("first_promise", "Tip: Residents remember kept and broken promises. Check deadlines in Missions."),
     FIRST_BUILD("first_build", "Tip: Base builds use materials from your garage stash and dollars from your wallet in one transaction.");
 
     companion object {
@@ -451,6 +859,8 @@ data class GameState(
     val visitedLocations: Set<LocationId> = setOf(LocationId.GARAGE),
     val health: Int = MAX_HEALTH,
     val stamina: Int = MAX_STAMINA,
+    val hunger: Int = MAX_HUNGER,
+    val weather: WeatherType = WeatherType.CLEAR,
     val cash: Int = 25,
     val xp: Int = 0,
     val level: Int = 1,
@@ -468,6 +878,7 @@ data class GameState(
         ItemId.SEED_PACKET to 1
     ),
     val questStash: Set<ItemId> = emptySet(),
+    val craftedTools: Set<ItemId> = emptySet(),
     val facilities: Set<FacilityId> = emptySet(),
     val garden: GardenPlotState = GardenPlotState(),
     val harvestCount: Int = 0,
@@ -475,6 +886,25 @@ data class GameState(
     val footbridgeStone: Int = 0,
     val footbridgeScrap: Int = 0,
     val footbridgeCash: Int = 0,
+    // Chapter 2: Old Hydro Dam community restoration batches
+    val damFuse: Int = 0,
+    val damCopper: Int = 0,
+    val damBattery: Int = 0,
+    val damScrap: Int = 0,
+    val damCash: Int = 0,
+    // Chapter 2: Woods snare, Rain Barrel, daily caps & Silas questline
+    val snareSetDay: Int = 0,
+    val snareReady: Boolean = false,
+    val rainBarrelFilled: Boolean = false,
+    val rainBarrelUsedDay: Int = 0,
+    val woodsForagedDay: Int = 0,
+    val woodsForageCount: Int = 0,
+    val damSalvagedDay: Int = 0,
+    val damSalvageCount: Int = 0,
+    val fishedDay: Int = 0,
+    val fishCountToday: Int = 0,
+    val dailyJobCompletedDay: Int = 0,
+    val silasQuestStage: Int = 0,
     val restedCharges: Int = 0,
     val wellFedUntilAbsMin: Int = 0,
     val soakedUntilAbsMin: Int = 0,
@@ -482,7 +912,8 @@ data class GameState(
     val npcTrust: Map<NpcId, Int> = mapOf(
         NpcId.JUNE to 0,
         NpcId.ELI to 0,
-        NpcId.MAE to 0
+        NpcId.MAE to 0,
+        NpcId.SILAS to 0
     ),
     val flags: Set<String> = emptySet(),
     val cartLoanActiveDay: Int? = null,
@@ -514,12 +945,13 @@ data class GameState(
     val lastSeenAppVersionCode: Int = 0
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
         const val MAX_HEALTH = 100
         const val MAX_STAMINA = 60
+        const val MAX_HUNGER = 100
         const val BASE_STASH_CAPACITY = 40
         const val SHELVES_BONUS_CAPACITY = 40
-        const val MAX_LEVEL = 5
+        const val MAX_LEVEL = 6
         const val XP_PER_LEVEL = 100
         const val MAX_SKILL_RANK = 3
         const val MIN_TRUST = -2

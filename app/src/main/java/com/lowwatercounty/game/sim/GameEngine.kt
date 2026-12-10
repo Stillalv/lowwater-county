@@ -4,13 +4,19 @@ object GameEngine {
 
     fun listenToRadio(state: GameState): ActionOutcome {
         val ev = GameRules.activeEvent(state)
+        val valleyEv = GameRules.activeValleyEvent(state)
+        val weatherNote = L10n.t(
+            "Weather: ${L10n.weatherName(state.weather)}.",
+            "Cuaca: ${L10n.weatherName(state.weather)}."
+        )
+        val valleyNote = if (valleyEv != null) " ${valleyEv.title} (${L10n.shortLocName(valleyEv.location)}): ${valleyEv.announcement}" else ""
         val radioMsg = when (ev) {
-            EventId.LOW_WATER -> "Radio report: ${ev.announcement} Head to Lowwater Rail Yard before noon."
-            EventId.QUARRY_CALL -> "Radio report: ${ev.announcement}"
-            EventId.MARKET_RUN -> "Radio report: ${ev.announcement}"
-            null -> {
+            EventId.LOW_WATER -> "Radio report: ${ev.announcement} Head to Lowwater Rail Yard before noon. $weatherNote$valleyNote"
+            EventId.QUARRY_CALL -> "Radio report: ${ev.announcement} $weatherNote$valleyNote"
+            EventId.MARKET_RUN -> "Radio report: ${ev.announcement} $weatherNote$valleyNote"
+            else -> {
                 val nextEvent = nextScheduledEventSummary(state)
-                "Radio static clears: All county roads are passable. $nextEvent"
+                "Radio static clears: All county roads are passable. $weatherNote $nextEvent$valleyNote"
             }
         }
         val next = state.copy(
@@ -148,16 +154,23 @@ object GameEngine {
             (GameClock.MINUTES_PER_DAY - state.minuteOfDay) + GameClock.DAWN_MINUTE
         }
 
+        val hasSolar = FacilityId.SOLAR_LAMP in state.facilities
+        val hpGain = if (hasSolar) 30 else 20
+        val restedCnt = if (hasSolar) 3 else 2
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
-            health = (state.health + 20).coerceAtMost(GameState.MAX_HEALTH),
+            health = (state.health + hpGain).coerceAtMost(GameState.MAX_HEALTH),
             stamina = GameState.MAX_STAMINA,
-            restedCharges = 2,
+            hunger = (state.hunger - 10).coerceAtLeast(0),
+            restedCharges = restedCnt,
             soakedUntilAbsMin = 0,
             bruised = false
         )
-        next = advanceTime(next, minutesToNextDawn)
-        val msg = "Slept until ${GameClock.formatDayTime(next.day, next.minuteOfDay)}. Full stamina, ${next.health} HP, Rested (2 uses)."
+        next = advanceTime(next, minutesToNextDawn, drainHunger = false)
+        val msg = L10n.t(
+            "Slept until ${GameClock.formatDayTime(next.day, next.minuteOfDay)}. Full stamina, ${next.health} HP, Rested ($restedCnt uses).",
+            "Tidur sampai ${GameClock.formatDayTime(next.day, next.minuteOfDay)}. Stamina penuh, ${next.health} HP, Rested ($restedCnt×)."
+        )
         next = next.copy(journalEntries = prependJournal(next, msg))
         return ActionOutcome(
             state = next,
@@ -167,36 +180,110 @@ object GameEngine {
         )
     }
 
-    fun eatRation(state: GameState): ActionOutcome {
-        val packQty = state.pack[ItemId.RATION] ?: 0
-        val stashQty = if (state.location == LocationId.GARAGE) (state.stash[ItemId.RATION] ?: 0) else 0
+    fun eatRation(state: GameState): ActionOutcome = eatItem(state, ItemId.RATION)
+
+    fun eatItem(state: GameState, item: ItemId): ActionOutcome {
+        if (!item.isEdible) {
+            return fail(state, L10n.t("${item.displayName} is not edible. No time passed.", "${L10n.itemName(item)} tidak bisa dimakan."))
+        }
+        val packQty = state.pack[item] ?: 0
+        val stashQty = if (state.location == LocationId.GARAGE) (state.stash[item] ?: 0) else 0
         if (packQty <= 0 && stashQty <= 0) {
             return fail(
                 state,
-                "No Ration available. Buy one at Bell's Market for $3 or trade 1 Produce. No time passed."
+                L10n.t(
+                    "No ${item.displayName} available. Buy food at Bell's Market or cook/forage first. No time passed.",
+                    "Tidak punya ${L10n.itemName(item)}. Beli di Bell's Market, masak, atau cari beri di hutan."
+                )
             )
         }
         val newPack = state.pack.toMutableMap()
         val newStash = state.stash.toMutableMap()
-        if (packQty > 0) {
-            removeFromMap(newPack, ItemId.RATION, 1)
-        } else {
-            removeFromMap(newStash, ItemId.RATION, 1)
-        }
+        if (packQty > 0) removeFromMap(newPack, item, 1) else removeFromMap(newStash, item, 1)
 
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
             pack = newPack,
             stash = newStash,
-            stamina = (state.stamina + 15).coerceAtMost(GameState.MAX_STAMINA)
+            hunger = (state.hunger + item.hungerRestore).coerceAtMost(GameState.MAX_HUNGER),
+            stamina = (state.stamina + item.staminaRestore).coerceAtMost(GameState.MAX_STAMINA),
+            health = (state.health + item.healthRestore).coerceAtMost(GameState.MAX_HEALTH)
         )
-        next = advanceTime(next, 5)
-        val wellFedUntil = GameRules.nowAbsMin(next) + 120
-        next = next.copy(wellFedUntilAbsMin = wellFedUntil)
+        next = advanceTime(next, 5, drainHunger = false)
+        if (item.wellFedMinutes > 0) {
+            val wellFedUntil = GameRules.nowAbsMin(next) + item.wellFedMinutes
+            next = next.copy(wellFedUntilAbsMin = maxOf(next.wellFedUntilAbsMin, wellFedUntil))
+        }
+        val buffText = if (item.wellFedMinutes > 0) " Well Fed (${item.wellFedMinutes}m)." else ""
+        val hpText = if (item.healthRestore > 0) " +${item.healthRestore} HP." else ""
+        val msg = L10n.t(
+            "Ate 1 ${item.displayName} (5 min). Hunger ${next.hunger}%, Stamina ${next.stamina}/${GameState.MAX_STAMINA}.$hpText$buffText",
+            "Makan 1 ${L10n.itemName(item)} (5 mnt). Lapar ${next.hunger}%, Stamina ${next.stamina}/${GameState.MAX_STAMINA}.$hpText$buffText"
+        )
+        return ActionOutcome(state = next, success = true, message = msg, sfxCue = SfxCue.UI_CONFIRM)
+    }
+
+    fun useBandage(state: GameState): ActionOutcome {
+        val packQty = state.pack[ItemId.BANDAGE] ?: 0
+        val stashQty = if (state.location == LocationId.GARAGE) (state.stash[ItemId.BANDAGE] ?: 0) else 0
+        if (packQty <= 0 && stashQty <= 0) {
+            return fail(
+                state,
+                L10n.t(
+                    "No Field Bandage available. Craft from 2 Herbs + 1 Scrap or buy at Bell's Market ($6).",
+                    "Tidak punya Perban Lapangan. Buat dari 2 Herbal + 1 Besi atau beli di Market ($6)."
+                )
+            )
+        }
+        if (state.health >= GameState.MAX_HEALTH && !state.bruised) {
+            return fail(state, L10n.t("You are already at full health. No time passed.", "HP kamu sudah penuh."))
+        }
+        val newPack = state.pack.toMutableMap()
+        val newStash = state.stash.toMutableMap()
+        if (packQty > 0) removeFromMap(newPack, ItemId.BANDAGE, 1) else removeFromMap(newStash, ItemId.BANDAGE, 1)
+
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            pack = newPack,
+            stash = newStash,
+            health = (state.health + ItemId.BANDAGE.healthRestore).coerceAtMost(GameState.MAX_HEALTH),
+            bruised = false
+        )
         return ActionOutcome(
             state = next,
             success = true,
-            message = "Ate 1 Ration (5 min). Stamina ${next.stamina}/${GameState.MAX_STAMINA}. Well Fed for 120 min.",
+            message = L10n.t(
+                "Used Field Bandage (+30 HP, Bruised cleared). Health ${next.health}/100.",
+                "Memakai Perban Lapangan (+30 HP, memar sembuh). HP ${next.health}/100."
+            ),
+            sfxCue = SfxCue.UI_CONFIRM
+        )
+    }
+
+    fun drinkRainBarrel(state: GameState): ActionOutcome {
+        if (state.location != LocationId.GARAGE) {
+            return fail(state, L10n.t("Use the Rain Barrel at Mercer Garage.", "Gunakan Tong Air Hujan di Mercer Garage."))
+        }
+        if (FacilityId.RAIN_BARREL !in state.facilities) {
+            return fail(state, L10n.t("Build the Rain Barrel at Mercer Garage first.", "Bangun Tong Air Hujan dulu di garasi."))
+        }
+        if (!state.rainBarrelFilled || state.rainBarrelUsedDay == state.day) {
+            return fail(state, L10n.t("Rain Barrel is empty until the next Rain day.", "Tong air kosong sampai hari hujan berikutnya."))
+        }
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            hunger = (state.hunger + 15).coerceAtMost(GameState.MAX_HUNGER),
+            stamina = (state.stamina + 10).coerceAtMost(GameState.MAX_STAMINA),
+            rainBarrelUsedDay = state.day
+        )
+        next = advanceTime(next, 5, drainHunger = false)
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = L10n.t(
+                "Drank cool rainwater (5 min). +15 Hunger, +10 Stamina.",
+                "Minum air hujan segar (5 mnt). +15 Lapar, +10 Stamina."
+            ),
             sfxCue = SfxCue.UI_CONFIRM
         )
     }
@@ -218,6 +305,10 @@ object GameEngine {
         if (item == ItemId.PUMP_BEARING && !GameRules.isPumpRepaired(state) && ItemId.PUMP_BEARING !in newQuestStash) {
             removeFromMap(newPack, item, 1)
             newQuestStash.add(ItemId.PUMP_BEARING)
+            remainingToStore -= 1
+        } else if (item == ItemId.TURBINE_FUSE && !GameRules.isDamPowered(state) && ItemId.TURBINE_FUSE !in newQuestStash) {
+            removeFromMap(newPack, item, 1)
+            newQuestStash.add(ItemId.TURBINE_FUSE)
             remainingToStore -= 1
         }
 
@@ -258,7 +349,9 @@ object GameEngine {
         var movedCount = 0
         for ((item, qty) in state.pack.toList()) {
             var remaining = qty
-            if (item == ItemId.PUMP_BEARING && !GameRules.isPumpRepaired(current) && ItemId.PUMP_BEARING !in current.questStash) {
+            if ((item == ItemId.PUMP_BEARING && !GameRules.isPumpRepaired(current) && ItemId.PUMP_BEARING !in current.questStash) ||
+                (item == ItemId.TURBINE_FUSE && !GameRules.isDamPowered(current) && ItemId.TURBINE_FUSE !in current.questStash)
+            ) {
                 val res = unloadToStash(current, item, 1)
                 if (res.success) {
                     current = res.state
@@ -389,6 +482,9 @@ object GameEngine {
         if (facility == FacilityId.COUNTY_FOOTBRIDGE) {
             return completeFootbridge(state)
         }
+        if (facility == FacilityId.HYDRO_DAM) {
+            return completeHydroDam(state)
+        }
         if (state.location != LocationId.GARAGE) {
             return fail(state, "Build garage facilities while at Mercer Garage. No time passed.")
         }
@@ -397,7 +493,7 @@ object GameEngine {
         }
 
         // Prerequisites
-        if ((facility == FacilityId.IRRIGATION_PUMP || facility == FacilityId.FIELD_CART) &&
+        if ((facility == FacilityId.IRRIGATION_PUMP || facility == FacilityId.FIELD_CART || facility == FacilityId.SOLAR_LAMP) &&
             FacilityId.WORKBENCH !in state.facilities
         ) {
             return fail(state, "Requires Workbench. Build Workbench at Mercer Garage first. No time passed.")
@@ -640,21 +736,23 @@ object GameEngine {
                 "Needs $staminaCost stamina (have ${state.stamina}). Eat a ration or return to Mercer Garage to rest. No time passed."
             )
         }
-        if (!GameRules.canFitInPack(state, material, 2)) {
-            val reason = GameRules.packFitFailureReason(state, material, 2)
+        val targetYield = if (material == ItemId.LUMBER && GameRules.hasTool(state, ItemId.IRON_AXE)) 3 else 2
+        val actualYield = if (targetYield == 3 && GameRules.canFitInPack(state, material, 3)) 3 else 2
+        if (!GameRules.canFitInPack(state, material, actualYield)) {
+            val reason = GameRules.packFitFailureReason(state, material, actualYield)
                 ?: "Pack limit reached."
             val hint = if (HintId.FIRST_OVERLOADED_PACK !in state.dismissedHints) HintId.FIRST_OVERLOADED_PACK else null
             return ActionOutcome(
                 state = state,
                 success = false,
-                message = "Cannot carry 2 ${material.displayName}: $reason Unload at Mercer Garage or borrow Eli's cart. No time passed.",
+                message = "Cannot carry $actualYield ${material.displayName}: $reason Unload at Mercer Garage or borrow Eli's cart. No time passed.",
                 sfxCue = SfxCue.WARNING,
                 hint = hint
             )
         }
 
         val newPack = state.pack.toMutableMap()
-        addToMap(newPack, material, 2)
+        addToMap(newPack, material, actualYield)
         val newRested = if (state.restedCharges > 0) state.restedCharges - 1 else 0
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
@@ -666,7 +764,7 @@ object GameEngine {
         return ActionOutcome(
             state = next,
             success = true,
-            message = "Gathered 2 ${material.displayName} (30 min, $staminaCost stamina).",
+            message = "Gathered $actualYield ${material.displayName} (30 min, $staminaCost stamina).",
             sfxCue = SfxCue.LOOT_PICKUP,
             subtitleCue = "Item collected."
         )
@@ -890,7 +988,7 @@ object GameEngine {
         val finishMinute = state.minuteOfDay + 15
         val newRested = if (state.restedCharges > 0) state.restedCharges - 1 else 0
 
-        // Crossing noon deadline while searching -> Soaked and no boxcar loot!
+        // Crossing noon deadline while searching -> Soaked (unless wearing Raincoat!) and no boxcar loot!
         if (finishMinute > EventId.LOW_WATER.closeMinute) {
             var next = state.copy(
                 lastActionId = state.lastActionId + 1,
@@ -899,18 +997,24 @@ object GameEngine {
                 boxcarSearchedDay = state.day
             )
             next = advanceTime(next, 15)
-            val soakedUntil = GameRules.nowAbsMin(next) + 90
+            val shielded = GameRules.hasRainProtection(next)
+            val soakedUntil = if (shielded) next.soakedUntilAbsMin else GameRules.nowAbsMin(next) + 90
             next = next.copy(
                 soakedUntilAbsMin = soakedUntil,
                 journalEntries = prependJournal(
                     next,
-                    "Water surged into the blue boxcar past noon. Got Soaked (90 min) with no boxcar loot."
+                    if (shielded) "Water surged into the blue boxcar past noon, but your Raincoat kept you dry. No boxcar loot."
+                    else "Water surged into the blue boxcar past noon. Got Soaked (90 min) with no boxcar loot."
                 )
             )
             return ActionOutcome(
                 state = next,
                 success = true,
-                message = "Water rose past noon before you could finish! You escaped safely, Soaked for 90 min, with no boxcar loot.",
+                message = if (shielded) {
+                    "Water rose past noon before you could finish! Your Raincoat kept you dry, but no boxcar loot."
+                } else {
+                    "Water rose past noon before you could finish! You escaped safely, Soaked for 90 min, with no boxcar loot."
+                },
                 sfxCue = SfxCue.WATER_RISE,
                 subtitleCue = "Water is rising."
             )
@@ -1728,8 +1832,758 @@ object GameEngine {
                 sfxCue = SfxCue.UI_CONFIRM
             )
 
+            // --- Silas Boone (Wandering River Trader) Questline & Trades ---
+            "silas.quest1.accept" -> {
+                val promise = ActivePromise(
+                    id = "silas_fish_quest",
+                    npcId = NpcId.SILAS,
+                    title = L10n.t("Silas: Catch 2 River Catfish", "Silas: Tangkap 2 Ikan Sungai"),
+                    terms = L10n.t(
+                        "Craft a Fishing Rod, catch 2 River Catfish, and deliver to Silas for 2 Copper Wire + $10.",
+                        "Buat Alat Pancing, tangkap 2 Ikan Sungai, serahkan ke Silas untuk 2 Kabel Tembaga + $10."
+                    ),
+                    deadlineDay = state.day + 10,
+                    deadlineMinute = 18 * 60,
+                    destination = GameRules.npcLocation(state, NpcId.SILAS)
+                )
+                val next = state.copy(
+                    lastActionId = state.lastActionId + 1,
+                    silasQuestStage = 1,
+                    activePromises = upsertPromise(state.activePromises, promise),
+                    journalEntries = prependJournal(state, "Accepted Silas Boone's trade: deliver 2 River Catfish for 2 Copper Wire + $10.")
+                )
+                ActionOutcome(
+                    state = next,
+                    success = true,
+                    message = L10n.t(
+                        "Silas's Mission started! Bring 2 River Catfish for 2 Copper Wire + $10.",
+                        "Misi Silas dimulai! Bawakan 2 Ikan Sungai untuk 2 Kabel Tembaga + $10."
+                    ),
+                    sfxCue = SfxCue.UI_CONFIRM
+                )
+            }
+
+            "silas.quest1.deliver" -> {
+                val fish = state.pack[ItemId.FISH] ?: 0
+                if (fish < 2) {
+                    return fail(state, L10n.t("Carry 2 River Catfish in your pack first.", "Bawa 2 Ikan Sungai di tasmu dulu."))
+                }
+                val newPack = state.pack.toMutableMap()
+                val newStash = state.stash.toMutableMap()
+                removeFromMap(newPack, ItemId.FISH, 2)
+                val temp = state.copy(pack = newPack)
+                val fitCopper = GameRules.maxQuantityFitInPack(temp, ItemId.COPPER_WIRE, 2)
+                if (fitCopper > 0) addToMap(newPack, ItemId.COPPER_WIRE, fitCopper)
+                if (fitCopper < 2) addToMap(newStash, ItemId.COPPER_WIRE, 2 - fitCopper)
+
+                val nextPromise = ActivePromise(
+                    id = "silas_herb_quest",
+                    npcId = NpcId.SILAS,
+                    title = L10n.t("Silas: Gather 2 Medicinal Herbs", "Silas: Cari 2 Herbal Obat"),
+                    terms = L10n.t(
+                        "Forage 2 Medicinal Herbs in Pine Ridge Woods and deliver to Silas for 2 Battery Cells + 1 Hot Camp Stew.",
+                        "Cari 2 Herbal Obat di Hutan Pine Ridge, serahkan ke Silas untuk 2 Sel Baterai + 1 Sup Hangat."
+                    ),
+                    deadlineDay = state.day + 12,
+                    deadlineMinute = 18 * 60,
+                    destination = GameRules.npcLocation(state, NpcId.SILAS)
+                )
+                var next = state.copy(
+                    lastActionId = state.lastActionId + 1,
+                    pack = newPack,
+                    stash = newStash,
+                    cash = state.cash + 10,
+                    silasQuestStage = 2,
+                    activePromises = upsertPromise(state.activePromises, nextPromise)
+                )
+                next = resolvePromiseTrustOnce(next, "silas_fish_quest", NpcId.SILAS, kept = true)
+                val (afterXp, xp, lvl) = awardXpOnce(next, "silas_quest_1", 25)
+                next = afterXp.copy(journalEntries = prependJournal(afterXp, "Delivered 2 River Catfish to Silas! Received 2 Copper Wire & $10."))
+                ActionOutcome(
+                    state = next,
+                    success = true,
+                    message = L10n.t(
+                        "Delivered 2 Fish to Silas! Received 2 Copper Wire, $10 & Silas Trust +1.",
+                        "2 Ikan diserahkan ke Silas! Dapat 2 Kabel Tembaga, $10 & Trust Silas +1."
+                    ),
+                    sfxCue = SfxCue.LOOT_PICKUP,
+                    xpGained = xp,
+                    leveledUp = lvl
+                )
+            }
+
+            "silas.quest2.deliver" -> {
+                val herbs = state.pack[ItemId.HERBS] ?: 0
+                if (herbs < 2) {
+                    return fail(state, L10n.t("Carry 2 Medicinal Herbs in your pack first.", "Bawa 2 Herbal Obat di tasmu dulu."))
+                }
+                val newPack = state.pack.toMutableMap()
+                val newStash = state.stash.toMutableMap()
+                removeFromMap(newPack, ItemId.HERBS, 2)
+                var temp = state.copy(pack = newPack)
+                val fitBat = GameRules.maxQuantityFitInPack(temp, ItemId.BATTERY_CELL, 2)
+                if (fitBat > 0) addToMap(newPack, ItemId.BATTERY_CELL, fitBat)
+                if (fitBat < 2) addToMap(newStash, ItemId.BATTERY_CELL, 2 - fitBat)
+                temp = temp.copy(pack = newPack)
+                if (GameRules.canFitInPack(temp, ItemId.CAMP_STEW, 1)) {
+                    addToMap(newPack, ItemId.CAMP_STEW, 1)
+                } else {
+                    addToMap(newStash, ItemId.CAMP_STEW, 1)
+                }
+                var next = state.copy(
+                    lastActionId = state.lastActionId + 1,
+                    pack = newPack,
+                    stash = newStash,
+                    silasQuestStage = 3
+                )
+                next = resolvePromiseTrustOnce(next, "silas_herb_quest", NpcId.SILAS, kept = true)
+                val (afterXp, xp, lvl) = awardXpOnce(next, "silas_quest_2", 30)
+                next = afterXp.copy(journalEntries = prependJournal(afterXp, "Delivered 2 Medicinal Herbs to Silas! Received 2 Battery Cells & 1 Hot Camp Stew."))
+                val stashNote = if (fitBat < 2 || (newPack[ItemId.CAMP_STEW] ?: 0) == 0) {
+                    L10n.t(" Extra rewards sent to Garage Stash.", " Sisa hadiah dikirim ke Gudang Garasi.")
+                } else ""
+                ActionOutcome(
+                    state = next,
+                    success = true,
+                    message = L10n.t(
+                        "Delivered 2 Herbs to Silas! Received 2 Battery Cells, 1 Hot Camp Stew & Trust +1.$stashNote",
+                        "2 Herbal diserahkan! Dapat 2 Sel Baterai, 1 Sup Hangat & Trust Silas +1.$stashNote"
+                    ),
+                    sfxCue = SfxCue.LOOT_PICKUP,
+                    xpGained = xp,
+                    leveledUp = lvl
+                )
+            }
+
+            "silas.trade.fish_copper" -> {
+                val fish = state.pack[ItemId.FISH] ?: 0
+                if (fish < 2) return fail(state, L10n.t("Needs 2 River Catfish in pack.", "Butuh 2 Ikan Sungai di tas."))
+                val newPack = state.pack.toMutableMap()
+                removeFromMap(newPack, ItemId.FISH, 2)
+                addToMap(newPack, ItemId.COPPER_WIRE, 2)
+                val next = state.copy(lastActionId = state.lastActionId + 1, pack = newPack)
+                ActionOutcome(
+                    state = next,
+                    success = true,
+                    message = L10n.t("Traded 2 River Catfish for 2 Copper Wire.", "Menukar 2 Ikan Sungai → 2 Kabel Tembaga."),
+                    sfxCue = SfxCue.LOOT_PICKUP
+                )
+            }
+
+            "silas.buy.copper" -> buyFromSilas(state, ItemId.COPPER_WIRE, 6)
+            "silas.buy.battery" -> buyFromSilas(state, ItemId.BATTERY_CELL, 8)
+            "silas.buy.fuse" -> buyFromSilas(state, ItemId.TURBINE_FUSE, 18)
+
             else -> ActionOutcome(state = state, success = true, message = "", sfxCue = SfxCue.UI_CONFIRM)
         }
+    }
+
+    private fun buyFromSilas(state: GameState, item: ItemId, price: Int): ActionOutcome {
+        if (state.cash < price) {
+            return fail(state, L10n.t("Needs $$price (you have $${state.cash}). No time passed.", "Butuh $$price (uangmu $${state.cash})."))
+        }
+        if (!GameRules.canFitInPack(state, item, 1)) {
+            val reason = GameRules.packFitFailureReason(state, item, 1) ?: "Pack is full."
+            return fail(state, "$reason No time passed.")
+        }
+        val newPack = state.pack.toMutableMap()
+        addToMap(newPack, item, 1)
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            cash = state.cash - price,
+            pack = newPack
+        )
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = L10n.t("Bought 1 ${item.displayName} from Silas for $$price.", "Beli 1 ${L10n.itemName(item)} dari Silas seharga $$price."),
+            sfxCue = SfxCue.LOOT_PICKUP
+        )
+    }
+
+    // --- Chapter 2: Cooking, Crafting, Woods, Fishing, Old Hydro Dam & Daily Jobs ---
+
+    fun cookRecipe(state: GameState, recipe: CookRecipeId): ActionOutcome {
+        if (state.location != LocationId.GARAGE) {
+            return fail(state, L10n.t("Cook and craft supplies at Mercer Garage.", "Masak dan buat perlengkapan di Mercer Garage."))
+        }
+        if (recipe.requiresStove && FacilityId.CAMP_STOVE !in state.facilities) {
+            return fail(state, L10n.t("Requires Camp Stove. Build Camp Stove (2 Stone, 3 Scrap, $10) first.", "Butuh Kompor Kayu. Bangun Kompor Kayu dulu di tab Bangun."))
+        }
+        if (!recipe.requiresStove && FacilityId.CAMP_STOVE !in state.facilities && FacilityId.WORKBENCH !in state.facilities) {
+            return fail(state, L10n.t("Requires Workbench or Camp Stove at Mercer Garage.", "Butuh Meja Kerja atau Kompor Kayu di garasi."))
+        }
+        // Check ingredients across Stash + Pack
+        for ((ing, req) in recipe.ingredients) {
+            val owned = GameRules.totalOwnedStock(state, ing)
+            if (owned < req) {
+                return fail(
+                    state,
+                    L10n.t(
+                        "Needs $req ${ing.displayName} (have $owned). ${ing.sourceHint}",
+                        "Butuh $req ${L10n.itemName(ing)} (punya $owned). ${L10n.itemSource(ing)}"
+                    )
+                )
+            }
+        }
+        val newStash = state.stash.toMutableMap()
+        val newPack = state.pack.toMutableMap()
+        for ((ing, req) in recipe.ingredients) {
+            var rem = req
+            val fromStash = minOf(newStash[ing] ?: 0, rem)
+            if (fromStash > 0) {
+                removeFromMap(newStash, ing, fromStash)
+                rem -= fromStash
+            }
+            if (rem > 0) removeFromMap(newPack, ing, rem)
+        }
+
+        // Put output in Pack if it fits, else Stash
+        val tempState = state.copy(pack = newPack, stash = newStash)
+        if (GameRules.canFitInPack(tempState, recipe.outputItem, recipe.outputQty)) {
+            addToMap(newPack, recipe.outputItem, recipe.outputQty)
+        } else if (GameRules.stashLimit(tempState) - GameRules.stashOrdinaryCount(tempState) >= recipe.outputQty) {
+            addToMap(newStash, recipe.outputItem, recipe.outputQty)
+        } else {
+            return fail(state, L10n.t("Both Pack and Stash are full. Make room first.", "Tas dan Gudang penuh. Kosongkan sedikit ruang dulu."))
+        }
+
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            pack = newPack,
+            stash = newStash
+        )
+        next = advanceTime(next, recipe.minutes)
+        val (afterXp, xp, lvl) = awardXpOnce(next, "first_${recipe.id}", 15)
+        next = afterXp
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = L10n.t(
+                "Prepared ${recipe.outputQty}× ${recipe.outputItem.displayName} (${recipe.minutes} min)!",
+                "Berhasil membuat ${recipe.outputQty}× ${L10n.itemName(recipe.outputItem)} (${recipe.minutes} mnt)!"
+            ),
+            sfxCue = SfxCue.BUILD_COMPLETE,
+            xpGained = xp,
+            leveledUp = lvl
+        )
+    }
+
+    fun craftTool(state: GameState, recipe: CraftToolRecipe): ActionOutcome {
+        if (state.location != LocationId.GARAGE) {
+            return fail(state, L10n.t("Craft tools at Mercer Garage Workbench.", "Craft alat di Meja Kerja Mercer Garage."))
+        }
+        if (FacilityId.WORKBENCH !in state.facilities) {
+            return fail(state, L10n.t("Requires Workbench at Mercer Garage first.", "Bangun Meja Kerja dulu di Mercer Garage."))
+        }
+        if (recipe.tool in state.craftedTools) {
+            return fail(state, L10n.t("${recipe.tool.displayName} is already crafted and equipped.", "${L10n.itemName(recipe.tool)} sudah dibuat dan terpasang."))
+        }
+        if (state.cash < recipe.cashCost) {
+            return fail(state, L10n.t("Needs $${recipe.cashCost} (have $${state.cash}).", "Butuh $${recipe.cashCost} (uangmu $${state.cash})."))
+        }
+        for ((mat, req) in recipe.materials) {
+            val owned = GameRules.totalOwnedStock(state, mat)
+            if (owned < req) {
+                return fail(
+                    state,
+                    L10n.t(
+                        "Needs $req ${mat.displayName} (have $owned). ${mat.sourceHint}",
+                        "Butuh $req ${L10n.itemName(mat)} (punya $owned). ${L10n.itemSource(mat)}"
+                    )
+                )
+            }
+        }
+        val newStash = state.stash.toMutableMap()
+        val newPack = state.pack.toMutableMap()
+        for ((mat, req) in recipe.materials) {
+            var rem = req
+            val fromStash = minOf(newStash[mat] ?: 0, rem)
+            if (fromStash > 0) {
+                removeFromMap(newStash, mat, fromStash)
+                rem -= fromStash
+            }
+            if (rem > 0) removeFromMap(newPack, mat, rem)
+        }
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            cash = state.cash - recipe.cashCost,
+            pack = newPack,
+            stash = newStash,
+            craftedTools = state.craftedTools + recipe.tool
+        )
+        next = advanceTime(next, recipe.minutes)
+        val (afterXp, xp, lvl) = awardXpOnce(next, "craft_${recipe.tool.id}", 20)
+        next = afterXp
+        val msg = L10n.t(
+            "Crafted & equipped ${recipe.tool.displayName} (${recipe.minutes} min, $${recipe.cashCost})! 0 lb Gear slot.",
+            "Berhasil membuat & memasang ${L10n.itemName(recipe.tool)} (${recipe.minutes} mnt, $${recipe.cashCost})! Slot Alat 0 lb."
+        )
+        next = next.copy(journalEntries = prependJournal(next, msg))
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = msg,
+            sfxCue = SfxCue.BUILD_COMPLETE,
+            xpGained = xp,
+            leveledUp = lvl
+        )
+    }
+
+    fun chopWoodsTimber(state: GameState): ActionOutcome {
+        if (state.location != LocationId.WOODS) {
+            return fail(state, L10n.t("Chop timber in Pine Ridge Woods.", "Tebang kayu di Hutan Pine Ridge."))
+        }
+        val cost = GameRules.chopStaminaCost(state)
+        if (state.stamina < cost) {
+            return fail(state, L10n.t("Needs $cost stamina (have ${state.stamina}). Eat food or rest.", "Butuh $cost stamina (punya ${state.stamina}). Makan atau istirahat dulu."))
+        }
+        var yieldQty = 3
+        if (GameRules.hasTool(state, ItemId.IRON_AXE)) yieldQty += 1
+        if (GameRules.isStormSurgeActive(state)) yieldQty += 1
+        val fitQty = GameRules.maxQuantityFitInPack(state, ItemId.LUMBER, yieldQty)
+        if (fitQty <= 0) {
+            val reason = GameRules.packFitFailureReason(state, ItemId.LUMBER, 1) ?: "Pack is full."
+            return fail(state, "$reason No time passed.")
+        }
+
+        val newPack = state.pack.toMutableMap()
+        addToMap(newPack, ItemId.LUMBER, fitQty)
+        val newRested = if (state.restedCharges > 0) state.restedCharges - 1 else 0
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            stamina = (state.stamina - cost).coerceAtLeast(0),
+            restedCharges = newRested,
+            pack = newPack
+        )
+        next = advanceTime(next, 30)
+        if (state.weather == WeatherType.RAIN && !GameRules.hasRainProtection(next)) {
+            next = next.copy(soakedUntilAbsMin = maxOf(next.soakedUntilAbsMin, GameRules.nowAbsMin(next) + 60))
+        }
+        val rainNote = if (state.weather == WeatherType.RAIN && !GameRules.hasRainProtection(next)) {
+            L10n.t(" Rain made you Soaked (craft Raincoat!).", " Hujan membuatmu Basah (buat Jas Hujan!).")
+        } else ""
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = L10n.t(
+                "Chopped $fitQty Lumber in Pine Ridge Woods (30 min, $cost stam).$rainNote",
+                "Menebang $fitQty Kayu di Hutan Pine Ridge (30 mnt, $cost stam).$rainNote"
+            ),
+            sfxCue = SfxCue.LOOT_PICKUP,
+            subtitleCue = "Item collected."
+        )
+    }
+
+    fun forageWoods(state: GameState): ActionOutcome {
+        if (state.location != LocationId.WOODS) {
+            return fail(state, L10n.t("Forage in Pine Ridge Woods.", "Cari bahan di Hutan Pine Ridge."))
+        }
+        val countToday = if (state.woodsForagedDay == state.day) state.woodsForageCount else 0
+        if (countToday >= 3) {
+            return fail(state, L10n.t("Woods trails already foraged 3 times today. Refreshes tomorrow.", "Hutan sudah dijelajahi 3× hari ini. Segar lagi besok."))
+        }
+        val cost = GameRules.forageStaminaCost(state)
+        if (state.stamina < cost) {
+            return fail(state, L10n.t("Needs $cost stamina (have ${state.stamina}). Eat food or rest.", "Butuh $cost stamina (punya ${state.stamina})."))
+        }
+
+        val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 613L + countToday * 29L + 5L)
+        val bonusFog = if (state.weather == WeatherType.FOG || GameRules.isStormSurgeActive(state)) 1 else 0
+        val found: Map<ItemId, Int> = when {
+            roll < 45 -> mapOf(ItemId.BERRIES to (2 + bonusFog))
+            roll < 82 -> mapOf(ItemId.HERBS to (1 + bonusFog), ItemId.BERRIES to 1)
+            else -> mapOf(ItemId.HERBS to (1 + bonusFog), ItemId.SEED_PACKET to 1)
+        }
+
+        val newPack = state.pack.toMutableMap()
+        val added = linkedMapOf<ItemId, Int>()
+        var temp = state
+        for ((item, qty) in found) {
+            val fit = GameRules.maxQuantityFitInPack(temp, item, qty)
+            if (fit > 0) {
+                addToMap(newPack, item, fit)
+                added[item] = fit
+                temp = temp.copy(pack = newPack)
+            }
+        }
+        if (added.isEmpty()) {
+            return fail(state, L10n.t("Pack is full — free weight or slots before foraging. No time passed.", "Tas penuh — kosongkan slot atau beban dulu."))
+        }
+
+        val newRested = if (state.restedCharges > 0) state.restedCharges - 1 else 0
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            stamina = (state.stamina - cost).coerceAtLeast(0),
+            restedCharges = newRested,
+            pack = newPack,
+            woodsForagedDay = state.day,
+            woodsForageCount = countToday + 1
+        )
+        next = advanceTime(next, 15)
+        if (GameRules.isStormSurgeActive(state)) {
+            next = next.copy(completedEventKeys = next.completedEventKeys + "${EventId.STORM_SURGE.id}_${state.day}")
+        }
+        val desc = added.entries.joinToString(", ") { "${it.value}× ${L10n.itemName(it.key)}" }
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = L10n.t("Foraged $desc (15 min, $cost stam).", "Menemukan $desc di hutan (15 mnt, $cost stam)."),
+            sfxCue = SfxCue.LOOT_PICKUP,
+            subtitleCue = "Item collected."
+        )
+    }
+
+    fun setWoodsSnare(state: GameState): ActionOutcome {
+        if (state.location != LocationId.WOODS) {
+            return fail(state, L10n.t("Set Wire Snare in Pine Ridge Woods.", "Pasang Jerat Kawat di Hutan Pine Ridge."))
+        }
+        if (!GameRules.hasTool(state, ItemId.SNARE_TRAP)) {
+            return fail(state, L10n.t("Craft a Wire Snare at your Workbench first (2 Scrap, 1 Lumber, $4).", "Buat Jerat Kawat di Meja Kerja dulu."))
+        }
+        if (state.snareSetDay > 0) {
+            return fail(state, L10n.t("Your snare is already set! Check it tomorrow morning.", "Jerat sudah terpasang! Periksa besok pagi."))
+        }
+        if (state.stamina < 3) return fail(state, L10n.t("Needs 3 stamina.", "Butuh 3 stamina."))
+
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            stamina = (state.stamina - 3).coerceAtLeast(0),
+            snareSetDay = state.day,
+            snareReady = false
+        )
+        next = advanceTime(next, 10)
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = L10n.t("Set Wire Snare along the pine trail (10 min). Check tomorrow morning!", "Jerat Kawat dipasang di jalur pinus (10 mnt). Periksa besok pagi!"),
+            sfxCue = SfxCue.UI_CONFIRM
+        )
+    }
+
+    fun checkWoodsSnare(state: GameState): ActionOutcome {
+        if (state.location != LocationId.WOODS) {
+            return fail(state, L10n.t("Check your snare in Pine Ridge Woods.", "Periksa jerat di Hutan Pine Ridge."))
+        }
+        if (!state.snareReady) {
+            return fail(state, L10n.t("No snare catch ready yet. Wait until the next dawn.", "Belum ada tangkapan jerat. Tunggu sampai fajar besok."))
+        }
+        val loot = mapOf(ItemId.RATION to 1, ItemId.BERRIES to 2)
+        val newPack = state.pack.toMutableMap()
+        val added = linkedMapOf<ItemId, Int>()
+        var temp = state
+        for ((item, qty) in loot) {
+            val fit = GameRules.maxQuantityFitInPack(temp, item, qty)
+            if (fit > 0) {
+                addToMap(newPack, item, fit)
+                added[item] = fit
+                temp = temp.copy(pack = newPack)
+            }
+        }
+        if (added.isEmpty()) {
+            return fail(state, L10n.t("Pack is full — free a slot to collect your snare catch.", "Tas penuh — kosongkan slot untuk mengambil hasil jerat."))
+        }
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            pack = newPack,
+            snareSetDay = 0,
+            snareReady = false
+        )
+        next = advanceTime(next, 10)
+        val desc = added.entries.joinToString(", ") { "${it.value}× ${L10n.itemName(it.key)}" }
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = L10n.t("Checked snare (10 min): collected $desc!", "Hasil jerat (10 mnt): dapat $desc!"),
+            sfxCue = SfxCue.LOOT_PICKUP,
+            subtitleCue = "Item collected."
+        )
+    }
+
+    fun fishAtWater(state: GameState): ActionOutcome {
+        if (state.location != LocationId.RAIL_YARD && state.location != LocationId.DAM) {
+            return fail(state, L10n.t("Fish at Lowwater Rail Yard or Old Hydro Dam.", "Memancing di Lowwater Rail Yard atau Bendungan Tua."))
+        }
+        if (!GameRules.hasTool(state, ItemId.FISHING_ROD)) {
+            return fail(state, L10n.t("Craft a Fishing Rod at Mercer Garage Workbench first (2 Lumber, 2 Scrap, $5).", "Buat Alat Pancing di Meja Kerja dulu (2 Kayu, 2 Besi, $5)."))
+        }
+        val countToday = if (state.fishedDay == state.day) state.fishCountToday else 0
+        if (countToday >= 4) {
+            return fail(state, L10n.t("The water has gone quiet (4 casts today). Fish again tomorrow.", "Air sudah tenang (4× mancing hari ini). Coba lagi besok."))
+        }
+        val cost = GameRules.fishStaminaCost(state)
+        if (state.stamina < cost) {
+            return fail(state, L10n.t("Needs $cost stamina (have ${state.stamina}).", "Butuh $cost stamina (punya ${state.stamina})."))
+        }
+
+        val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 829L + countToday * 43L + state.location.ordinal * 7L)
+        val bonusFish = if (state.location == LocationId.DAM || state.weather == WeatherType.RAIN) 1 else 0
+        val found = linkedMapOf<ItemId, Int>()
+        found[ItemId.FISH] = if (roll < 70) 1 + bonusFish else 1
+        if (roll >= 70) {
+            val sunken = if (state.location == LocationId.DAM) ItemId.COPPER_WIRE else ItemId.SCRAP
+            found[sunken] = 1
+        }
+
+        val newPack = state.pack.toMutableMap()
+        val added = linkedMapOf<ItemId, Int>()
+        var temp = state
+        for ((item, qty) in found) {
+            val fit = GameRules.maxQuantityFitInPack(temp, item, qty)
+            if (fit > 0) {
+                addToMap(newPack, item, fit)
+                added[item] = fit
+                temp = temp.copy(pack = newPack)
+            }
+        }
+        if (added.isEmpty()) {
+            return fail(state, L10n.t("Pack is full — free space before casting.", "Tas penuh — kosongkan ruang sebelum memancing."))
+        }
+
+        val newRested = if (state.restedCharges > 0) state.restedCharges - 1 else 0
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            stamina = (state.stamina - cost).coerceAtLeast(0),
+            restedCharges = newRested,
+            pack = newPack,
+            fishedDay = state.day,
+            fishCountToday = countToday + 1
+        )
+        next = advanceTime(next, 20)
+        val desc = added.entries.joinToString(", ") { "${it.value}× ${L10n.itemName(it.key)}" }
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = L10n.t("Reeled in $desc (20 min, $cost stam)!", "Dapat $desc dari memancing (20 mnt, $cost stam)!"),
+            sfxCue = SfxCue.LOOT_PICKUP,
+            subtitleCue = "Item collected."
+        )
+    }
+
+    fun salvageOldDam(state: GameState): ActionOutcome {
+        if (state.location != LocationId.DAM) {
+            return fail(state, L10n.t("Salvage electronics inside Old Hydro Dam.", "Cari komponen listrik di Bendungan Tua."))
+        }
+        val countToday = if (state.damSalvagedDay == state.day) state.damSalvageCount else 0
+        if (countToday >= 3) {
+            return fail(state, L10n.t("Turbine bays searched 3 times today. Come back tomorrow.", "Ruang turbin sudah diperiksa 3× hari ini. Kembali besok."))
+        }
+        val cost = GameRules.salvageDamStaminaCost(state)
+        if (state.stamina < cost) {
+            return fail(state, L10n.t("Needs $cost stamina (have ${state.stamina}).", "Butuh $cost stamina (punya ${state.stamina})."))
+        }
+
+        val hasFuse = state.damFuse >= 1 ||
+            (state.pack[ItemId.TURBINE_FUSE] ?: 0) > 0 ||
+            (state.stash[ItemId.TURBINE_FUSE] ?: 0) > 0 ||
+            ItemId.TURBINE_FUSE in state.questStash ||
+            GameRules.isDamPowered(state)
+
+        val found = linkedMapOf<ItemId, Int>()
+        if (!hasFuse && (countToday == 0 || GameRules.isDamSurgeActive(state))) {
+            found[ItemId.TURBINE_FUSE] = 1
+        }
+        val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 947L + countToday * 31L)
+        val lanternBonus = if (GameRules.hasTool(state, ItemId.LANTERN)) 1 else 0
+        when {
+            roll < 50 -> found[ItemId.COPPER_WIRE] = 2 + lanternBonus
+            roll < 85 -> {
+                found[ItemId.BATTERY_CELL] = 1 + lanternBonus
+                found[ItemId.COPPER_WIRE] = 1
+            }
+            else -> {
+                found[ItemId.BATTERY_CELL] = 2
+                found[ItemId.SCRAP] = 2 + lanternBonus
+            }
+        }
+
+        val newPack = state.pack.toMutableMap()
+        val added = linkedMapOf<ItemId, Int>()
+        var temp = state
+        for ((item, qty) in found) {
+            val fit = GameRules.maxQuantityFitInPack(temp, item, qty)
+            if (fit > 0) {
+                addToMap(newPack, item, fit)
+                added[item] = fit
+                temp = temp.copy(pack = newPack)
+            }
+        }
+        if (added.isEmpty()) {
+            return fail(state, L10n.t("Pack is full — unload at Mercer Garage or contribute parts here first.", "Tas penuh — simpan di garasi atau setor material ke bendungan dulu."))
+        }
+
+        val newRested = if (state.restedCharges > 0) state.restedCharges - 1 else 0
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            stamina = (state.stamina - cost).coerceAtLeast(0),
+            restedCharges = newRested,
+            pack = newPack,
+            damSalvagedDay = state.day,
+            damSalvageCount = countToday + 1
+        )
+        next = advanceTime(next, 20)
+        var xp = 0
+        var lvl = false
+        if (GameRules.isDamSurgeActive(state)) {
+            next = next.copy(completedEventKeys = next.completedEventKeys + "${EventId.DAM_SURGE.id}_${state.day}")
+            val res = awardXpOnce(next, "event_dam_surge_day_${state.day}", 25)
+            next = res.first
+            xp = res.second
+            lvl = res.third
+        }
+        val desc = added.entries.joinToString(", ") { "${it.value}× ${L10n.itemName(it.key)}" }
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = L10n.t("Salvaged Old Dam (20 min, $cost stam): $desc!", "Salvage Bendungan Tua (20 mnt, $cost stam): $desc!"),
+            sfxCue = SfxCue.LOOT_PICKUP,
+            subtitleCue = "Item collected.",
+            xpGained = xp,
+            leveledUp = lvl
+        )
+    }
+
+    fun contributeToHydroDam(state: GameState): ActionOutcome {
+        if (state.location != LocationId.DAM) {
+            return fail(state, L10n.t("Contribute Hydro Dam parts while at Old Hydro Dam.", "Setor material di Bendungan Tua."))
+        }
+        if (GameRules.isDamPowered(state)) {
+            return fail(state, L10n.t("Old Hydro Dam is already powered!", "Listrik Bendungan Tua sudah menyala!"))
+        }
+        val remFuse = (1 - state.damFuse).coerceAtLeast(0)
+        val remCopper = (6 - state.damCopper).coerceAtLeast(0)
+        val remBattery = (4 - state.damBattery).coerceAtLeast(0)
+        val remScrap = (8 - state.damScrap).coerceAtLeast(0)
+        val remCash = (40 - state.damCash).coerceAtLeast(0)
+
+        val addFuse = minOf(remFuse, state.pack[ItemId.TURBINE_FUSE] ?: 0)
+        val addCopper = minOf(remCopper, state.pack[ItemId.COPPER_WIRE] ?: 0)
+        val addBattery = minOf(remBattery, state.pack[ItemId.BATTERY_CELL] ?: 0)
+        val addScrap = minOf(remScrap, state.pack[ItemId.SCRAP] ?: 0)
+        val addCash = minOf(remCash, state.cash)
+
+        if (addFuse == 0 && addCopper == 0 && addBattery == 0 && addScrap == 0 && addCash == 0) {
+            return fail(
+                state,
+                L10n.t(
+                    "Bring needed parts in pack/wallet (remaining: $remFuse Fuse, $remCopper Copper, $remBattery Battery, $remScrap Scrap, $$remCash).",
+                    "Bawa material yang dibutuhkan (sisa: $remFuse Sekring, $remCopper Kabel, $remBattery Baterai, $remScrap Besi, $$remCash)."
+                )
+            )
+        }
+        val newPack = state.pack.toMutableMap()
+        if (addFuse > 0) removeFromMap(newPack, ItemId.TURBINE_FUSE, addFuse)
+        if (addCopper > 0) removeFromMap(newPack, ItemId.COPPER_WIRE, addCopper)
+        if (addBattery > 0) removeFromMap(newPack, ItemId.BATTERY_CELL, addBattery)
+        if (addScrap > 0) removeFromMap(newPack, ItemId.SCRAP, addScrap)
+
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            pack = newPack,
+            cash = state.cash - addCash,
+            damFuse = state.damFuse + addFuse,
+            damCopper = state.damCopper + addCopper,
+            damBattery = state.damBattery + addBattery,
+            damScrap = state.damScrap + addScrap,
+            damCash = state.damCash + addCash
+        )
+        val parts = buildList {
+            if (addFuse > 0) add("$addFuse ${L10n.itemName(ItemId.TURBINE_FUSE)}")
+            if (addCopper > 0) add("$addCopper ${L10n.itemName(ItemId.COPPER_WIRE)}")
+            if (addBattery > 0) add("$addBattery ${L10n.itemName(ItemId.BATTERY_CELL)}")
+            if (addScrap > 0) add("$addScrap ${L10n.itemName(ItemId.SCRAP)}")
+            if (addCash > 0) add("$$addCash")
+        }
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = L10n.t(
+                "Contributed ${parts.joinToString(", ")} to Old Hydro Dam!",
+                "Menyetor ${parts.joinToString(", ")} ke Bendungan Tua!"
+            ),
+            sfxCue = SfxCue.UI_CONFIRM
+        )
+    }
+
+    fun completeHydroDam(state: GameState): ActionOutcome {
+        if (state.location != LocationId.DAM) {
+            return fail(state, L10n.t("Flip the turbine breaker at Old Hydro Dam.", "Nyalakan turbin di Bendungan Tua."))
+        }
+        if (!GameRules.isDamReadyToRestore(state)) {
+            val rem = GameRules.damRemaining(state)
+            return fail(
+                state,
+                L10n.t(
+                    "Still needs ${rem["fuse"]} Fuse, ${rem["copper"]} Copper, ${rem["battery"]} Battery, ${rem["scrap"]} Scrap, $${rem["cash"]}.",
+                    "Masih butuh ${rem["fuse"]} Sekring, ${rem["copper"]} Kabel, ${rem["battery"]} Baterai, ${rem["scrap"]} Besi, $${rem["cash"]}."
+                )
+            )
+        }
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            facilities = state.facilities + FacilityId.HYDRO_DAM,
+            flags = state.flags + "hydro_dam_powered" + "chapter2_complete"
+        )
+        next = advanceTime(next, FacilityId.HYDRO_DAM.baseMinutes)
+        val (afterXp, xp, lvl) = awardXpOnce(next, "build_hydro_dam", 50)
+        next = afterXp
+        val msg = L10n.t(
+            "Hydro Power Restored! Old Dam lights blaze across Lowwater County — Chapter 2 complete!",
+            "Listrik Bendungan Menyala! Lampu lembah kembali hidup — Chapter 2 selesai!"
+        )
+        next = next.copy(journalEntries = prependJournal(next, msg))
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = msg,
+            sfxCue = SfxCue.BUILD_COMPLETE,
+            subtitleCue = "Construction complete.",
+            xpGained = xp,
+            leveledUp = lvl
+        )
+    }
+
+    fun completeDailyJob(state: GameState): ActionOutcome {
+        if (state.location != LocationId.MARKET) {
+            return fail(state, L10n.t("Turn in daily jobs at Bell's Market board.", "Serahkan kontrak harian di papan Bell's Market."))
+        }
+        if (state.dailyJobCompletedDay == state.day) {
+            return fail(state, L10n.t("Today's daily contract is already completed! Check tomorrow.", "Kontrak harian hari ini sudah selesai! Cek lagi besok."))
+        }
+        val job = GameRules.dailyJobForDay(state.worldSeed, state.day)
+        val carried = state.pack[job.item] ?: 0
+        if (carried < job.qty) {
+            return fail(
+                state,
+                L10n.t(
+                    "Needs ${job.qty}× ${job.item.displayName} in pack (have $carried).",
+                    "Butuh ${job.qty}× ${L10n.itemName(job.item)} di tas (punya $carried)."
+                )
+            )
+        }
+        val newPack = state.pack.toMutableMap()
+        removeFromMap(newPack, job.item, job.qty)
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            pack = newPack,
+            cash = state.cash + job.cashReward,
+            dailyJobCompletedDay = state.day
+        )
+        val (afterXp, xp, lvl) = awardXpOnce(next, "daily_job_day_${state.day}", 15)
+        next = afterXp
+        val msg = L10n.t(
+            "Completed Daily Job (${job.qty}× ${job.item.displayName})! Paid $${job.cashReward}.",
+            "Kontrak Harian selesai (${job.qty}× ${L10n.itemName(job.item)})! Dapat $${job.cashReward}."
+        )
+        next = next.copy(journalEntries = prependJournal(next, msg))
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = msg,
+            sfxCue = SfxCue.LOOT_PICKUP,
+            xpGained = xp,
+            leveledUp = lvl
+        )
     }
 
     fun spendCharacterPoint(state: GameState, skill: SkillId): ActionOutcome {
@@ -1844,7 +2698,7 @@ object GameEngine {
         )
     }
 
-    internal fun advanceTime(state: GameState, deltaMinutes: Int): GameState {
+    internal fun advanceTime(state: GameState, deltaMinutes: Int, drainHunger: Boolean = true): GameState {
         if (deltaMinutes <= 0) return state
         val startDay = state.day
         val startMin = state.minuteOfDay
@@ -1853,7 +2707,12 @@ object GameEngine {
         val newDay = startDay + daysAdded
         val newMin = totalMin % GameClock.MINUTES_PER_DAY
 
-        var cur = state.copy(day = newDay, minuteOfDay = newMin)
+        val hungerLoss = if (drainHunger) (deltaMinutes / 20).coerceAtMost(25) else 0
+        var cur = state.copy(
+            day = newDay,
+            minuteOfDay = newMin,
+            hunger = (state.hunger - hungerLoss).coerceAtLeast(0)
+        )
 
         // Check deadlines on every day from startDay through newDay
         for (d in startDay..newDay) {
@@ -1951,6 +2810,12 @@ object GameEngine {
             }
         }
 
+        val newWeather = GameRules.weatherForDay(state.worldSeed, newDay)
+        val rainWater = newWeather == WeatherType.RAIN
+        if (rainWater && garden.hasCrop && garden.growthTicks < 2 && !garden.wateredToday) {
+            garden = garden.copy(wateredToday = true)
+        }
+
         // Refresh ordinary yard spots and clear yesterday's unclaimed loot
         val freshSpots = mapOf(
             0 to SearchSpotState(0),
@@ -1961,12 +2826,18 @@ object GameEngine {
             p.id == "june_share_promise" && p.status == PromiseStatus.ACTIVE && p.deadlineDay < newDay
         }
 
+        val snareTriggered = state.snareSetDay in 1 until newDay
+        val barrelFilled = state.rainBarrelFilled || (rainWater && FacilityId.RAIN_BARREL in state.facilities)
+
         var next = state.copy(
+            weather = newWeather,
             garden = garden,
             yardSpots = freshSpots,
             boxcarRemainingItems = emptyMap(),
             bestSpotIndex = null,
             activePromises = cleanedPromises,
+            snareReady = state.snareReady || snareTriggered,
+            rainBarrelFilled = barrelFilled,
             // Clear stale unaccepted day-specific Low Water share flag
             flags = state.flags - "june.share.accept"
         )

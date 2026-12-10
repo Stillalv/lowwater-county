@@ -14,6 +14,8 @@ object GameStateCodec {
         obj.put("visitedLocations", JSONArray(state.visitedLocations.map { it.id }))
         obj.put("health", state.health)
         obj.put("stamina", state.stamina)
+        obj.put("hunger", state.hunger)
+        obj.put("weather", state.weather.id)
         obj.put("cash", state.cash)
         obj.put("xp", state.xp)
         obj.put("level", state.level)
@@ -25,6 +27,7 @@ object GameStateCodec {
         obj.put("pack", encodeItemMap(state.pack))
         obj.put("stash", encodeItemMap(state.stash))
         obj.put("questStash", JSONArray(state.questStash.map { it.id }))
+        obj.put("craftedTools", JSONArray(state.craftedTools.map { it.id }))
         obj.put("facilities", JSONArray(state.facilities.map { it.id }))
 
         obj.put("garden", JSONObject().apply {
@@ -39,6 +42,25 @@ object GameStateCodec {
         obj.put("footbridgeStone", state.footbridgeStone)
         obj.put("footbridgeScrap", state.footbridgeScrap)
         obj.put("footbridgeCash", state.footbridgeCash)
+
+        // Chapter 2 persistence
+        obj.put("damFuse", state.damFuse)
+        obj.put("damCopper", state.damCopper)
+        obj.put("damBattery", state.damBattery)
+        obj.put("damScrap", state.damScrap)
+        obj.put("damCash", state.damCash)
+        obj.put("snareSetDay", state.snareSetDay)
+        obj.put("snareReady", state.snareReady)
+        obj.put("rainBarrelFilled", state.rainBarrelFilled)
+        obj.put("rainBarrelUsedDay", state.rainBarrelUsedDay)
+        obj.put("woodsForagedDay", state.woodsForagedDay)
+        obj.put("woodsForageCount", state.woodsForageCount)
+        obj.put("damSalvagedDay", state.damSalvagedDay)
+        obj.put("damSalvageCount", state.damSalvageCount)
+        obj.put("fishedDay", state.fishedDay)
+        obj.put("fishCountToday", state.fishCountToday)
+        obj.put("dailyJobCompletedDay", state.dailyJobCompletedDay)
+        obj.put("silasQuestStage", state.silasQuestStage)
 
         obj.put("restedCharges", state.restedCharges)
         obj.put("wellFedUntilAbsMin", state.wellFedUntilAbsMin)
@@ -197,6 +219,8 @@ object GameStateCodec {
             visitedLocations = decodeStringSet(obj.optJSONArray("visitedLocations")).map { LocationId.fromId(it) }.toSet(),
             health = obj.getInt("health"),
             stamina = obj.getInt("stamina"),
+            hunger = obj.optInt("hunger", GameState.MAX_HUNGER).coerceIn(0, GameState.MAX_HUNGER),
+            weather = WeatherType.fromId(obj.optString("weather", WeatherType.CLEAR.id)),
             cash = obj.getInt("cash"),
             xp = obj.getInt("xp"),
             level = obj.getInt("level"),
@@ -205,6 +229,7 @@ object GameStateCodec {
             pack = decodeItemMap(obj.optJSONObject("pack")),
             stash = decodeItemMap(obj.optJSONObject("stash")),
             questStash = decodeStringSet(obj.optJSONArray("questStash")).map { ItemId.fromId(it) }.toSet(),
+            craftedTools = decodeStringSet(obj.optJSONArray("craftedTools")).map { ItemId.fromId(it) }.toSet(),
             facilities = decodeStringSet(obj.optJSONArray("facilities")).map { FacilityId.fromId(it) }.toSet(),
             garden = garden,
             harvestCount = obj.optInt("harvestCount", 0),
@@ -212,6 +237,23 @@ object GameStateCodec {
             footbridgeStone = obj.optInt("footbridgeStone", 0),
             footbridgeScrap = obj.optInt("footbridgeScrap", 0),
             footbridgeCash = obj.optInt("footbridgeCash", 0),
+            damFuse = obj.optInt("damFuse", 0),
+            damCopper = obj.optInt("damCopper", 0),
+            damBattery = obj.optInt("damBattery", 0),
+            damScrap = obj.optInt("damScrap", 0),
+            damCash = obj.optInt("damCash", 0),
+            snareSetDay = obj.optInt("snareSetDay", 0),
+            snareReady = obj.optBoolean("snareReady", false),
+            rainBarrelFilled = obj.optBoolean("rainBarrelFilled", false),
+            rainBarrelUsedDay = obj.optInt("rainBarrelUsedDay", 0),
+            woodsForagedDay = obj.optInt("woodsForagedDay", 0),
+            woodsForageCount = obj.optInt("woodsForageCount", 0),
+            damSalvagedDay = obj.optInt("damSalvagedDay", 0),
+            damSalvageCount = obj.optInt("damSalvageCount", 0),
+            fishedDay = obj.optInt("fishedDay", 0),
+            fishCountToday = obj.optInt("fishCountToday", 0),
+            dailyJobCompletedDay = obj.optInt("dailyJobCompletedDay", 0),
+            silasQuestStage = obj.optInt("silasQuestStage", 0),
             restedCharges = obj.optInt("restedCharges", 0),
             wellFedUntilAbsMin = obj.optInt("wellFedUntilAbsMin", 0),
             soakedUntilAbsMin = obj.optInt("soakedUntilAbsMin", 0),

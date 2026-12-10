@@ -6,21 +6,32 @@ import android.widget.TextView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.lowwatercounty.game.data.UserPrefs
+import com.lowwatercounty.game.sim.AppLang
 import com.lowwatercounty.game.sim.ContestedCrateState
 import com.lowwatercounty.game.sim.FacilityId
 import com.lowwatercounty.game.sim.GameState
 import com.lowwatercounty.game.sim.ItemId
+import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xxhdpi")
 class MainActivityUiTest {
+
+    private fun launchWithLang(lang: AppLang = AppLang.EN): MainActivity {
+        val ctx = RuntimeEnvironment.getApplication()
+        UserPrefs(ctx).language = lang
+        L10n.lang = lang
+        return Robolectric.buildActivity(MainActivity::class.java).setup().get()
+    }
 
     private fun collectViews(root: View): List<View> {
         val out = mutableListOf<View>()
@@ -56,7 +67,7 @@ class MainActivityUiTest {
 
     @Test
     fun toastHostIsAboveModalBackdropAndDisplaysModalConflictFeedback() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = launchWithLang(AppLang.EN)
         val root = activity.testWindowRoot()
         val modal = activity.testModalBackdrop()
         val toast = activity.testToastHost()
@@ -79,7 +90,8 @@ class MainActivityUiTest {
 
         val talkBtn = findTextView(modal) { it.contains("Talk (Negotiate", ignoreCase = true) }
         assertNotNull("Expected Talk button inside contested crate modal", talkBtn)
-        talkBtn!!.performClick()
+        // Click parent actionTile (which has the OnClickListener)
+        (talkBtn!!.parent?.parent as? View)?.performClick() ?: talkBtn.performClick()
 
         assertEquals(View.VISIBLE, toast.visibility)
         val toastText = collectViews(toast).filterIsInstance<TextView>().joinToString(" ") { it.text?.toString().orEmpty() }
@@ -92,18 +104,25 @@ class MainActivityUiTest {
     }
 
     @Test
-    fun tutorialWalkthroughCompletesAndPersistsSeenFlag() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+    fun tutorialWalkthroughCompletesSupportsLanguageToggleAndPersistsSeenFlag() {
+        val activity = launchWithLang(AppLang.ID)
         val modal = activity.testModalBackdrop()
         assertEquals(View.VISIBLE, modal.visibility)
-        assertNotNull(findTextView(modal) { it.contains("Step 1 of 4") })
+        assertNotNull(findTextView(modal) { it.contains("Panduan") && it.contains("1/4") })
+
+        // Toggle Bahasa Indonesia -> English (US) right inside Tutorial!
+        val langBtn = findTextView(modal) { it == "ID | EN" }
+        assertNotNull("Expected ID | EN toggle inside Tutorial", langBtn)
+        langBtn!!.performClick()
+        assertEquals(AppLang.EN, L10n.lang)
+        assertNotNull(findTextView(modal) { it.contains("Tutorial") && it.contains("1/4") })
 
         repeat(3) {
             val nextBtn = findTextView(modal) { it.contains("Next") }
             assertNotNull("Expected Next button on tutorial step ${it + 1}", nextBtn)
             nextBtn!!.performClick()
         }
-        assertNotNull(findTextView(modal) { it.contains("Step 4 of 4") })
+        assertNotNull(findTextView(modal) { it.contains("4/4") })
 
         val finishBtn = findTextView(modal) { it.contains("Start Playing") }
         assertNotNull(finishBtn)
@@ -114,10 +133,39 @@ class MainActivityUiTest {
     }
 
     @Test
+    fun staticHudDisplaysOneTapQuickEatAndQuickHealButtonsWhenHungryAndInjured() {
+        val activity = launchWithLang(AppLang.ID)
+        findTextView(activity.testModalBackdrop()) { it.contains("Lewati") }?.performClick()
+
+        activity.testApplyGameState(
+            GameState(
+                location = LocationId.WOODS,
+                health = 50,
+                hunger = 25,
+                bruised = true,
+                flags = setOf("tutorial.guide_seen"),
+                pack = mapOf(ItemId.RATION to 1, ItemId.BANDAGE to 1)
+            )
+        )
+        layoutAtDp(activity, 360, 780)
+
+        val topBar = activity.testTopBar()
+        val eatBtn = findByContentDesc(topBar) { it.startsWith("Quick Eat") }
+        assertNotNull("Expected 1-tap Quick Eat button on static HUD when hungry", eatBtn)
+        eatBtn!!.performClick()
+        assertEquals(60, activity.testGameState().hunger)
+
+        val healBtn = findByContentDesc(topBar) { it.startsWith("Quick Heal") }
+        assertNotNull("Expected 1-tap Quick Heal button on static HUD when injured", healBtn)
+        healBtn!!.performClick()
+        assertEquals(80, activity.testGameState().health)
+        assertFalse(activity.testGameState().bruised)
+    }
+
+    @Test
     @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
     fun allThreeResidentsAtGarageEveningAreVisibleAndClickableOnNarrowPhone() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        // Dismiss tutorial first
+        val activity = launchWithLang(AppLang.EN)
         findTextView(activity.testModalBackdrop()) { it.contains("Skip") }?.performClick()
 
         // 8:00 PM at Mercer Garage -> June, Eli, AND Mae are all present simultaneously!
@@ -148,8 +196,8 @@ class MainActivityUiTest {
     }
 
     @Test
-    fun backpackGridShowsStackCapSourceHintAndSnapsSelectionAfterUnload() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+    fun backpackGridShowsStackCapSourceHintGearTabAndSnapsSelectionAfterUnload() {
+        val activity = launchWithLang(AppLang.EN)
         findTextView(activity.testModalBackdrop()) { it.contains("Skip") }?.performClick()
 
         activity.testApplyGameState(
@@ -157,7 +205,8 @@ class MainActivityUiTest {
                 location = LocationId.GARAGE,
                 flags = setOf("tutorial.guide_seen"),
                 pack = mapOf(ItemId.LUMBER to 6, ItemId.SCRAP to 2),
-                stash = mapOf(ItemId.SEED_PACKET to 2)
+                stash = mapOf(ItemId.SEED_PACKET to 2),
+                craftedTools = setOf(ItemId.FISHING_ROD)
             )
         )
 
@@ -168,7 +217,6 @@ class MainActivityUiTest {
         layoutAtDp(activity, 360, 780)
 
         val root = activity.testWindowRoot()
-        // Verify stack splitting: Lumber 6 -> slot 5 + slot 1; Scrap 2 -> slot 2
         val scrapSlot = findByContentDesc(root) { it.startsWith("Scrap, stack of 2 of 8") }
         assertNotNull("Expected Scrap stack slot in 4-column grid", scrapSlot)
         assertTrue("Grid slot cell must have positive dimensions", scrapSlot!!.width > 0 && scrapSlot.height > 0)
@@ -178,29 +226,35 @@ class MainActivityUiTest {
         assertNotNull(findTextView(root) { it.contains("×8/slot") })
         assertNotNull(findTextView(root) { it.startsWith("Where:") })
 
-        // Unload entire Scrap stack -> selection must auto-snap to remaining Lumber (NOT Empty Backpack Slot!)
+        // Unload entire Scrap stack -> selection must auto-snap to remaining Lumber (NOT Empty Slot!)
         val unloadStackBtn = findTextView(root) { it.contains("Unload Stack (×2)") }
         assertNotNull(unloadStackBtn)
         unloadStackBtn!!.performClick()
 
         assertNull("Scrap should be moved out of pack", activity.testGameState().pack[ItemId.SCRAP])
         assertNull(
-            "Inspector should snap to remaining Lumber instead of showing Empty Backpack Slot",
-            findTextView(root) { it.contains("Empty Backpack Slot") }
+            "Inspector should snap to remaining Lumber instead of showing Empty Slot",
+            findTextView(root) { it.contains("Empty Slot") }
         )
-        assertNotNull(findTextView(root) { it == "Lumber" })
+        assertNotNull(findTextView(root) { it.startsWith("Lumber (") })
 
-        // Switch to Garage Stash tab -> verify Stash grid & Pack button render cleanly
-        val stashTabBtn = findTextView(root) { it.startsWith("Garage Stash") }
+        // Switch to Stash tab -> verify Stash grid & Pack button render cleanly
+        val stashTabBtn = findTextView(root) { it.startsWith("Stash (") }
         assertNotNull(stashTabBtn)
         stashTabBtn!!.performClick()
         assertNotNull(findTextView(root) { it.startsWith("Pack 1") })
+
+        // Switch to Gear tab -> verify crafted Fishing Rod shows EQUIPPED
+        val gearTabBtn = findTextView(root) { it.startsWith("Gear (") }
+        assertNotNull(gearTabBtn)
+        gearTabBtn!!.performClick()
+        assertNotNull(findTextView(root) { it.contains("Fishing Rod") && it.contains("EQUIPPED") })
     }
 
     @Test
     @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
-    fun cutoutInsetsAndAllTabsRenderSafelyAt320dpAnd200PercentFontScale() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+    fun cutoutInsetsAndAllSixLocationsRenderSafelyAt320dpAnd200PercentFontScale() {
+        val activity = launchWithLang(AppLang.EN)
         activity.resources.configuration.fontScale = 2.0f
         findTextView(activity.testModalBackdrop()) { it.contains("Skip") }?.performClick()
 
@@ -215,15 +269,16 @@ class MainActivityUiTest {
         assertTrue("Bottom nav must clear gesture bar", activity.testBottomNav().paddingBottom >= 48)
         assertTrue("Toast host must clear status bar + cutout", activity.testToastHost().paddingTop >= 96)
 
-        // Render and measure Quarry, Market, Rail Yard, Map, Pack, and Hero at 320dp + 200% font scale
-        for (loc in listOf(LocationId.QUARRY, LocationId.MARKET, LocationId.RAIL_YARD, LocationId.GARAGE)) {
+        // Render and measure all 6 locations at 320dp + 200% font scale
+        for (loc in LocationId.entries) {
             activity.testApplyGameState(
                 GameState(
                     day = 1,
                     minuteOfDay = 10 * 60,
                     location = loc,
                     flags = setOf("tutorial.guide_seen", "tutorial.radio_heard"),
-                    facilities = setOf(FacilityId.GARDEN_BED, FacilityId.WORKBENCH),
+                    facilities = setOf(FacilityId.GARDEN_BED, FacilityId.WORKBENCH, FacilityId.CAMP_STOVE),
+                    craftedTools = setOf(ItemId.FISHING_ROD, ItemId.SNARE_TRAP),
                     pack = mapOf(ItemId.LUMBER to 3, ItemId.PRODUCE to 2)
                 )
             )
@@ -231,8 +286,8 @@ class MainActivityUiTest {
             assertTrue(activity.testWindowRoot().width > 0)
         }
 
-        // Switch through Map, Pack, and Hero tabs
-        for (prefix in listOf("Map", "Pack", "Hero")) {
+        // Switch through Map, Pack, and Goals tabs
+        for (prefix in listOf("Map", "Pack", "Goals")) {
             val tab = findByContentDesc(activity.testBottomNav()) { it.startsWith(prefix) }
             assertNotNull("Expected bottom tab starting with $prefix", tab)
             tab!!.performClick()

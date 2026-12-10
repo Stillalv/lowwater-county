@@ -15,11 +15,22 @@ object GameRules {
 
     fun isRested(state: GameState): Boolean = state.restedCharges > 0
 
+    fun isHungry(state: GameState): Boolean = state.hunger <= 30
+
+    fun isStarving(state: GameState): Boolean = state.hunger <= 0
+
     fun isBridgeOpen(state: GameState): Boolean =
         FacilityId.COUNTY_FOOTBRIDGE in state.facilities || "footbridge_complete" in state.flags
 
     fun isPumpRepaired(state: GameState): Boolean =
         FacilityId.IRRIGATION_PUMP in state.facilities
+
+    fun isDamPowered(state: GameState): Boolean =
+        FacilityId.HYDRO_DAM in state.facilities || "hydro_dam_powered" in state.flags
+
+    fun hasTool(state: GameState, tool: ItemId): Boolean = tool in state.craftedTools
+
+    fun hasRainProtection(state: GameState): Boolean = ItemId.RAINCOAT in state.craftedTools
 
     fun hasPersonalCart(state: GameState): Boolean =
         FacilityId.FIELD_CART in state.facilities
@@ -29,6 +40,31 @@ object GameRules {
 
     fun hasQuestProtectedBearingInPack(state: GameState): Boolean =
         !isPumpRepaired(state) && (state.pack[ItemId.PUMP_BEARING] ?: 0) > 0
+
+    fun hasQuestProtectedFuseInPack(state: GameState): Boolean =
+        !isDamPowered(state) && (state.pack[ItemId.TURBINE_FUSE] ?: 0) > 0
+
+    fun bestEdibleItem(state: GameState): ItemId? {
+        val priority = listOf(
+            ItemId.CAMP_STEW,
+            ItemId.SMOKED_FISH,
+            ItemId.RATION,
+            ItemId.BERRIES,
+            ItemId.PRODUCE
+        )
+        for (item in priority) {
+            val inPack = state.pack[item] ?: 0
+            val inStash = if (state.location == LocationId.GARAGE) (state.stash[item] ?: 0) else 0
+            if (inPack > 0 || inStash > 0) return item
+        }
+        return null
+    }
+
+    fun hasBandageAccessible(state: GameState): Boolean {
+        val inPack = state.pack[ItemId.BANDAGE] ?: 0
+        val inStash = if (state.location == LocationId.GARAGE) (state.stash[ItemId.BANDAGE] ?: 0) else 0
+        return inPack > 0 || inStash > 0
+    }
 
     fun packWeightHalfLb(state: GameState): Int =
         state.pack.entries.sumOf { (item, qty) -> item.weightHalfLb * qty }
@@ -147,13 +183,23 @@ object GameRules {
             )
 
         val slots = mutableListOf<PackSlot>()
-        var protectedMarked = false
+        var protectedBearingMarked = false
+        var protectedFuseMarked = false
         for ((item, totalQty) in ordered) {
             var remaining = totalQty
             while (remaining > 0) {
                 val stackQty = minOf(remaining, item.maxStack)
-                val questProt = item == ItemId.PUMP_BEARING && !isPumpRepaired(state) && !protectedMarked
-                if (questProt) protectedMarked = true
+                val questProt = when {
+                    item == ItemId.PUMP_BEARING && !isPumpRepaired(state) && !protectedBearingMarked -> {
+                        protectedBearingMarked = true
+                        true
+                    }
+                    item == ItemId.TURBINE_FUSE && !isDamPowered(state) && !protectedFuseMarked -> {
+                        protectedFuseMarked = true
+                        true
+                    }
+                    else -> false
+                }
                 slots.add(
                     PackSlot(
                         slotIndex = slots.size,
@@ -236,9 +282,10 @@ object GameRules {
 
     private fun categorySortRank(cat: ItemCategory): Int = when (cat) {
         ItemCategory.QUEST -> 0
-        ItemCategory.SUPPLY -> 1
-        ItemCategory.PRODUCE -> 2
-        ItemCategory.MATERIAL -> 3
+        ItemCategory.GEAR -> 1
+        ItemCategory.SUPPLY -> 2
+        ItemCategory.PRODUCE -> 3
+        ItemCategory.MATERIAL -> 4
     }
 
     fun stashOrdinaryCount(state: GameState): Int = state.stash.values.sum()
@@ -256,8 +303,8 @@ object GameRules {
 
     fun canBuildFacilityAfterUnload(state: GameState, facility: FacilityId, useJuneService: Boolean = false): Boolean {
         if (state.location != LocationId.GARAGE || facility in state.facilities) return false
-        if (facility == FacilityId.COUNTY_FOOTBRIDGE) return false
-        if ((facility == FacilityId.IRRIGATION_PUMP || facility == FacilityId.FIELD_CART) &&
+        if (facility == FacilityId.COUNTY_FOOTBRIDGE || facility == FacilityId.HYDRO_DAM) return false
+        if ((facility == FacilityId.IRRIGATION_PUMP || facility == FacilityId.FIELD_CART || facility == FacilityId.SOLAR_LAMP) &&
             FacilityId.WORKBENCH !in state.facilities
         ) return false
         if (facility == FacilityId.FIELD_CART) {
@@ -277,7 +324,8 @@ object GameRules {
                 val inPack = state.pack[item] ?: 0
                 if (inPack < deficit) return false
                 needsUnload = true
-                val goesToQuestStash = item == ItemId.PUMP_BEARING && !isPumpRepaired(state) && ItemId.PUMP_BEARING !in state.questStash
+                val goesToQuestStash = (item == ItemId.PUMP_BEARING && !isPumpRepaired(state) && ItemId.PUMP_BEARING !in state.questStash) ||
+                    (item == ItemId.TURBINE_FUSE && !isDamPowered(state) && ItemId.TURBINE_FUSE !in state.questStash)
                 ordinaryUnitsToUnload += if (goesToQuestStash) (deficit - 1).coerceAtLeast(0) else deficit
             }
         }
@@ -287,7 +335,24 @@ object GameRules {
     }
 
     fun activeEvent(state: GameState): EventId? =
-        EventId.entries.firstOrNull { it.isActive(state.day, state.minuteOfDay) }
+        EventId.entries.firstOrNull { !it.isValleyEvent && it.isActive(state.day, state.minuteOfDay) }
+
+    fun activeValleyEvent(state: GameState): EventId? =
+        EventId.entries.firstOrNull { it.isValleyEvent && it.isActive(state.day, state.minuteOfDay) }
+
+    fun allActiveEvents(state: GameState): List<EventId> =
+        EventId.entries.filter { it.isActive(state.day, state.minuteOfDay) }
+
+    fun weatherForDay(worldSeed: Long, day: Int): WeatherType {
+        if (day <= 2) return WeatherType.CLEAR
+        if (EventId.STORM_SURGE.isScheduledDay(day)) return WeatherType.RAIN
+        val roll = deterministicRollPercent(worldSeed, day * 521L + 37L)
+        return when {
+            roll < 55 -> WeatherType.CLEAR
+            roll < 80 -> WeatherType.RAIN
+            else -> WeatherType.FOG
+        }
+    }
 
     fun isLowWaterOpen(state: GameState): Boolean =
         EventId.LOW_WATER.isActive(state.day, state.minuteOfDay)
@@ -298,6 +363,15 @@ object GameRules {
     fun isMarketRunActive(state: GameState): Boolean =
         EventId.MARKET_RUN.isActive(state.day, state.minuteOfDay)
 
+    fun isDamSurgeActive(state: GameState): Boolean =
+        EventId.DAM_SURGE.isActive(state.day, state.minuteOfDay)
+
+    fun isStormSurgeActive(state: GameState): Boolean =
+        EventId.STORM_SURGE.isActive(state.day, state.minuteOfDay)
+
+    fun isTraderVisitActive(state: GameState): Boolean =
+        EventId.TRADER_VISIT.isActive(state.day, state.minuteOfDay)
+
     fun isEventCompletedToday(state: GameState, event: EventId): Boolean =
         "${event.id}_${state.day}" in state.completedEventKeys
 
@@ -306,6 +380,11 @@ object GameRules {
         when (npc) {
             NpcId.JUNE -> if (isLowWaterOpen(state)) return LocationId.RAIL_YARD
             NpcId.MAE -> if (isQuarryCallActive(state)) return LocationId.QUARRY
+            NpcId.SILAS -> {
+                if (isTraderVisitActive(state)) return LocationId.MARKET
+                if (isDamSurgeActive(state)) return LocationId.DAM
+                if (isStormSurgeActive(state)) return LocationId.WOODS
+            }
             NpcId.ELI -> Unit
         }
         // Priority 2: Daily schedule
@@ -325,6 +404,47 @@ object GameRules {
                 min in (8 * 60) until (18 * 60) -> LocationId.MARKET
                 else -> LocationId.GARAGE
             }
+            NpcId.SILAS -> when {
+                min in (7 * 60) until (12 * 60) -> LocationId.WOODS
+                min in (12 * 60) until (17 * 60) -> LocationId.DAM
+                else -> LocationId.MARKET
+            }
+        }
+    }
+
+    fun npcQuestIndicator(state: GameState, npc: NpcId): NpcQuestIndicator = when (npc) {
+        NpcId.JUNE -> when {
+            state.pendingShareDecision -> NpcQuestIndicator.TURN_IN
+            "june.share.accept" in state.flags && "june.share.kept" !in state.flags && "june.share.broken" !in state.flags ->
+                NpcQuestIndicator.ACTIVE
+            isLowWaterOpen(state) && "june.share.kept" !in state.flags && "june.share.broken" !in state.flags && "june.share.declined_day_${state.day}" !in state.flags ->
+                NpcQuestIndicator.NEW
+            else -> NpcQuestIndicator.NONE
+        }
+        NpcId.ELI -> when {
+            "eli.loan.overdue" in state.flags && (state.pack[ItemId.LUMBER] ?: 0) >= 2 -> NpcQuestIndicator.TURN_IN
+            "eli.loan.overdue" in state.flags -> NpcQuestIndicator.ACTIVE
+            state.cartLoanActiveDay == state.day && state.location == LocationId.QUARRY -> NpcQuestIndicator.TURN_IN
+            state.cartLoanActiveDay == state.day -> NpcQuestIndicator.ACTIVE
+            npcLocation(state, NpcId.ELI) == LocationId.QUARRY && !hasPersonalCart(state) && state.cartLoanUsedDay != state.day && state.minuteOfDay < 17 * 60 ->
+                NpcQuestIndicator.NEW
+            else -> NpcQuestIndicator.NONE
+        }
+        NpcId.MAE -> when {
+            isQuarryCallActive(state) && !isEventCompletedToday(state, EventId.QUARRY_CALL) && (state.pack[ItemId.RATION] ?: 0) > 0 ->
+                NpcQuestIndicator.TURN_IN
+            state.quarryCallPromisedDay == state.day -> NpcQuestIndicator.ACTIVE
+            isQuarryCallActive(state) && !isEventCompletedToday(state, EventId.QUARRY_CALL) -> NpcQuestIndicator.NEW
+            "mae.free_aid_available" in state.flags && (state.health < GameState.MAX_HEALTH || state.bruised) -> NpcQuestIndicator.NEW
+            else -> NpcQuestIndicator.NONE
+        }
+        NpcId.SILAS -> when {
+            state.silasQuestStage == 1 && (state.pack[ItemId.FISH] ?: 0) >= 2 -> NpcQuestIndicator.TURN_IN
+            state.silasQuestStage == 1 -> NpcQuestIndicator.ACTIVE
+            state.silasQuestStage == 2 && (state.pack[ItemId.HERBS] ?: 0) >= 2 -> NpcQuestIndicator.TURN_IN
+            state.silasQuestStage == 2 -> NpcQuestIndicator.ACTIVE
+            state.silasQuestStage == 0 -> NpcQuestIndicator.NEW
+            else -> NpcQuestIndicator.NONE
         }
     }
 
@@ -350,13 +470,47 @@ object GameRules {
         var cost = 6
         if (isRested(state)) cost -= 2
         if (isSoaked(state)) cost += 2
+        if (isHungry(state)) cost += 1
         return cost.coerceAtLeast(0)
     }
 
     fun mineStaminaCost(state: GameState): Int {
         var cost = 8
         if (isRested(state)) cost -= 2
-        return cost.coerceAtLeast(0)
+        if (hasTool(state, ItemId.IRON_AXE)) cost -= 2
+        if (isHungry(state)) cost += 1
+        return cost.coerceAtLeast(1)
+    }
+
+    fun chopStaminaCost(state: GameState): Int {
+        var cost = 7
+        if (isRested(state)) cost -= 2
+        if (hasTool(state, ItemId.IRON_AXE)) cost -= 2
+        if (isHungry(state)) cost += 1
+        return cost.coerceAtLeast(1)
+    }
+
+    fun forageStaminaCost(state: GameState): Int {
+        var cost = 5
+        if (isRested(state)) cost -= 2
+        if (isSoaked(state)) cost += 1
+        if (isHungry(state)) cost += 1
+        return cost.coerceAtLeast(1)
+    }
+
+    fun fishStaminaCost(state: GameState): Int {
+        var cost = 5
+        if (isRested(state)) cost -= 2
+        if (isHungry(state)) cost += 1
+        return cost.coerceAtLeast(1)
+    }
+
+    fun salvageDamStaminaCost(state: GameState): Int {
+        var cost = 7
+        if (isRested(state)) cost -= 2
+        if (isSoaked(state)) cost += 2
+        if (isHungry(state)) cost += 1
+        return cost.coerceAtLeast(1)
     }
 
     fun walkPlan(state: GameState, destination: LocationId): RoutePlan =
@@ -368,9 +522,11 @@ object GameRules {
         )
 
     fun buildDurationMinutes(state: GameState, facility: FacilityId): Int {
-        if (facility == FacilityId.COUNTY_FOOTBRIDGE) return facility.baseMinutes
+        if (facility == FacilityId.COUNTY_FOOTBRIDGE || facility == FacilityId.HYDRO_DAM) return facility.baseMinutes
         val mech = state.skills[SkillId.MECHANICS] ?: 1
-        return if (mech >= 3) (facility.baseMinutes - 10).coerceAtLeast(10) else facility.baseMinutes
+        var mins = if (mech >= 3) facility.baseMinutes - 10 else facility.baseMinutes
+        if (isDamPowered(state)) mins -= 5
+        return mins.coerceAtLeast(10)
     }
 
     fun fieldCartCashCost(state: GameState, useJuneService: Boolean): Int =
@@ -416,12 +572,19 @@ object GameRules {
         val eligible = mutableMapOf<ItemId, Int>()
         val protectedLabels = mutableListOf("Wallet ($${state.cash})", "Basic Tools")
         var protectedBearingUsed = false
+        var protectedFuseUsed = false
 
         for ((item, qty) in state.pack) {
             if (qty <= 0) continue
             if (item == ItemId.PUMP_BEARING && !isPumpRepaired(state) && !protectedBearingUsed) {
                 protectedBearingUsed = true
                 protectedLabels.add("Pump Bearing (quest item)")
+                if (qty > 1) {
+                    eligible[item] = qty - 1
+                }
+            } else if (item == ItemId.TURBINE_FUSE && !isDamPowered(state) && !protectedFuseUsed) {
+                protectedFuseUsed = true
+                protectedLabels.add("Heavy Fuse (quest item)")
                 if (qty > 1) {
                     eligible[item] = qty - 1
                 }
@@ -539,11 +702,43 @@ object GameRules {
         }
     }
 
+    fun damRemaining(state: GameState): Map<String, Int> = mapOf(
+        "fuse" to (1 - state.damFuse).coerceAtLeast(0),
+        "copper" to (6 - state.damCopper).coerceAtLeast(0),
+        "battery" to (4 - state.damBattery).coerceAtLeast(0),
+        "scrap" to (8 - state.damScrap).coerceAtLeast(0),
+        "cash" to (40 - state.damCash).coerceAtLeast(0)
+    )
+
+    fun isDamReadyToRestore(state: GameState): Boolean =
+        !isDamPowered(state) &&
+            state.damFuse >= 1 &&
+            state.damCopper >= 6 &&
+            state.damBattery >= 4 &&
+            state.damScrap >= 8 &&
+            state.damCash >= 40
+
+    fun dailyJobForDay(worldSeed: Long, day: Int): DailyJobData {
+        val pool = listOf(
+            DailyJobData(day, ItemId.FISH, 2, 14, "Fresh River Catfish", "Antar 2 Ikan Sungai"),
+            DailyJobData(day, ItemId.BERRIES, 3, 10, "Wild Berry Basket", "Antar 3 Beri Hutan"),
+            DailyJobData(day, ItemId.HERBS, 2, 11, "Clinic Herb Supply", "Antar 2 Herbal Obat"),
+            DailyJobData(day, ItemId.COPPER_WIRE, 2, 16, "Spare Copper Wire", "Antar 2 Kabel Tembaga"),
+            DailyJobData(day, ItemId.SMOKED_FISH, 1, 10, "Smoked Trail Fish", "Antar 1 Ikan Asap"),
+            DailyJobData(day, ItemId.BANDAGE, 1, 12, "Emergency Bandage", "Antar 1 Perban Lapangan")
+        )
+        val idx = deterministicRollPercent(worldSeed, day * 419L + 11L) % pool.size
+        return pool[idx]
+    }
+
     fun selectDialogueNode(
         state: GameState,
         npc: NpcId,
         allNodes: List<DialogueNodeData>
     ): DialogueNodeData {
+        if (npc == NpcId.SILAS) {
+            return buildSilasDialogue(state)
+        }
         val byNpc = allNodes.filter { it.speaker == npc }
         fun byId(id: String) = byNpc.firstOrNull { it.id == id }
 
@@ -572,6 +767,111 @@ object GameRules {
                 "mae.delivery.kept" in state.flags -> byId("mae_kept")
                 else -> byId("mae_default")
             }
+            NpcId.SILAS -> buildSilasDialogue(state)
         } ?: byNpc.first { it.condition == "always" }
+    }
+
+    private fun buildSilasDialogue(state: GameState): DialogueNodeData {
+        val fishQty = state.pack[ItemId.FISH] ?: 0
+        val herbQty = state.pack[ItemId.HERBS] ?: 0
+        val fuseOwned = state.damFuse >= 1 || (state.pack[ItemId.TURBINE_FUSE] ?: 0) > 0 || ItemId.TURBINE_FUSE in state.questStash || isDamPowered(state)
+
+        return when (state.silasQuestStage) {
+            0 -> DialogueNodeData(
+                id = "silas_intro",
+                speaker = NpcId.SILAS,
+                expression = "neutral",
+                condition = "silas.stage0",
+                line = L10n.t(
+                    "Name's Silas. I run a skiff down from the north spillway. Bring me 2 River Catfish and I'll trade you 2 Copper Wire plus $10 — you'll need wire for Old Hydro Dam.",
+                    "Saya Silas, pedagang perahu dari bendungan utara. Bawakan 2 Ikan Sungai, saya tukar 2 Kabel Tembaga plus $10 — kamu butuh kabel untuk Bendungan Tua."
+                ),
+                choices = listOf(
+                    DialogueChoiceData(
+                        L10n.t("Accept: Bring 2 River Catfish", "Terima Misi: Cari 2 Ikan Sungai"),
+                        "silas.quest1.accept"
+                    ),
+                    DialogueChoiceData(
+                        L10n.t("Buy 1 Copper Wire ($6)", "Beli 1 Kabel Tembaga ($6)"),
+                        "silas.buy.copper"
+                    ),
+                    DialogueChoiceData(
+                        L10n.t("Buy 1 Battery Cell ($8)", "Beli 1 Sel Baterai ($8)"),
+                        "silas.buy.battery"
+                    )
+                )
+            )
+            1 -> DialogueNodeData(
+                id = "silas_stage1",
+                speaker = NpcId.SILAS,
+                expression = if (fishQty >= 2) "relieved" else "neutral",
+                condition = "silas.stage1",
+                line = L10n.t(
+                    "Got those 2 River Catfish yet? Craft a Fishing Rod at your Workbench and cast at Rail Yard or Old Dam.",
+                    "Sudah dapat 2 Ikan Sungai? Buat Alat Pancing di Meja Kerja lalu memancing di Rail Yard atau Bendungan Tua."
+                ),
+                choices = buildList {
+                    if (fishQty >= 2) {
+                        add(
+                            DialogueChoiceData(
+                                L10n.t("Hand over 2 Fish → 2 Copper Wire + $10", "Serahkan 2 Ikan → 2 Kabel + $10"),
+                                "silas.quest1.deliver"
+                            )
+                        )
+                    }
+                    add(DialogueChoiceData(L10n.t("Buy 1 Copper Wire ($6)", "Beli 1 Kabel Tembaga ($6)"), "silas.buy.copper"))
+                    if (!fuseOwned) {
+                        add(DialogueChoiceData(L10n.t("Buy Spare Heavy Fuse ($18)", "Beli Sekring Turbin ($18)"), "silas.buy.fuse"))
+                    } else {
+                        add(DialogueChoiceData(L10n.t("Buy 1 Battery Cell ($8)", "Beli 1 Sel Baterai ($8)"), "silas.buy.battery"))
+                    }
+                }
+            )
+            2 -> DialogueNodeData(
+                id = "silas_stage2",
+                speaker = NpcId.SILAS,
+                expression = if (herbQty >= 2) "relieved" else "neutral",
+                condition = "silas.stage2",
+                line = L10n.t(
+                    "Good haul! One more trade: bring 2 Medicinal Herbs from Pine Ridge Woods and I'll give you 2 Battery Cells and a hot Camp Stew.",
+                    "Mantap! Satu misi lagi: bawakan 2 Herbal Obat dari Hutan Pine Ridge, saya kasih 2 Sel Baterai dan 1 Sup Hangat."
+                ),
+                choices = buildList {
+                    if (herbQty >= 2) {
+                        add(
+                            DialogueChoiceData(
+                                L10n.t("Hand over 2 Herbs → 2 Batteries + Camp Stew", "Serahkan 2 Herbal → 2 Baterai + Sup"),
+                                "silas.quest2.deliver"
+                            )
+                        )
+                    }
+                    add(DialogueChoiceData(L10n.t("Buy 1 Battery Cell ($8)", "Beli 1 Sel Baterai ($8)"), "silas.buy.battery"))
+                    if (!fuseOwned) {
+                        add(DialogueChoiceData(L10n.t("Buy Spare Heavy Fuse ($18)", "Beli Sekring Turbin ($18)"), "silas.buy.fuse"))
+                    } else {
+                        add(DialogueChoiceData(L10n.t("Buy 1 Copper Wire ($6)", "Beli 1 Kabel Tembaga ($6)"), "silas.buy.copper"))
+                    }
+                }
+            )
+            else -> DialogueNodeData(
+                id = "silas_trusted",
+                speaker = NpcId.SILAS,
+                expression = "relieved",
+                condition = "always",
+                line = L10n.t(
+                    "Always good seeing a steady neighbor. Need dam parts or want to trade fish for copper?",
+                    "Senang ketemu lagi! Butuh onderdil bendungan atau mau tukar ikan dengan kabel tembaga?"
+                ),
+                choices = buildList {
+                    add(DialogueChoiceData(L10n.t("Trade 2 Fish → 2 Copper Wire", "Tukar 2 Ikan → 2 Kabel Tembaga"), "silas.trade.fish_copper"))
+                    add(DialogueChoiceData(L10n.t("Buy 1 Battery Cell ($8)", "Beli 1 Sel Baterai ($8)"), "silas.buy.battery"))
+                    if (!fuseOwned) {
+                        add(DialogueChoiceData(L10n.t("Buy Spare Heavy Fuse ($18)", "Beli Sekring Turbin ($18)"), "silas.buy.fuse"))
+                    } else {
+                        add(DialogueChoiceData(L10n.t("Buy 1 Copper Wire ($6)", "Beli 1 Kabel Tembaga ($6)"), "silas.buy.copper"))
+                    }
+                }
+            )
+        }
     }
 }

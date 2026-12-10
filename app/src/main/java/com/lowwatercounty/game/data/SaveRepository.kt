@@ -156,6 +156,7 @@ class SaveRepository(private val context: Context) {
         require(state.cash >= 0) { "Negative cash balance: ${state.cash}" }
         require(state.health in 0..GameState.MAX_HEALTH) { "Invalid health: ${state.health}" }
         require(state.stamina in 0..GameState.MAX_STAMINA) { "Invalid stamina: ${state.stamina}" }
+        require(state.hunger in 0..GameState.MAX_HUNGER) { "Invalid hunger: ${state.hunger}" }
         require(state.pack.values.all { it >= 0 }) { "Negative pack quantity" }
         require(state.stash.values.all { it >= 0 }) { "Negative stash quantity" }
     }

@@ -7,11 +7,12 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.lowwatercounty.game.media.PixelAssetStore
+import com.lowwatercounty.game.sim.CookRecipeId
+import com.lowwatercounty.game.sim.CraftToolRecipe
 import com.lowwatercounty.game.sim.DialogueNodeData
 import com.lowwatercounty.game.sim.EventId
 import com.lowwatercounty.game.sim.FacilityId
@@ -19,17 +20,22 @@ import com.lowwatercounty.game.sim.GameClock
 import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
 import com.lowwatercounty.game.sim.ItemId
+import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.NpcId
+import com.lowwatercounty.game.sim.NpcQuestIndicator
 import com.lowwatercounty.game.sim.SkillId
 import com.lowwatercounty.game.sim.SupplyRewardChoice
 
 object LocationScreenBuilder {
 
     data class AreaUiState(
-        val garageSubTab: Int = 0, // 0=Home, 1=Build, 2=Garden
-        val selectedFacility: FacilityId = FacilityId.GARDEN_BED,
-        val marketSubTab: Int = 0  // 0=Sell, 1=Buy & Aid, 2=Bridge & Orders
+        val garageSubTab: Int = 0, // 0 = Home & Garden, 1 = Cook & Craft, 2 = Build
+        val garageCookCraftMode: Int = 0, // 0 = Cook, 1 = Craft Gear
+        val selectedBuildFacility: FacilityId = FacilityId.GARDEN_BED,
+        val marketSubTab: Int = 0, // 0 = Buy & Aid, 1 = Sell, 2 = Jobs & Bridge
+        val railSubTab: Int = 0, // 0 = Search, 1 = Fish
+        val damSubTab: Int = 0 // 0 = Salvage & Fish, 1 = Hydro Power
     )
 
     data class Callbacks(
@@ -39,10 +45,13 @@ object LocationScreenBuilder {
         val onOpenDialogue: (NpcId) -> Unit,
         val onRest: () -> Unit,
         val onSleep: () -> Unit,
-        val onEatRation: () -> Unit,
+        val onEatItem: (ItemId) -> Unit,
+        val onDrinkRainBarrel: () -> Unit,
         val onUnloadAll: () -> Unit,
         val onBuildFacility: (FacilityId, Boolean) -> Unit,
         val onUnloadAndBuildFacility: (FacilityId, Boolean) -> Unit,
+        val onCookRecipe: (CookRecipeId) -> Unit,
+        val onCraftTool: (CraftToolRecipe) -> Unit,
         val onPlantCrop: () -> Unit,
         val onWaterPlot: () -> Unit,
         val onHarvestPlot: () -> Unit,
@@ -50,11 +59,20 @@ object LocationScreenBuilder {
         val onReturnCart: () -> Unit,
         val onSearchBoxcar: () -> Unit,
         val onSearchSpot: (Int) -> Unit,
-        val onOpenLootModal: (Boolean, Int) -> Unit,
         val onInsightBestSpot: () -> Unit,
+        val onOpenLootModal: (Boolean, Int) -> Unit,
         val onTakeLoot: (Boolean, Int, ItemId, Int) -> Unit,
         val onTakeAllLoot: (Boolean, Int) -> Unit,
         val onLeaveLoot: (Boolean, Int) -> Unit,
+        val onFishAtWater: () -> Unit,
+        val onChopWoods: () -> Unit,
+        val onForageWoods: () -> Unit,
+        val onSetSnare: () -> Unit,
+        val onCheckSnare: () -> Unit,
+        val onSalvageDam: () -> Unit,
+        val onContributeDam: () -> Unit,
+        val onCompleteDam: () -> Unit,
+        val onCompleteDailyJob: () -> Unit,
         val onJuneShareChoice: (Boolean) -> Unit,
         val onConflictTalk: () -> Unit,
         val onConflictTradeRation: () -> Unit,
@@ -75,9 +93,8 @@ object LocationScreenBuilder {
     )
 
     /**
-     * Compact horizontal resident & quick-action bar directly under the pixel scene:
-     * displays ALL residents currently here (1–3 NPCs with zero clipping at any font scale)
-     * alongside a pinned 1-tap Radio (Garage) or Go Home (away) button.
+     * Static Resident & Quick Action Strip directly below the 4:3 scene.
+     * Displays crisp Quest Markers (! / ? / ★?) right on each NPC chip!
      */
     fun buildSceneQuickRail(
         context: Context,
@@ -86,155 +103,172 @@ object LocationScreenBuilder {
         cb: Callbacks
     ): View {
         val residents = GameRules.residentsAt(state, state.location)
-        val bar = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = ui.roundedBox(ui.panelPine, ui.borderDim, radiusDp = 8, strokeWidthDp = 1)
-            setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(5))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = ui.dp(6) }
-        }
 
-        val npcScroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            isFillViewport = true
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = ui.dp(6)
-            }
-        }
-        val npcRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        if (residents.isEmpty()) {
-            npcRow.addView(TextView(context).apply {
-                text = "Nobody around right now"
-                setTextColor(ui.moss)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6))
-            })
-        } else {
-            residents.forEachIndexed { idx, npc ->
-                val trust = state.npcTrust[npc] ?: 0
-                val expr = when {
-                    trust >= 1 -> "relieved"
-                    trust <= -1 -> "guarded"
-                    else -> "neutral"
-                }
-                val firstName = npc.displayName.substringBefore(' ')
-                val npcChip = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    minimumHeight = ui.dp(40)
-                    background = ui.rippleBox(ui.cardDark, ui.moss, radiusDp = 7, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
-                    setPadding(ui.dp(6), ui.dp(5), ui.dp(8), ui.dp(5))
-                    contentDescription = "Talk to ${npc.displayName}"
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        if (idx > 0) marginStart = ui.dp(5)
-                    }
-                    addView(ui.pixelIcon(npc.portraitAsset(expr), 22).apply {
-                        (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(5)
-                    })
-                    addView(TextView(context).apply {
-                        text = "$firstName ›"
-                        setTextColor(ui.paper)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                        setTypeface(null, Typeface.BOLD)
-                        maxLines = 1
-                    })
-                    setOnClickListener {
-                        ui.haptic(it)
-                        cb.onOpenDialogue(npc)
-                    }
-                }
-                npcRow.addView(npcChip)
-            }
-        }
-        npcScroll.addView(npcRow)
-        bar.addView(npcScroll)
-
-        // Pinned Quick Action Chip (Radio at Garage, Go Home elsewhere)
-        val quickBtn: View = if (state.location == LocationId.GARAGE) {
-            val activeEv = GameRules.activeEvent(state)
-            val unheard = "tutorial.radio_heard" !in state.flags
-            val highlight = unheard || activeEv != null
-            LinearLayout(context).apply {
+        return ui.panel(paddingH = 7, paddingV = 6, bottomMarginDp = 5).apply {
+            val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                minimumHeight = ui.dp(40)
-                background = ui.rippleBox(
-                    if (highlight) ui.amber else ui.cardDark,
-                    if (highlight) ui.amber else ui.moss,
-                    radiusDp = 7,
-                    strokeWidthDp = 1,
-                    rippleColor = if (highlight) Color.parseColor("#33102927") else ui.rippleAmber
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
                 )
-                setPadding(ui.dp(8), ui.dp(5), ui.dp(9), ui.dp(5))
-                contentDescription = "Listen to workbench radio"
-                addView(ui.pixelIcon("runtime/ui/ic_radio_24.png", 18).apply {
-                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
-                })
-                addView(TextView(context).apply {
-                    text = if (unheard) "Radio!" else "Radio"
-                    setTextColor(if (highlight) ui.riverInk else ui.paper)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                    setTypeface(null, Typeface.BOLD)
-                    maxLines = 1
-                })
-                setOnClickListener {
-                    ui.haptic(it)
-                    cb.onListenRadio()
+            }
+
+            val chipScroll = HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                isFillViewport = true
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = ui.dp(6)
                 }
             }
-        } else {
-            val homePlan = GameRules.walkPlan(state, LocationId.GARAGE)
-            val canHome = state.stamina >= homePlan.totalStamina && state.health > 0 &&
-                state.pendingConflict == null && !state.pendingShareDecision
-            LinearLayout(context).apply {
+            val chipStrip = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                minimumHeight = ui.dp(40)
-                isEnabled = canHome
-                isClickable = canHome
-                background = if (canHome) {
-                    ui.rippleBox(ui.cardDark, ui.moss, radiusDp = 7, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
-                } else {
-                    ui.roundedBox(ui.disabledBg, ui.borderDim, radiusDp = 7, strokeWidthDp = 1)
-                }
-                setPadding(ui.dp(8), ui.dp(5), ui.dp(9), ui.dp(5))
-                contentDescription = "Walk home to Mercer Garage (${homePlan.totalMinutes} minutes)"
-                addView(ui.pixelIcon("runtime/ui/ic_base_24.png", 18).apply {
-                    alpha = if (canHome) 1f else 0.45f
-                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
-                })
-                addView(TextView(context).apply {
-                    text = "Home ${homePlan.totalMinutes}m"
-                    setTextColor(if (canHome) ui.paper else ui.disabledText)
+                gravity = Gravity.CENTER_VERTICAL
+            }
+
+            if (residents.isEmpty()) {
+                chipStrip.addView(TextView(context).apply {
+                    text = L10n.t("Nobody here right now", "Tidak ada warga di sini")
+                    setTextColor(ui.recovery)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                    setTypeface(null, Typeface.BOLD)
-                    maxLines = 1
+                    setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(8))
                 })
-                if (canHome) {
-                    setOnClickListener {
-                        ui.haptic(it)
-                        cb.onReturnHome()
+            } else {
+                for ((idx, npc) in residents.withIndex()) {
+                    val trust = state.npcTrust[npc] ?: 0
+                    val expr = when {
+                        trust >= 1 -> "relieved"
+                        trust <= -1 -> "guarded"
+                        else -> "neutral"
                     }
+                    val qInd = GameRules.npcQuestIndicator(state, npc)
+                    val firstName = npc.displayName.substringBefore(" ")
+                    val hasAlert = qInd == NpcQuestIndicator.NEW || qInd == NpcQuestIndicator.TURN_IN
+
+                    val chip = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        isClickable = true
+                        isFocusable = true
+                        contentDescription = "Talk to ${npc.displayName}"
+                        minimumHeight = ui.dp(42)
+                        background = ui.rippleBox(
+                            ui.cardDark,
+                            if (hasAlert) ui.amber else ui.moss,
+                            radiusDp = 6,
+                            strokeWidthDp = if (hasAlert) 2 else 1
+                        )
+                        setPadding(ui.dp(5), ui.dp(4), ui.dp(8), ui.dp(4))
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply {
+                            if (idx > 0) marginStart = ui.dp(5)
+                        }
+                        addView(ui.portraitImage(npc.portraitAsset(expr), 28, 33, npc.displayName).apply {
+                            (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(5)
+                        })
+                        addView(LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(TextView(context).apply {
+                                text = firstName
+                                setTextColor(ui.paper)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                                setTypeface(null, Typeface.BOLD)
+                                maxLines = 1
+                            })
+                            addView(TextView(context).apply {
+                                text = L10n.questBadgeLabel(qInd)
+                                setTextColor(
+                                    when (qInd) {
+                                        NpcQuestIndicator.TURN_IN -> ui.recovery
+                                        NpcQuestIndicator.NEW -> ui.amber
+                                        NpcQuestIndicator.ACTIVE -> ui.amber
+                                        NpcQuestIndicator.NONE -> ui.moss
+                                    }
+                                )
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                                setTypeface(null, if (hasAlert) Typeface.BOLD else Typeface.NORMAL)
+                                maxLines = 1
+                            })
+                        })
+                        qInd.iconAsset?.let { iconPath ->
+                            addView(ui.pixelIcon(iconPath, 18).apply {
+                                (layoutParams as LinearLayout.LayoutParams).marginStart = ui.dp(4)
+                            })
+                        }
+                        setOnClickListener {
+                            ui.haptic(it)
+                            cb.onOpenDialogue(npc)
+                        }
+                    }
+                    chipStrip.addView(chip)
                 }
+            }
+            chipScroll.addView(chipStrip)
+            row.addView(chipScroll)
+
+            // Pinned right quick button: Radio at Garage, Go Home elsewhere
+            if (state.location == LocationId.GARAGE) {
+                val radioNeeds = "tutorial.radio_heard" !in state.flags || GameRules.allActiveEvents(state).isNotEmpty()
+                row.addView(buildQuickActionBtn(context, ui, "runtime/ui/ic_radio_24.png", "Radio", highlight = radioNeeds, enabled = true) {
+                    cb.onListenRadio()
+                })
+            } else {
+                val homePlan = GameRules.walkPlan(state, LocationId.GARAGE)
+                val canHome = state.stamina >= homePlan.totalStamina && state.health > 0
+                row.addView(buildQuickActionBtn(context, ui, "runtime/ui/ic_base_24.png", "${L10n.t("Home", "Pulang")} ${homePlan.totalMinutes}m", highlight = false, enabled = canHome) {
+                    cb.onReturnHome()
+                })
+            }
+
+            addView(row)
+        }
+    }
+
+    private fun buildQuickActionBtn(
+        context: Context,
+        ui: UiKit,
+        iconAsset: String,
+        label: String,
+        highlight: Boolean,
+        enabled: Boolean,
+        onClick: () -> Unit
+    ): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        minimumHeight = ui.dp(42)
+        isClickable = enabled
+        isFocusable = enabled
+        isEnabled = enabled
+        val bg = when {
+            !enabled -> ui.roundedBox(ui.disabledBg, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
+            highlight -> ui.rippleBox(ui.amber, ui.amber, radiusDp = 6, strokeWidthDp = 1, rippleColor = Color.parseColor("#33102927"))
+            else -> ui.rippleBox(ui.cardDark, ui.moss, radiusDp = 6, strokeWidthDp = 1)
+        }
+        background = bg
+        setPadding(ui.dp(8), ui.dp(6), ui.dp(9), ui.dp(6))
+        addView(ui.pixelIcon(iconAsset, 18).apply {
+            alpha = if (enabled) 1f else 0.45f
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+        })
+        addView(TextView(context).apply {
+            text = label
+            setTextColor(when {
+                !enabled -> ui.disabledText
+                highlight -> ui.riverInk
+                else -> ui.paper
+            })
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(null, Typeface.BOLD)
+            maxLines = 1
+        })
+        if (enabled) {
+            setOnClickListener {
+                ui.haptic(it)
+                onClick()
             }
         }
-        bar.addView(quickBtn)
-
-        return bar
     }
 
     fun buildLocationActions(
@@ -252,40 +286,53 @@ object LocationScreenBuilder {
             )
         }
 
-        // 1. Rescue prompt if 0 HP or stranded without stamina to walk home
+        // 1. Emergency Rescue banner if stranded or 0 HP
         if (GameRules.needsRescue(state)) {
-            root.addView(buildRescuePanel(ui, state, cb))
+            root.addView(buildRescueBanner(ui, state, cb))
         }
 
-        // 2. Active County Event Pill if relevant to this location
-        val activeEv = GameRules.activeEvent(state)
-        if (activeEv != null && activeEv.location == state.location) {
-            root.addView(ui.subCard(ui.cardDark, ui.amber, paddingH = 10, paddingV = 6, bottomMarginDp = 6).apply {
-                addView(
-                    ui.iconTextRow(
-                        activeEv.markerAsset,
-                        "${activeEv.title} · Until ${GameClock.formatTime12h(activeEv.closeMinute)} — ${activeEv.announcement}",
-                        ui.amber,
-                        bold = true,
-                        iconSizeDp = 18,
-                        textSizeSp = 12.5f
-                    )
-                )
+        // 2. Active event banner if matching current location
+        val localEv = GameRules.allActiveEvents(state).firstOrNull { it.location == state.location }
+        if (localEv != null) {
+            root.addView(ui.subCard(ui.deepSlot, ui.amber, paddingH = 9, paddingV = 6, bottomMarginDp = 5).apply {
+                addView(ui.iconTextRow(localEv.markerAsset, "${localEv.title} · ${L10n.t("until", "s/d")} ${GameClock.formatTime12h(localEv.closeMinute)}", ui.amber, bold = true))
+                addView(ui.smallText(localEv.announcement, ui.paper))
             })
         }
 
-        // 3. Location-specific zero-scroll panels
+        // 3. Location-specific fixed-frame Action Dock
         when (state.location) {
-            LocationId.GARAGE -> buildGaragePanels(context, ui, state, areaUi, cb, root)
-            LocationId.MARKET -> buildMarketPanels(context, ui, state, areaUi, cb, root)
-            LocationId.QUARRY -> buildQuarryPanels(context, ui, state, cb, root)
-            LocationId.RAIL_YARD -> buildRailYardPanels(context, ui, state, cb, root)
+            LocationId.GARAGE -> buildGarageDock(context, ui, state, areaUi, cb, root)
+            LocationId.MARKET -> buildMarketDock(context, ui, state, areaUi, cb, root)
+            LocationId.QUARRY -> buildQuarryDock(ui, state, cb, root)
+            LocationId.RAIL_YARD -> buildRailYardDock(ui, state, areaUi, cb, root)
+            LocationId.WOODS -> buildWoodsDock(ui, state, cb, root)
+            LocationId.DAM -> buildDamDock(ui, state, areaUi, cb, root)
         }
 
         return root
     }
 
-    private fun buildGaragePanels(
+    private fun buildRescueBanner(ui: UiKit, state: GameState, cb: Callbacks): View = ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 5).apply {
+        addView(ui.iconTextRow("runtime/ui/ic_rescue_24.png", L10n.t("Rescue Needed", "Butuh Rescue Darurat"), ui.alert, bold = true))
+        addView(ui.smallText(L10n.t("Wallet, Stash, Gear & Quest items are safe.", "Uang, Gudang, Alat & Item Quest tetap aman."), ui.paper))
+        addView(ui.primaryButton(L10n.t("Rescue (Preview Losses)", "Rescue (Lihat Risiko)"), compact = true) {
+            val preview = GameRules.previewRescueLoss(state)
+            val lostText = if (preview.itemsLost.isEmpty()) L10n.t("Lost: None.", "Hilang: Tidak ada.")
+            else "${L10n.t("Lost", "Hilang")} (${preview.unitsLostCount}/${preview.totalEligibleUnits}):\n" +
+                preview.itemsLost.entries.joinToString("\n") { "• ${it.value}× ${L10n.itemName(it.key)}" }
+            val safeText = "${L10n.t("Protected", "Aman")}:\n" + preview.protectedItems.joinToString("\n") { "• $it" }
+            ui.showAccessibleConfirmDialog(
+                title = L10n.t("Confirm Rescue", "Konfirmasi Rescue"),
+                message = "${L10n.t("Wake at Mercer Garage tomorrow 7:00 AM (40 HP, 60 Stam).", "Bangun di Mercer Garage besok jam 7:00 pagi (40 HP, 60 Stam).")}\n\n$lostText\n\n$safeText",
+                confirmLabel = L10n.t("Confirm Rescue", "Ya, Rescue"),
+                cancelLabel = L10n.t("Cancel", "Batal")
+            ) { cb.onRescue() }
+        })
+    }
+
+    // ==================== 1. MERCER GARAGE ====================
+    private fun buildGarageDock(
         context: Context,
         ui: UiKit,
         state: GameState,
@@ -293,434 +340,273 @@ object LocationScreenBuilder {
         cb: Callbacks,
         root: LinearLayout
     ) {
-        // Opening Radio Prompt (compact side-by-side)
-        if ("tutorial.radio_heard" !in state.flags) {
-            root.addView(ui.subCard(ui.panelPine, ui.amber, paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-                addView(ui.iconTextRow("runtime/ui/ic_radio_24.png", "Workbench radio is blinking — dawn report incoming!", ui.amber, bold = true, iconSizeDp = 18, textSizeSp = 13f))
-                val listenBtn = ui.primaryButton("Listen to Radio", compact = true) { cb.onListenRadio() }
-                val skipBtn = ui.secondaryButton("Explore Freely", compact = true) { cb.onExploreFreely() }
-                addView(ui.twoColumnRow(listenBtn, skipBtn, bottomMarginDp = 0))
-            })
-        }
-
-        val garageFacilities = listOf(
-            FacilityId.GARDEN_BED,
-            FacilityId.WORKBENCH,
-            FacilityId.IRRIGATION_PUMP,
-            FacilityId.STASH_SHELVES,
-            FacilityId.FIELD_CART
-        )
-        val builtCount = garageFacilities.count { it in state.facilities }
-        val gardenBadge = when {
-            FacilityId.GARDEN_BED !in state.facilities -> "Garden"
-            state.garden.hasCrop && state.garden.growthTicks >= 2 -> "Garden ★"
-            state.garden.hasCrop && !state.garden.wateredToday -> "Garden 💧"
-            else -> "Garden"
-        }
+        val gardenBuilt = FacilityId.GARDEN_BED in state.facilities
+        val canBuildNow = listOf(
+            FacilityId.GARDEN_BED, FacilityId.WORKBENCH, FacilityId.IRRIGATION_PUMP,
+            FacilityId.STASH_SHELVES, FacilityId.FIELD_CART, FacilityId.CAMP_STOVE,
+            FacilityId.RAIN_BARREL, FacilityId.SOLAR_LAMP
+        ).any { it !in state.facilities && (isFacilityDirectlyBuildable(state, it) || GameRules.canBuildFacilityAfterUnload(state, it)) }
 
         root.addView(
             ui.segmentedTabs(
-                labels = listOf("Home", "Build ($builtCount/5)", gardenBadge),
+                labels = listOf(
+                    L10n.t("Home", "Rumah"),
+                    L10n.t("Cook/Craft", "Masak/Alat"),
+                    L10n.t("Build", "Bangun") + if (canBuildNow) " ★" else ""
+                ),
                 selectedIndex = areaUi.garageSubTab.coerceIn(0, 2)
-            ) { idx ->
-                cb.onUpdateAreaUi(areaUi.copy(garageSubTab = idx))
-            }
+            ) { idx -> cb.onUpdateAreaUi(areaUi.copy(garageSubTab = idx)) }
         )
 
         when (areaUi.garageSubTab) {
-            0 -> buildGarageHomeTab(ui, state, areaUi, cb, root)
-            1 -> buildGarageBuildTab(context, ui, state, areaUi, garageFacilities, cb, root)
-            else -> buildGarageGardenTab(ui, state, areaUi, cb, root)
-        }
-    }
-
-    private fun buildGarageHomeTab(
-        ui: UiKit,
-        state: GameState,
-        areaUi: AreaUiState,
-        cb: Callbacks,
-        root: LinearLayout
-    ) {
-        val packUnits = state.pack.values.sum()
-        val rations = GameRules.totalRationsAccessible(state)
-
-        // Row 1: Rest | Sleep
-        val restTile = ui.actionTile(
-            iconAsset = "runtime/ui/ic_stamina_24.png",
-            title = "Rest in Cot",
-            subtitle = if (GameRules.isSoaked(state)) "30m · +20⚡ · Dries off" else "30m · +20 stamina",
-            highlight = GameRules.isSoaked(state)
-        ) { cb.onRest() }
-
-        val sleepTile = ui.actionTile(
-            iconAsset = "runtime/ui/ic_rested_24.png",
-            title = "Sleep to 7 AM",
-            subtitle = "Full⚡ · +20HP · Rested",
-            highlight = state.stamina <= 14 || state.minuteOfDay >= 19 * 60
-        ) { cb.onSleep() }
-
-        root.addView(ui.twoColumnRow(restTile, sleepTile, bottomMarginDp = 6))
-
-        // Row 2: Unload Pack | Eat Ration
-        val unloadTile = ui.actionTile(
-            iconAsset = "runtime/ui/ic_pack_24.png",
-            title = "Unload Pack",
-            subtitle = if (packUnits > 0) "$packUnits units → Stash (Free)" else "Pack is empty",
-            highlight = packUnits > 0,
-            enabled = packUnits > 0
-        ) { cb.onUnloadAll() }
-
-        val eatTile = ui.actionTile(
-            iconAsset = "runtime/items/item_ration_32.png",
-            title = "Eat Ration",
-            subtitle = if (rations > 0) "5m · +15⚡ · Well Fed ($rations)" else "None owned",
-            highlight = false,
-            enabled = rations > 0
-        ) { cb.onEatRation() }
-
-        root.addView(ui.twoColumnRow(unloadTile, eatTile, bottomMarginDp = 6))
-
-        // Smart 1-tap contextual banner right under home buttons!
-        val gardenReadyToBuild = FacilityId.GARDEN_BED !in state.facilities &&
-            (isFacilityReadyFromStash(state, FacilityId.GARDEN_BED) ||
-                GameRules.canBuildFacilityAfterUnload(state, FacilityId.GARDEN_BED))
-
-        when {
-            gardenReadyToBuild -> {
-                root.addView(ui.actionTile(
-                    iconAsset = "runtime/ui/ic_build_24.png",
-                    title = "Ready to Build: Garden Bed!",
-                    subtitle = "You already have 2 Lumber, 1 Scrap & $5 in Stash — Tap to open Build ›",
-                    highlight = true
-                ) {
-                    cb.onUpdateAreaUi(areaUi.copy(garageSubTab = 1, selectedFacility = FacilityId.GARDEN_BED))
-                })
-            }
-            FacilityId.GARDEN_BED in state.facilities && state.garden.hasCrop && state.garden.growthTicks >= 2 -> {
-                root.addView(ui.actionTile(
-                    iconAsset = "runtime/items/item_produce_32.png",
-                    title = "Garden Crop is Ripe!",
-                    subtitle = "Harvest 3 Produce (10m · 2⚡) — worth $12 at Market ›",
-                    highlight = true
-                ) { cb.onHarvestPlot() })
-            }
-            FacilityId.GARDEN_BED in state.facilities && state.garden.hasCrop && !state.garden.wateredToday -> {
-                root.addView(ui.actionTile(
-                    iconAsset = "runtime/facilities/prop_garden_seedlings_64x48.png",
-                    title = "Garden Needs Water Today",
-                    subtitle = "Tap to water plot (10m · 2⚡) so it grows at dawn ›",
-                    highlight = false
-                ) { cb.onWaterPlot() })
-            }
-            FacilityId.GARDEN_BED in state.facilities && !state.garden.hasCrop && GameRules.totalSeedsAtGarage(state) > 0 -> {
-                root.addView(ui.actionTile(
-                    iconAsset = "runtime/items/item_seed_packet_32.png",
-                    title = "Garden Bed is Empty",
-                    subtitle = "Tap to plant 1 Seed Packet (10m · 2⚡) ›",
-                    highlight = false
-                ) { cb.onPlantCrop() })
-            }
-        }
-    }
-
-    private fun buildGarageBuildTab(
-        context: Context,
-        ui: UiKit,
-        state: GameState,
-        areaUi: AreaUiState,
-        facilities: List<FacilityId>,
-        cb: Callbacks,
-        root: LinearLayout
-    ) {
-        // Scroll-safe 5-pill facility picker — fills width evenly on standard screens, scrolls cleanly at 320dp/200% font!
-        val pickerScroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            isFillViewport = true
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = ui.dp(6) }
-        }
-        val pickerRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-        facilities.forEachIndexed { idx, fac ->
-            val selected = areaUi.selectedFacility == fac
-            val built = fac in state.facilities
-            val canBuildNow = !built && (
-                isFacilityReadyFromStash(state, fac) ||
-                    (fac == FacilityId.FIELD_CART && isFacilityReadyFromStash(state, fac, useJune = true))
-                )
-            val canUnloadBuild = !built && !canBuildNow && (
-                GameRules.canBuildFacilityAfterUnload(state, fac) ||
-                    (fac == FacilityId.FIELD_CART && GameRules.canBuildFacilityAfterUnload(state, fac, useJuneService = true))
-                )
-            val shortLabel = when (fac) {
-                FacilityId.GARDEN_BED -> "Garden"
-                FacilityId.WORKBENCH -> "Bench"
-                FacilityId.IRRIGATION_PUMP -> "Pump"
-                FacilityId.STASH_SHELVES -> "Shelf"
-                FacilityId.FIELD_CART -> "Cart"
-                FacilityId.COUNTY_FOOTBRIDGE -> "Bridge"
-            }
-            val mark = when {
-                built -> "✓"
-                canBuildNow || canUnloadBuild -> "★"
-                else -> ""
-            }
-            val pill = TextView(context).apply {
-                text = if (mark.isNotEmpty()) "$shortLabel$mark" else shortLabel
-                gravity = Gravity.CENTER
-                maxLines = 1
-                setTextColor(
-                    when {
-                        selected -> ui.riverInk
-                        built -> ui.recovery
-                        canBuildNow || canUnloadBuild -> ui.amber
-                        else -> ui.paper
-                    }
-                )
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                setTypeface(null, Typeface.BOLD)
-                minHeight = ui.dp(38)
-                minWidth = ui.dp(60)
-                setPadding(ui.dp(7), ui.dp(6), ui.dp(7), ui.dp(6))
-                background = ui.rippleBox(
-                    if (selected) ui.amber else ui.cardDark,
-                    when {
-                        selected -> ui.amber
-                        built -> ui.recovery
-                        canBuildNow || canUnloadBuild -> ui.amber
-                        else -> ui.borderDim
-                    },
-                    radiusDp = 7,
-                    strokeWidthDp = if (selected) 2 else 1
-                )
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    1f
-                ).apply {
-                    if (idx > 0) marginStart = ui.dp(4)
-                }
-                setOnClickListener {
-                    ui.haptic(it)
-                    cb.onUpdateAreaUi(areaUi.copy(selectedFacility = fac))
-                }
-            }
-            pickerRow.addView(pill)
-        }
-        pickerScroll.addView(pickerRow)
-        root.addView(pickerScroll)
-
-        // Single Selected Facility Blueprint Card
-        val fac = areaUi.selectedFacility.takeIf { it in facilities } ?: FacilityId.GARDEN_BED
-        val built = fac in state.facilities
-        val duration = GameRules.buildDurationMinutes(state, fac)
-
-        root.addView(ui.panel(paddingH = 10, paddingV = 9, bottomMarginDp = 4).apply {
-            val headRow = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = ui.dp(4) }
-                addView(ui.pixelIcon(fac.propAsset, 36).apply {
-                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(8)
-                })
-                addView(LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    addView(ui.titleText(fac.displayName, if (built) ui.recovery else ui.amber, sizeSp = 15.5f))
-                    addView(ui.smallText(fac.effectSummary, ui.paper))
-                })
-                addView(
-                    ui.pillBadge(
-                        if (built) "Installed ✓" else "$duration min",
-                        ui.deepSlot,
-                        if (built) ui.recovery else ui.amber,
-                        if (built) ui.recovery else ui.borderDim
+            0 -> {
+                root.addView(ui.panel(paddingH = 8, paddingV = 8, bottomMarginDp = 4).apply {
+                    // Row 1: Rest & Sleep
+                    val restTile = ui.actionTile(
+                        iconAsset = "runtime/ui/ic_rested_24.png",
+                        title = L10n.t("Rest · 30m", "Istirahat · 30m"),
+                        subtitle = L10n.t("+20 Stam · dry off", "+20 Stam · kering"),
+                        onClick = cb.onRest
                     )
-                )
-            }
-            addView(headRow)
+                    val sleepTile = ui.actionTile(
+                        iconAsset = "runtime/ui/ic_sleep_24.png",
+                        title = L10n.t("Sleep · 7 AM", "Tidur · 07:00"),
+                        subtitle = if (FacilityId.SOLAR_LAMP in state.facilities) {
+                            L10n.t("Full Stam · +30HP · Rest×3", "Penuh · +30HP · Rest×3")
+                        } else {
+                            L10n.t("Full Stam · +20HP · Rest×2", "Penuh · +20HP · Rest×2")
+                        },
+                        highlight = state.stamina <= 14 || state.health <= 60,
+                        onClick = cb.onSleep
+                    )
+                    addView(ui.twoColumnRow(restTile, sleepTile, bottomMarginDp = 5))
 
-            if (built) {
-                addView(ui.iconTextRow("runtime/ui/ic_check_24.png", "Installed at Mercer Garage.", ui.recovery, bold = true, iconSizeDp = 18, textSizeSp = 13f))
-                return@apply
-            }
-
-            // Materials & Cash chips
-            val matSummary = fac.materials.entries.joinToString("  ·  ") { (item, req) ->
-                val inStash = GameRules.stashStockOf(state, item)
-                val inPack = state.pack[item] ?: 0
-                val packTag = if (inStash < req && inPack > 0) " (+$inPack pack)" else ""
-                "${item.displayName} $inStash/$req$packTag"
-            } + "  ·  Cash $${state.cash}/$${fac.cashCost}"
-            addView(ui.smallText(matSummary, ui.amber, bold = true))
-
-            val missing = mutableListOf<String>()
-            if ((fac == FacilityId.IRRIGATION_PUMP || fac == FacilityId.FIELD_CART) && FacilityId.WORKBENCH !in state.facilities) {
-                missing.add("Build Workbench first")
-            }
-            for ((item, req) in fac.materials) {
-                val owned = GameRules.stashStockOf(state, item)
-                if (owned < req) {
-                    val inPack = state.pack[item] ?: 0
-                    if (owned + inPack >= req) {
-                        missing.add("${req - owned} ${item.displayName} in Pack (use Unload & Build)")
+                    // Row 2: Unload All / Rain Barrel + Garden 1-Tap Control!
+                    val packUnits = state.pack.values.sum()
+                    val barrelReady = FacilityId.RAIN_BARREL in state.facilities && state.rainBarrelFilled && state.rainBarrelUsedDay != state.day
+                    val leftTile = if (packUnits > 0) {
+                        ui.actionTile(
+                            iconAsset = "runtime/ui/ic_stash_24.png",
+                            title = L10n.t("Unload ($packUnits)", "Simpan ($packUnits)"),
+                            subtitle = L10n.t("Move to Stash · Free", "Ke Gudang · Gratis"),
+                            highlight = true,
+                            onClick = cb.onUnloadAll
+                        )
+                    } else if (barrelReady) {
+                        ui.actionTile(
+                            iconAsset = "runtime/ui/ic_water_can_24.png",
+                            title = L10n.t("Rain Barrel", "Minum Air"),
+                            subtitle = L10n.t("+15 Hunger · +10 Stam", "+15 Lapar · +10 Stam"),
+                            highlight = true,
+                            onClick = cb.onDrinkRainBarrel
+                        )
                     } else {
-                        missing.add("Need ${req - owned - inPack} more ${item.displayName}")
+                        val food = GameRules.bestEdibleItem(state)
+                        ui.actionTile(
+                            iconAsset = "runtime/ui/ic_hunger_24.png",
+                            title = food?.let { "${L10n.t("Eat", "Makan")} ${L10n.itemShortTag(it)}" } ?: L10n.t("No Food", "Tak Ada Makanan"),
+                            subtitle = food?.let { "+${it.hungerRestore}% ${L10n.t("Hunger", "Lapar")} · +${it.staminaRestore}⚡" } ?: L10n.t("Buy or forage", "Beli / cari beri"),
+                            enabled = food != null,
+                            onClick = { if (food != null) cb.onEatItem(food) }
+                        )
                     }
-                }
-            }
-            if (state.cash < fac.cashCost) {
-                missing.add("Need $${fac.cashCost - state.cash} more cash")
-            }
 
-            if (fac == FacilityId.FIELD_CART) {
-                val mechRank = state.skills[SkillId.MECHANICS] ?: 1
-                val juneReady = GameRules.canUseJuneCartService(state)
-                val soloReady = isFacilityReadyFromStash(state, fac, useJune = false)
-                val soloUnloadBuild = !soloReady && GameRules.canBuildFacilityAfterUnload(state, fac, useJuneService = false)
-                val juneReadyStash = isFacilityReadyFromStash(state, fac, useJune = true)
-                val juneUnloadBuild = !juneReadyStash && GameRules.canBuildFacilityAfterUnload(state, fac, useJuneService = true)
-
-                if (mechRank < 2) {
-                    addView(ui.smallText("Requires Mechanics Rank 2 (have $mechRank), OR pay June +$5 ($20 total) at Trust +1.", ui.recovery))
-                    if (juneReady && state.cash in fac.cashCost until 20) {
-                        missing.add("Need $${20 - state.cash} more for June's $20 assembly")
+                    val rightTile = if (!gardenBuilt) {
+                        ui.actionTile(
+                            iconAsset = "runtime/ui/ic_plant_24.png",
+                            title = L10n.t("Garden Bed", "Kebun Sayur"),
+                            subtitle = L10n.t("Open Build tab first", "Bangun di tab Bangun"),
+                            highlight = isFacilityDirectlyBuildable(state, FacilityId.GARDEN_BED),
+                            onClick = { cb.onUpdateAreaUi(areaUi.copy(garageSubTab = 2, selectedBuildFacility = FacilityId.GARDEN_BED)) }
+                        )
+                    } else {
+                        val g = state.garden
+                        when {
+                            !g.hasCrop -> {
+                                val seeds = GameRules.totalSeedsAtGarage(state)
+                                ui.actionTile(
+                                    iconAsset = "runtime/ui/ic_plant_24.png",
+                                    title = L10n.t("Plant Seed", "Tanam Bibit"),
+                                    subtitle = L10n.t("Have $seeds · 10m / 2⚡", "Punya $seeds · 10m / 2⚡"),
+                                    highlight = seeds > 0,
+                                    enabled = seeds > 0 && state.stamina >= 2,
+                                    onClick = cb.onPlantCrop
+                                )
+                            }
+                            g.growthTicks >= 2 -> ui.actionTile(
+                                iconAsset = "runtime/ui/ic_harvest_24.png",
+                                title = L10n.t("Harvest ×3!", "Panen ×3!"),
+                                subtitle = L10n.t("Ripe! 10m / 2⚡", "Matang! 10m / 2⚡"),
+                                highlight = true,
+                                enabled = state.stamina >= 2,
+                                onClick = cb.onHarvestPlot
+                            )
+                            !g.wateredToday -> ui.actionTile(
+                                iconAsset = "runtime/ui/ic_water_can_24.png",
+                                title = L10n.t("Water Plot", "Siram Kebun"),
+                                subtitle = "${g.growthTicks}/2 · 10m / 2⚡",
+                                highlight = true,
+                                enabled = state.stamina >= 2,
+                                onClick = cb.onWaterPlot
+                            )
+                            else -> ui.actionTile(
+                                iconAsset = "runtime/ui/ic_check_24.png",
+                                title = L10n.t("Watered (${g.growthTicks}/2)", "Disiram (${g.growthTicks}/2)"),
+                                subtitle = L10n.t("Grows at dawn", "Tumbuh saat fajar"),
+                                enabled = false,
+                                onClick = {}
+                            )
+                        }
                     }
-                }
-                if (missing.isNotEmpty() && !soloUnloadBuild && !juneUnloadBuild) {
-                    addView(ui.smallText("Missing: ${missing.joinToString("; ")}.", ui.alert))
-                }
-
-                val soloBtn = when {
-                    soloReady -> ui.primaryButton("Build Solo · $duration min", compact = true) { cb.onBuildFacility(fac, false) }
-                    soloUnloadBuild -> ui.primaryButton("Unload & Build Solo", compact = true) { cb.onUnloadAndBuildFacility(fac, false) }
-                    else -> ui.primaryButton("Build Solo (Mech 2)", enabled = false, compact = true) {}
-                }
-                if (mechRank < 2) {
-                    val juneBtn = when {
-                        juneReadyStash -> ui.secondaryButton("With June ($20)", compact = true) { cb.onBuildFacility(fac, true) }
-                        juneUnloadBuild -> ui.secondaryButton("Unload + June ($20)", compact = true) { cb.onUnloadAndBuildFacility(fac, true) }
-                        else -> ui.secondaryButton(if (juneReady) "With June ($20)" else "June Trust +1", enabled = false, compact = true) {}
-                    }
-                    addView(ui.twoColumnRow(soloBtn, juneBtn, 0))
-                } else {
-                    addView(soloBtn)
-                }
-            } else {
-                val readyStash = isFacilityReadyFromStash(state, fac)
-                val readyAfterUnload = !readyStash && GameRules.canBuildFacilityAfterUnload(state, fac)
-                if (missing.isNotEmpty() && !readyAfterUnload) {
-                    addView(ui.smallText("Missing: ${missing.joinToString("; ")}.", ui.alert))
-                }
-                when {
-                    readyStash -> addView(ui.primaryButton("Build ${fac.displayName} · $duration min", compact = true) {
-                        cb.onBuildFacility(fac, false)
-                    })
-                    readyAfterUnload -> addView(ui.primaryButton("Unload Pack & Build · $duration min", compact = true) {
-                        cb.onUnloadAndBuildFacility(fac, false)
-                    })
-                    else -> addView(ui.primaryButton("Build ${fac.displayName} · $duration min", enabled = false, compact = true) {})
-                }
-            }
-        })
-    }
-
-    private fun isFacilityReadyFromStash(state: GameState, fac: FacilityId, useJune: Boolean = false): Boolean {
-        if (fac in state.facilities) return false
-        if ((fac == FacilityId.IRRIGATION_PUMP || fac == FacilityId.FIELD_CART) && FacilityId.WORKBENCH !in state.facilities) {
-            return false
-        }
-        if (fac == FacilityId.FIELD_CART) {
-            val mech = state.skills[SkillId.MECHANICS] ?: 1
-            if (!useJune && mech < 2) return false
-            if (useJune && !GameRules.canUseJuneCartService(state)) return false
-        }
-        val cashCost = if (fac == FacilityId.FIELD_CART) GameRules.fieldCartCashCost(state, useJune) else fac.cashCost
-        if (state.cash < cashCost) return false
-        return fac.materials.all { (item, req) -> GameRules.stashStockOf(state, item) >= req }
-    }
-
-    private fun buildGarageGardenTab(
-        ui: UiKit,
-        state: GameState,
-        areaUi: AreaUiState,
-        cb: Callbacks,
-        root: LinearLayout
-    ) {
-        if (FacilityId.GARDEN_BED !in state.facilities) {
-            root.addView(ui.panel(paddingH = 10, paddingV = 9, bottomMarginDp = 4).apply {
-                addView(ui.iconTextRow("runtime/facilities/prop_garden_empty_64x48.png", "Garden Bed not built yet", ui.amber, bold = true))
-                addView(ui.smallText("Build the Garden Bed (2 Lumber, 1 Scrap, $5 — already in your starting stash!) to plant seeds and harvest 3 Produce every 2 watered dawns.", ui.paper))
-                addView(ui.primaryButton("Open Build → Garden Bed", compact = true) {
-                    cb.onUpdateAreaUi(areaUi.copy(garageSubTab = 1, selectedFacility = FacilityId.GARDEN_BED))
+                    addView(ui.twoColumnRow(leftTile, rightTile, bottomMarginDp = 0))
                 })
-            })
-            return
+            }
+
+            1 -> {
+                // Cook & Craft Gear Sub-tab
+                root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                    addView(
+                        ui.segmentedTabs(
+                            labels = listOf(
+                                L10n.t("Cook & Meds", "Masak & Obat"),
+                                L10n.t("Craft Gear (${state.craftedTools.size}/5)", "Alat (${state.craftedTools.size}/5)")
+                            ),
+                            selectedIndex = areaUi.garageCookCraftMode.coerceIn(0, 1)
+                        ) { m -> cb.onUpdateAreaUi(areaUi.copy(garageCookCraftMode = m)) }
+                    )
+
+                    if (areaUi.garageCookCraftMode == 0) {
+                        val hasStove = FacilityId.CAMP_STOVE in state.facilities
+                        if (!hasStove) {
+                            addView(ui.smallText(L10n.t("Build Camp Stove (Build tab) to cook Stew & Smoked Fish!", "Bangun Kompor Kayu (tab Bangun) untuk masak Sup & Ikan Asap!"), ui.amber))
+                        }
+                        val tiles = CookRecipeId.entries.map { r ->
+                            val reqOk = (!r.requiresStove || hasStove) &&
+                                (r.requiresStove || hasStove || FacilityId.WORKBENCH in state.facilities) &&
+                                r.ingredients.all { (item, qty) -> GameRules.totalOwnedStock(state, item) >= qty }
+                            val ingStr = r.ingredients.entries.joinToString("+") { "${it.value}${L10n.itemShortTag(it.key)}" }
+                            ui.compactGridTile(
+                                iconAsset = r.outputItem.iconAsset,
+                                title = "${r.outputQty}× ${L10n.itemShortTag(r.outputItem)}",
+                                subtitle = ingStr,
+                                highlight = reqOk,
+                                enabled = reqOk
+                            ) { cb.onCookRecipe(r) }
+                        }
+                        addView(ui.threeColumnRow(tiles, bottomMarginDp = 0))
+                    } else {
+                        val hasBench = FacilityId.WORKBENCH in state.facilities
+                        if (!hasBench) {
+                            addView(ui.smallText(L10n.t("Build Workbench first to craft permanent 0 lb Gear!", "Bangun Meja Kerja dulu untuk craft Alat 0 lb!"), ui.amber))
+                        }
+                        val recipes = CraftToolRecipe.entries
+                        val row1 = recipes.take(3).map { r -> buildToolTile(ui, state, r, hasBench, cb) }
+                        val row2 = recipes.drop(3).map { r -> buildToolTile(ui, state, r, hasBench, cb) }
+                        addView(ui.threeColumnRow(row1, bottomMarginDp = 5))
+                        addView(ui.twoColumnRow(row2[0], row2[1], bottomMarginDp = 0))
+                    }
+                })
+            }
+
+            else -> {
+                // Build Sub-tab (all 8 Garage facilities with scrollable pill bar + single detail frame)
+                val facilities = listOf(
+                    FacilityId.GARDEN_BED, FacilityId.WORKBENCH, FacilityId.IRRIGATION_PUMP,
+                    FacilityId.CAMP_STOVE, FacilityId.RAIN_BARREL, FacilityId.STASH_SHELVES,
+                    FacilityId.FIELD_CART, FacilityId.SOLAR_LAMP
+                )
+                val selected = areaUi.selectedBuildFacility.takeIf { it in facilities } ?: FacilityId.GARDEN_BED
+                root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                    val pillScroll = HorizontalScrollView(context).apply {
+                        isHorizontalScrollBarEnabled = false
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                            bottomMargin = ui.dp(6)
+                        }
+                    }
+                    val pillRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                    for ((idx, fac) in facilities.withIndex()) {
+                        val isSel = fac == selected
+                        val built = fac in state.facilities
+                        val ready = !built && (isFacilityDirectlyBuildable(state, fac) || GameRules.canBuildFacilityAfterUnload(state, fac))
+                        val label = (if (built) "✓ " else if (ready) "★ " else "") + L10n.facilityName(fac)
+                        pillRow.addView(TextView(context).apply {
+                            text = label
+                            setTextColor(if (isSel) ui.riverInk else if (built) ui.recovery else ui.paper)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                            setTypeface(null, Typeface.BOLD)
+                            background = ui.rippleBox(if (isSel) ui.amber else ui.cardDark, if (isSel) ui.amber else if (ready) ui.amber else ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
+                            setPadding(ui.dp(9), ui.dp(6), ui.dp(9), ui.dp(6))
+                            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                                if (idx > 0) marginStart = ui.dp(4)
+                            }
+                            setOnClickListener {
+                                ui.haptic(it)
+                                cb.onUpdateAreaUi(areaUi.copy(selectedBuildFacility = fac))
+                            }
+                        })
+                    }
+                    pillScroll.addView(pillRow)
+                    addView(pillScroll)
+
+                    val built = selected in state.facilities
+                    val dur = GameRules.buildDurationMinutes(state, selected)
+                    addView(ui.iconTextRow(selected.propAsset, "${L10n.facilityName(selected)} ($dur mnt)", if (built) ui.recovery else ui.amber, bold = true))
+                    addView(ui.smallText(L10n.facilityEffect(selected), ui.paper))
+
+                    if (built) {
+                        addView(ui.iconTextRow("runtime/ui/ic_check_24.png", L10n.t("Built at Mercer Garage!", "Sudah terpasang di garasi!"), ui.recovery, bold = true))
+                    } else {
+                        val reqLine = selected.materials.entries.joinToString(" · ") { (it, req) ->
+                            "${L10n.itemShortTag(it)} ${GameRules.totalOwnedStock(state, it)}/$req"
+                        } + " · $${state.cash}/$${selected.cashCost}"
+                        addView(ui.smallText(reqLine, ui.amber, bold = true))
+
+                        val directOk = isFacilityDirectlyBuildable(state, selected)
+                        val unloadOk = GameRules.canBuildFacilityAfterUnload(state, selected)
+                        if (selected == FacilityId.FIELD_CART && (state.skills[SkillId.MECHANICS] ?: 1) < 2) {
+                            val juneDirect = isFacilityDirectlyBuildable(state, selected, useJune = true)
+                            val juneUnload = GameRules.canBuildFacilityAfterUnload(state, selected, useJune = true)
+                            addView(
+                                ui.primaryButton(
+                                    L10n.t("Build with June (+$5) · ${dur}m", "Rakit dibantu June (+$5) · ${dur}m"),
+                                    enabled = juneDirect || juneUnload,
+                                    compact = true
+                                ) {
+                                    if (juneDirect) cb.onBuildFacility(selected, true) else cb.onUnloadAndBuildFacility(selected, true)
+                                }
+                            )
+                        } else {
+                            val btnText = when {
+                                directOk -> L10n.t("Build · $dur min", "Bangun · $dur mnt")
+                                unloadOk -> L10n.t("Unload & Build · $dur min", "Simpan & Bangun · $dur mnt")
+                                else -> L10n.t("Missing materials / Workbench", "Bahan / Meja Kerja belum cukup")
+                            }
+                            addView(ui.primaryButton(btnText, enabled = directOk || unloadOk, compact = true) {
+                                if (directOk) cb.onBuildFacility(selected, false) else cb.onUnloadAndBuildFacility(selected, false)
+                            })
+                        }
+                    }
+                })
+            }
         }
-
-        val g = state.garden
-        root.addView(ui.panel(paddingH = 10, paddingV = 9, bottomMarginDp = 4).apply {
-            val stageRatio = if (!g.hasCrop) 0f else (g.growthTicks / 2f).coerceIn(0f, 1f)
-            val statusColor = if (g.hasCrop && g.growthTicks >= 2) ui.amber else ui.recovery
-            addView(ui.titleText("Garden Bed · Harvests: ${state.harvestCount}", statusColor, sizeSp = 15f))
-            addView(ui.progressBar(stageRatio, statusColor, heightDp = 7))
-            addView(ui.spacer(5))
-            addView(ui.smallText(GameRules.gardenStatusSummary(state), ui.paper))
-
-            val pumpBadge = if (GameRules.isPumpRepaired(state)) {
-                "✓ Irrigation Pump active — auto-waters planted beds at dawn."
-            } else {
-                "Manual watering until Irrigation Pump is repaired."
-            }
-            addView(ui.smallText(pumpBadge, if (GameRules.isPumpRepaired(state)) ui.recovery else ui.moss))
-
-            when {
-                !g.hasCrop -> {
-                    val seeds = GameRules.totalSeedsAtGarage(state)
-                    addView(
-                        ui.primaryButton(
-                            "Plant 1 Seed Packet · 10m / 2⚡ (have $seeds)",
-                            enabled = seeds > 0 && state.stamina >= 2,
-                            compact = true
-                        ) { cb.onPlantCrop() }
-                    )
-                }
-                g.growthTicks >= 2 -> {
-                    addView(
-                        ui.primaryButton(
-                            "Harvest 3 Produce · 10m / 2⚡",
-                            enabled = state.stamina >= 2,
-                            compact = true
-                        ) { cb.onHarvestPlot() }
-                    )
-                }
-                !g.wateredToday -> {
-                    addView(
-                        ui.primaryButton(
-                            "Water Plot · 10m / 2⚡",
-                            enabled = state.stamina >= 2,
-                            compact = true
-                        ) { cb.onWaterPlot() }
-                    )
-                }
-                else -> {
-                    addView(ui.secondaryButton("Watered today — Sleep to grow at dawn", enabled = false, compact = true) {})
-                }
-            }
-        })
     }
 
-    private fun buildMarketPanels(
+    private fun buildToolTile(ui: UiKit, state: GameState, r: CraftToolRecipe, hasBench: Boolean, cb: Callbacks): View {
+        val owned = r.tool in state.craftedTools
+        val canCraft = !owned && hasBench && state.cash >= r.cashCost &&
+            r.materials.all { (item, qty) -> GameRules.totalOwnedStock(state, item) >= qty }
+        val costLine = if (owned) L10n.t("Owned ✓", "Punya ✓") else r.materials.entries.joinToString("+") { "${it.value}${L10n.itemShortTag(it.key)}" } + " $${r.cashCost}"
+        return ui.compactGridTile(
+            iconAsset = r.tool.iconAsset,
+            title = L10n.itemShortTag(r.tool),
+            subtitle = costLine,
+            highlight = canCraft,
+            enabled = canCraft
+        ) { cb.onCraftTool(r) }
+    }
+
+    // ==================== 2. BELL'S MARKET ====================
+    private fun buildMarketDock(
         context: Context,
         ui: UiKit,
         state: GameState,
@@ -729,503 +615,419 @@ object LocationScreenBuilder {
         root: LinearLayout
     ) {
         val staffed = GameRules.isMarketStaffed(state)
-        root.addView(ui.subCard(ui.cardDark, if (staffed) ui.recovery else ui.amber, paddingH = 9, paddingV = 5, bottomMarginDp = 6).apply {
-            addView(
-                ui.iconTextRow(
-                    if (staffed) "runtime/ui/ic_check_24.png" else "runtime/ui/ic_warning_24.png",
-                    GameRules.marketChalkboardText(state),
-                    if (staffed) ui.recovery else ui.amber,
-                    bold = true,
-                    iconSizeDp = 16,
-                    textSizeSp = 12f
-                )
-            )
-        })
-
-        val bridgeBadge = when {
-            GameRules.isMarketRunActive(state) && !GameRules.isEventCompletedToday(state, EventId.MARKET_RUN) -> "Bridge ★"
-            GameRules.isFootbridgeReadyToBuild(state) -> "Bridge ★"
-            else -> "Bridge"
-        }
-
+        val jobReady = state.dailyJobCompletedDay != state.day &&
+            (state.pack[GameRules.dailyJobForDay(state.worldSeed, state.day).item] ?: 0) >= GameRules.dailyJobForDay(state.worldSeed, state.day).qty
         root.addView(
             ui.segmentedTabs(
-                labels = listOf("Sell Goods", "Buy & Aid", bridgeBadge),
+                labels = listOf(
+                    L10n.t("Buy & Aid", "Beli & Medis"),
+                    L10n.t("Sell", "Jual"),
+                    L10n.t("Jobs/Bridge", "Kontrak") + if (jobReady) " ★" else ""
+                ),
                 selectedIndex = areaUi.marketSubTab.coerceIn(0, 2)
-            ) { idx ->
-                cb.onUpdateAreaUi(areaUi.copy(marketSubTab = idx))
-            }
+            ) { idx -> cb.onUpdateAreaUi(areaUi.copy(marketSubTab = idx)) }
         )
 
         when (areaUi.marketSubTab) {
-            0 -> buildMarketSellTab(context, ui, state, staffed, cb, root)
-            1 -> buildMarketBuyAidTab(context, ui, state, staffed, cb, root)
-            else -> buildMarketBridgeOrdersTab(ui, state, cb, root)
-        }
-    }
-
-    private fun buildMarketSellTab(
-        context: Context,
-        ui: UiKit,
-        state: GameState,
-        staffed: Boolean,
-        cb: Callbacks,
-        root: LinearLayout
-    ) {
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 4).apply {
-            addView(ui.sectionHeader(if (staffed) "Counter Open — Sell From Pack" else "24/7 Drop Box — Sell From Pack"))
-            val sellables = listOf(ItemId.PRODUCE, ItemId.LUMBER, ItemId.SCRAP, ItemId.STONE)
-            val owned = sellables.filter { (state.pack[it] ?: 0) > 0 }
-            if (owned.isEmpty()) {
-                addView(ui.smallText("No sellable goods in your Pack right now. Bring items from Mercer Garage or Slate Run Quarry:", ui.paper))
-                addView(ui.smallText("Prices: Produce $4 · Lumber $2 · Scrap $2 · Stone $1", ui.amber, bold = true))
-            } else {
-                for (item in owned) {
-                    val qty = state.pack[item] ?: 0
-                    val price = item.sellPrice ?: 0
-                    val card = ui.subCard(ui.cardDark, ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 5)
-                    val topRow = LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        addView(ui.pixelIcon(item.iconAsset, 24).apply {
-                            (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(7)
-                        })
-                        addView(TextView(context).apply {
-                            text = "${item.displayName} ×$qty"
-                            setTextColor(ui.paper)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                            setTypeface(null, Typeface.BOLD)
-                            maxLines = 1
-                            ellipsize = TextUtils.TruncateAt.END
-                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                        })
-                        addView(ui.pillBadge("$$price ea", ui.deepSlot, ui.recovery, ui.borderDim))
+            0 -> {
+                root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                    if (!staffed) {
+                        addView(ui.smallText(GameRules.marketChalkboardText(state), ui.alert, bold = true))
                     }
-                    card.addView(topRow)
-                    val sell1 = ui.secondaryButton("Sell 1 (+$$price)", compact = true) {
-                        cb.onSellMarket(item, 1)
+                    val buyRow1 = listOf(ItemId.SEED_PACKET, ItemId.RATION, ItemId.BERRIES).map { item ->
+                        val p = item.buyPrice ?: 0
+                        val ok = staffed && state.cash >= p && GameRules.canFitInPack(state, item, 1)
+                        ui.compactGridTile(item.iconAsset, L10n.itemShortTag(item), "$$p", enabled = ok) { cb.onBuyMarket(item, 1) }
                     }
-                    val sellAll = if (qty > 1) {
-                        ui.primaryButton("Sell All ×$qty (+$${price * qty})", compact = true) {
-                            cb.onSellMarket(item, qty)
-                        }
-                    } else null
-                    card.addView(if (sellAll != null) ui.twoColumnRow(sell1, sellAll, 0) else sell1)
-                    addView(card)
-                }
-            }
-        })
-    }
+                    addView(ui.threeColumnRow(buyRow1, bottomMarginDp = 5))
 
-    private fun buildMarketBuyAidTab(
-        context: Context,
-        ui: UiKit,
-        state: GameState,
-        staffed: Boolean,
-        cb: Callbacks,
-        root: LinearLayout
-    ) {
-        // 3-Column Buy Grid (uses vertical compactGridTile so narrow 320–360dp columns never truncate!)
-        val buyables = listOf(ItemId.SEED_PACKET, ItemId.RATION, ItemId.PUMP_BEARING)
-        val useVerticalStack = ui.fontScale() >= 1.5f
-        if (useVerticalStack) {
-            for (item in buyables) {
-                val price = item.buyPrice ?: 0
-                val w = GameClock.formatWeightHalfLb(item.weightHalfLb)
-                val fits = GameRules.canFitInPack(state, item, 1)
-                val canAfford = staffed && state.cash >= price && fits
-                val sub = when {
-                    !staffed -> "$$price · Closed"
-                    state.cash < price -> "$$price · Low $"
-                    !fits -> "$$price · Pack full"
-                    else -> "$$price · +$w lb"
-                }
-                root.addView(ui.actionTile(
-                    iconAsset = item.iconAsset,
-                    title = item.displayName,
-                    subtitle = sub,
-                    highlight = item == ItemId.PUMP_BEARING && !GameRules.isPumpRepaired(state) && canAfford,
-                    enabled = canAfford
-                ) { cb.onBuyMarket(item, 1) }.apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = ui.dp(5) }
+                    val bandageOk = staffed && state.cash >= 6 && GameRules.canFitInPack(state, ItemId.BANDAGE, 1)
+                    val bearingOk = staffed && state.cash >= 12 && GameRules.canFitInPack(state, ItemId.PUMP_BEARING, 1)
+                    val barterOk = staffed && GameRules.canExchangeProduceForRation(state)
+                    val freeAid = "mae.free_aid_available" in state.flags
+                    val aidNeed = state.health < GameState.MAX_HEALTH || state.bruised
+                    val aidOk = staffed && aidNeed && (freeAid || state.cash >= 4)
+
+                    val buyRow2 = listOf(
+                        ui.compactGridTile(ItemId.BANDAGE.iconAsset, L10n.itemShortTag(ItemId.BANDAGE), "$6 · +30HP", enabled = bandageOk) { cb.onBuyMarket(ItemId.BANDAGE, 1) },
+                        ui.compactGridTile(ItemId.PUMP_BEARING.iconAsset, "Bearing", "$12", enabled = bearingOk) { cb.onBuyMarket(ItemId.PUMP_BEARING, 1) },
+                        ui.compactGridTile("runtime/ui/ic_first_aid_24.png", L10n.t("First Aid", "P3K Mae"), if (freeAid) "FREE" else "$4", highlight = aidOk, enabled = aidOk) { cb.onFirstAid() }
+                    )
+                    addView(ui.threeColumnRow(buyRow2, bottomMarginDp = 4))
+                    if ((state.pack[ItemId.PRODUCE] ?: 0) > 0) {
+                        addView(ui.secondaryButton(L10n.t("Barter: 1 Produce → 1 Ration", "Tukar: 1 Panen → 1 Ransum"), enabled = barterOk, compact = true) { cb.onExchangeProduce() })
+                    }
                 })
             }
-        } else {
-            val buyRow = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = ui.dp(6) }
-            }
-            buyables.forEachIndexed { idx, item ->
-                val price = item.buyPrice ?: 0
-                val w = GameClock.formatWeightHalfLb(item.weightHalfLb)
-                val fits = GameRules.canFitInPack(state, item, 1)
-                val canAfford = staffed && state.cash >= price && fits
-                val sub = when {
-                    !staffed -> "$$price · Closed"
-                    state.cash < price -> "$$price · Low $"
-                    !fits -> "$$price · Full"
-                    else -> "$$price · ${w}lb"
-                }
-                val tile = ui.compactGridTile(
-                    iconAsset = item.iconAsset,
-                    title = when (item) {
-                        ItemId.SEED_PACKET -> "Seeds"
-                        ItemId.RATION -> "Ration"
-                        ItemId.PUMP_BEARING -> "Bearing"
-                        else -> item.displayName
-                    },
-                    subtitle = sub,
-                    highlight = item == ItemId.PUMP_BEARING && !GameRules.isPumpRepaired(state) && canAfford,
-                    enabled = canAfford
-                ) { cb.onBuyMarket(item, 1) }
-                tile.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                    if (idx > 0) marginStart = ui.dp(5)
-                }
-                buyRow.addView(tile)
-            }
-            root.addView(buyRow)
-        }
 
-        // Barter + First Aid side-by-side
-        val produce = state.pack[ItemId.PRODUCE] ?: 0
-        val canBarter = staffed && GameRules.canExchangeProduceForRation(state)
-        val barterSub = when {
-            !staffed -> "Wait for Mae"
-            produce <= 0 -> "Need Produce in pack"
-            !canBarter -> "Free 1 pack slot"
-            else -> "Have $produce in pack"
-        }
-        val barterTile = ui.actionTile(
-            iconAsset = "runtime/items/item_produce_32.png",
-            title = "1 Produce → Ration",
-            subtitle = barterSub,
-            enabled = canBarter
-        ) { cb.onExchangeProduce() }
-
-        val freeAid = "mae.free_aid_available" in state.flags
-        val aidNeeded = state.health < GameState.MAX_HEALTH || state.bruised
-        val aidEnabled = staffed && aidNeeded && (freeAid || state.cash >= 4)
-        val aidTile = ui.actionTile(
-            iconAsset = "runtime/ui/ic_health_24.png",
-            title = if (freeAid) "First Aid · FREE" else "First Aid · $4",
-            subtitle = if (aidNeeded) "+30 HP, cures Bruised" else "Already healthy",
-            highlight = aidEnabled,
-            enabled = aidEnabled
-        ) { cb.onFirstAid() }
-
-        root.addView(ui.twoColumnRow(barterTile, aidTile, bottomMarginDp = 4))
-    }
-
-    private fun buildMarketBridgeOrdersTab(
-        ui: UiKit,
-        state: GameState,
-        cb: Callbacks,
-        root: LinearLayout
-    ) {
-        // Active Market Run Event
-        if (GameRules.isMarketRunActive(state) && !GameRules.isEventCompletedToday(state, EventId.MARKET_RUN)) {
-            val lumber = state.pack[ItemId.LUMBER] ?: 0
-            val accepted = state.marketRunAcceptedDay == state.day
-            root.addView(ui.subCard(ui.panelPine, ui.amber, paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-                addView(ui.iconTextRow("runtime/events/marker_market_run_32.png", "Market Run (Until 4:00 PM) · 3 Lumber → $8", ui.amber, bold = true, iconSizeDp = 18, textSizeSp = 13f))
-                val acceptBtn = if (!accepted) {
-                    ui.secondaryButton("Accept Promise", compact = true) { cb.onAcceptMarketRun() }
-                } else {
-                    ui.secondaryButton("Promise Active", enabled = false, compact = true) {}
-                }
-                val deliverBtn = ui.primaryButton("Deliver 3 ($lumber)", enabled = lumber >= 3, compact = true) {
-                    cb.onDeliverMarketRun()
-                }
-                addView(ui.twoColumnRow(acceptBtn, deliverBtn, 0))
-            })
-        }
-
-        // County Footbridge Project
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-            addView(ui.sectionHeader("County Footbridge"))
-            when {
-                GameRules.isBridgeOpen(state) -> {
-                    addView(ui.iconTextRow("runtime/ui/ic_check_24.png", "Rebuilt! Market ↔ Rail Yard is 15 minutes permanently.", ui.recovery, bold = true, iconSizeDp = 18, textSizeSp = 13f))
-                }
-                !GameRules.isPumpRepaired(state) || state.harvestCount < 1 -> {
-                    val pumpText = if (GameRules.isPumpRepaired(state)) "✓ Pump Repaired" else "○ Repair Irrigation Pump"
-                    val cropText = if (state.harvestCount >= 1) "✓ 1st Crop Harvested" else "○ Harvest 1st Crop"
-                    addView(ui.iconTextRow("runtime/ui/ic_lock_24.png", "Unlocks after: $pumpText · $cropText", ui.paper, iconSizeDp = 18, textSizeSp = 13f))
-                }
-                else -> {
-                    val totalReq = 12 + 8 + 6 + 35
-                    val totalHave = state.footbridgeLumber + state.footbridgeStone + state.footbridgeScrap + state.footbridgeCash
-                    addView(ui.progressBar(totalHave.toFloat() / totalReq.toFloat(), ui.amber, heightDp = 7))
-                    addView(ui.spacer(4))
-                    addView(ui.smallText("Lumber ${state.footbridgeLumber}/12 · Stone ${state.footbridgeStone}/8 · Scrap ${state.footbridgeScrap}/6 · $${state.footbridgeCash}/$35", ui.amber, bold = true))
-                    if (GameRules.isFootbridgeReadyToBuild(state)) {
-                        addView(ui.primaryButton("Complete Footbridge · 120 min", compact = true) { cb.onCompleteFootbridge() })
+            1 -> {
+                root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                    addView(ui.smallText(if (staffed) L10n.t("Sell from Pack (Counter Open)", "Jual dari Tas (Kasir Buka)") else L10n.t("Sell via Drop Box (24/7)", "Jual lewat Kotak Drop (24 Jam)"), ui.recovery))
+                    val sellables = ItemId.entries.filter { it.sellPrice != null && (state.pack[it] ?: 0) > 0 }
+                    if (sellables.isEmpty()) {
+                        addView(ui.bodyText(L10n.t("Carry Lumber, Scrap, Stone, Produce, Fish, Herbs, or Dam parts in your Pack to sell.", "Bawa Kayu, Besi, Batu, Panen, Ikan, Herbal, atau komponen di Tas untuk dijual."), ui.paper, sizeSp = 13f))
                     } else {
-                        addView(ui.primaryButton("Contribute Pack Stock & Cash", compact = true) { cb.onContributeFootbridge() })
+                        var i = 0
+                        while (i < sellables.size) {
+                            val chunk = sellables.subList(i, minOf(i + 3, sellables.size))
+                            val tiles = chunk.map { item ->
+                                val qty = state.pack[item] ?: 0
+                                val p = item.sellPrice ?: 0
+                                ui.compactGridTile(item.iconAsset, "${L10n.itemShortTag(item)} ×$qty", "+$${p * qty}", highlight = true) {
+                                    cb.onSellMarket(item, qty)
+                                }
+                            }
+                            addView(ui.threeColumnRow(tiles, bottomMarginDp = 4))
+                            i += 3
+                        }
                     }
-                }
+                })
             }
-        })
 
-        // Post-Bridge Supply Orders
-        if (GameRules.isBridgeOpen(state)) {
-            val reqItem = GameRules.supplyOrderMaterial(state.day)
-            val have = state.pack[reqItem] ?: 0
-            root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 4).apply {
-                addView(ui.sectionHeader("County Supply Order (6 ${reqItem.displayName} · Have $have)"))
-                if (!state.supplyOrder.claimedGarageSign) {
-                    addView(ui.primaryButton("Turn in 6 → Garage Sign", enabled = have >= 6, compact = true) {
-                        cb.onCompleteSupplyOrder(SupplyRewardChoice.GARAGE_SIGN)
+            else -> {
+                root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                    // 1. Daily Contract Job (always fresh!)
+                    val job = GameRules.dailyJobForDay(state.worldSeed, state.day)
+                    val doneToday = state.dailyJobCompletedDay == state.day
+                    val have = state.pack[job.item] ?: 0
+                    val jobTitle = if (L10n.isId()) job.titleId else job.titleEn
+                    addView(ui.subCard(ui.deepSlot, if (!doneToday && have >= job.qty) ui.recovery else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 5).apply {
+                        addView(ui.iconTextRow(job.item.iconAsset, "${L10n.t("Daily Job", "Kontrak Harian")}: $jobTitle ($${job.cashReward})", ui.amber, bold = true))
+                        if (doneToday) {
+                            addView(ui.smallText(L10n.t("Completed today! New contract tomorrow.", "Selesai hari ini! Kontrak baru besok."), ui.recovery))
+                        } else {
+                            addView(
+                                ui.primaryButton(
+                                    L10n.t("Deliver ${job.qty}× ${L10n.itemShortTag(job.item)} ($have/${job.qty}) → +$${job.cashReward}", "Serahkan ${job.qty}× ${L10n.itemShortTag(job.item)} ($have/${job.qty}) → +$${job.cashReward}"),
+                                    enabled = have >= job.qty,
+                                    compact = true
+                                ) { cb.onCompleteDailyJob() }
+                            )
+                        }
                     })
-                }
-                if (!state.supplyOrder.claimedResidentStory) {
-                    addView(ui.primaryButton("Turn in 6 → Resident Story", enabled = have >= 6, compact = true) {
-                        cb.onCompleteSupplyOrder(SupplyRewardChoice.RESIDENT_STORY)
-                    })
-                }
-                if (state.supplyOrder.claimedGarageSign && state.supplyOrder.claimedResidentStory) {
-                    addView(ui.primaryButton("Turn in 6 → $10 Payout", enabled = have >= 6, compact = true) {
-                        cb.onCompleteSupplyOrder(SupplyRewardChoice.CASH_PAYOUT)
-                    })
-                }
-            })
+
+                    // 2. Market Run event (if active)
+                    if (GameRules.isMarketRunActive(state) && !GameRules.isEventCompletedToday(state, EventId.MARKET_RUN)) {
+                        val lum = state.pack[ItemId.LUMBER] ?: 0
+                        addView(
+                            ui.twoColumnRow(
+                                ui.secondaryButton(L10n.t("Accept Run", "Terima Run"), enabled = state.marketRunAcceptedDay != state.day, compact = true) { cb.onAcceptMarketRun() },
+                                ui.primaryButton("3 ${L10n.itemShortTag(ItemId.LUMBER)} ($lum/3) → $8", enabled = lum >= 3, compact = true) { cb.onDeliverMarketRun() },
+                                bottomMarginDp = 5
+                            )
+                        )
+                    }
+
+                    // 3. County Footbridge / Supply Order
+                    if (!GameRules.isBridgeOpen(state)) {
+                        val unlocked = GameRules.isPumpRepaired(state) && state.harvestCount >= 1
+                        addView(ui.smallText(
+                            if (unlocked) "Footbridge: L ${state.footbridgeLumber}/12 · S ${state.footbridgeStone}/8 · Sc ${state.footbridgeScrap}/6 · $${state.footbridgeCash}/$35"
+                            else L10n.t("Footbridge unlocks after Pump Repair & 1st Crop Harvest.", "Jembatan terbuka setelah Pompa & Panen Pertama."),
+                            ui.paper
+                        ))
+                        if (unlocked) {
+                            if (GameRules.isFootbridgeReadyToBuild(state)) {
+                                addView(ui.primaryButton(L10n.t("Complete Footbridge · 120m", "Selesaikan Jembatan · 120m"), compact = true) { cb.onCompleteFootbridge() })
+                            } else {
+                                addView(ui.primaryButton(L10n.t("Contribute Pack & Cash", "Setor Bahan & Uang"), compact = true) { cb.onContributeFootbridge() })
+                            }
+                        }
+                    } else {
+                        val req = GameRules.supplyOrderMaterial(state.day)
+                        val qty = state.pack[req] ?: 0
+                        val choice = when {
+                            !state.supplyOrder.claimedGarageSign -> SupplyRewardChoice.GARAGE_SIGN
+                            !state.supplyOrder.claimedResidentStory -> SupplyRewardChoice.RESIDENT_STORY
+                            else -> SupplyRewardChoice.CASH_PAYOUT
+                        }
+                        val rewardLbl = when (choice) {
+                            SupplyRewardChoice.GARAGE_SIGN -> L10n.t("Garage Sign", "Papan Garasi")
+                            SupplyRewardChoice.RESIDENT_STORY -> L10n.t("Valley Story", "Kisah Lembah")
+                            SupplyRewardChoice.CASH_PAYOUT -> "$10"
+                        }
+                        addView(
+                            ui.primaryButton(
+                                "${L10n.t("Supply Order", "Order")}: 6 ${L10n.itemShortTag(req)} ($qty/6) → $rewardLbl",
+                                enabled = qty >= 6,
+                                compact = true
+                            ) { cb.onCompleteSupplyOrder(choice) }
+                        )
+                    }
+                })
+            }
         }
     }
 
-    private fun buildQuarryPanels(
-        context: Context,
-        ui: UiKit,
-        state: GameState,
-        cb: Callbacks,
-        root: LinearLayout
-    ) {
-        if (state.cartLoanActiveDay == state.day) {
-            root.addView(ui.subCard(ui.panelPine, ui.amber, paddingH = 10, paddingV = 7, bottomMarginDp = 6).apply {
-                addView(ui.iconTextRow("runtime/ui/ic_clock_24.png", "Return Eli's borrowed cart by 6:00 PM today.", ui.amber, bold = true, iconSizeDp = 18, textSizeSp = 12.5f))
-                addView(ui.primaryButton("Return Cart to Eli (Free · Keep Promise)", compact = true) { cb.onReturnCart() })
-            })
-        }
-
+    // ==================== 3. SLATE RUN QUARRY ====================
+    private fun buildQuarryDock(ui: UiKit, state: GameState, cb: Callbacks, root: LinearLayout) {
         val cost = GameRules.mineStaminaCost(state)
         val curW = GameRules.packWeightHalfLb(state)
         val capW = GameRules.packLimitHalfLb(state)
-        val usedSl = GameRules.packSlotsUsed(state)
-        val capSl = GameRules.packSlotLimit(state)
-        val ratio = if (capW > 0) curW.toFloat() / capW.toFloat() else 1f
-        val barColor = if (ratio >= 0.85f) ui.alert else if (ratio >= 0.65f) ui.amber else ui.recovery
 
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 4).apply {
-            val head = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = ui.dp(4) }
-                addView(ui.pixelIcon("runtime/ui/ic_mine_24.png", 18).apply {
-                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(6)
-                })
-                addView(TextView(context).apply {
-                    text = "Gather Offcuts · 30m / $cost⚡"
-                    setTextColor(ui.amber)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                    setTypeface(null, Typeface.BOLD)
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                addView(ui.pillBadge("${GameClock.formatWeightHalfLb(curW)}/${GameClock.formatWeightHalfLb(capW)}lb · $usedSl/$capSl", ui.deepSlot, barColor, ui.borderDim))
+        root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+            if (state.cartLoanActiveDay == state.day) {
+                addView(ui.primaryButton(L10n.t("Return Eli's Borrowed Cart (Free)", "Kembalikan Gerobak Eli (Gratis)"), compact = true) { cb.onReturnCart() })
+                addView(ui.spacer(4))
             }
-            addView(head)
-            addView(ui.progressBar(ratio, barColor, heightDp = 6))
-            addView(ui.spacer(6))
-
-            // 3-Column Guaranteed Gather Grid (centered vertical tiles so titles never clip on 320–360dp phones!)
-            val options = listOf(
-                Triple(ItemId.LUMBER, "Lumber ×2", "+4 lb"),
-                Triple(ItemId.SCRAP, "Scrap ×2", "+2 lb"),
-                Triple(ItemId.STONE, "Stone ×2", "+6 lb")
-            )
-            if (ui.fontScale() >= 1.5f) {
-                for ((item, title, wt) in options) {
-                    val fits = GameRules.canFitInPack(state, item, 2)
-                    val stamOk = state.stamina >= cost
-                    val canDo = fits && stamOk
-                    val sub = when {
-                        !stamOk -> "Need $cost⚡"
-                        !fits -> "Pack full"
-                        else -> "$wt · 30m · $cost⚡"
-                    }
-                    addView(ui.actionTile(
-                        iconAsset = item.iconAsset,
-                        title = title,
-                        subtitle = sub,
-                        highlight = false,
-                        enabled = canDo
-                    ) { cb.onMineQuarry(item) }.apply {
-                        layoutParams = LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT
-                        ).apply { bottomMargin = ui.dp(5) }
-                    })
-                }
-            } else {
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    )
-                }
-                options.forEachIndexed { idx, (item, title, wt) ->
-                    val fits = GameRules.canFitInPack(state, item, 2)
-                    val stamOk = state.stamina >= cost
-                    val canDo = fits && stamOk
-                    val sub = when {
-                        !stamOk -> "Need $cost⚡"
-                        !fits -> "Pack full"
-                        else -> "$wt · $cost⚡"
-                    }
-                    val tile = ui.compactGridTile(
-                        iconAsset = item.iconAsset,
-                        title = title,
-                        subtitle = sub,
-                        highlight = false,
-                        enabled = canDo
-                    ) { cb.onMineQuarry(item) }
-                    tile.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                        if (idx > 0) marginStart = ui.dp(5)
-                    }
-                    row.addView(tile)
-                }
-                addView(row)
+            addView(ui.iconTextRow("runtime/ui/ic_mine_24.png", L10n.t("Mine / Gather · 30m / $cost⚡", "Tambang · 30m / $cost⚡"), ui.amber, bold = true))
+            val tiles = listOf(ItemId.LUMBER, ItemId.SCRAP, ItemId.STONE).map { mat ->
+                val fits = GameRules.canFitInPack(state, mat, 2)
+                val ok = fits && state.stamina >= cost
+                ui.compactGridTile(
+                    iconAsset = mat.iconAsset,
+                    title = "${L10n.itemShortTag(mat)} ×2",
+                    subtitle = "+${GameClock.formatWeightHalfLb(mat.weightHalfLb * 2)}lb",
+                    highlight = ok,
+                    enabled = ok
+                ) { cb.onMineQuarry(mat) }
             }
+            addView(ui.threeColumnRow(tiles, bottomMarginDp = 4))
+            addView(ui.smallText("${L10n.t("Pack", "Tas")}: ${GameClock.formatWeightHalfLb(curW)}/${GameClock.formatWeightHalfLb(capW)} lb · ${L10n.t("Slots", "Kotak")} ${GameRules.packSlotsUsed(state)}/${GameRules.packSlotLimit(state)}", ui.recovery))
         })
     }
 
-    private fun buildRailYardPanels(
-        context: Context,
+    // ==================== 4. LOWWATER RAIL YARD ====================
+    private fun buildRailYardDock(
         ui: UiKit,
         state: GameState,
+        areaUi: AreaUiState,
         cb: Callbacks,
         root: LinearLayout
     ) {
-        val searchCost = GameRules.searchStaminaCost(state)
-        val lowWater = GameRules.isLowWaterOpen(state)
+        root.addView(
+            ui.segmentedTabs(
+                labels = listOf(
+                    L10n.t("Salvage Crates", "Cari Loot"),
+                    L10n.t("Dock Fishing", "Memancing")
+                ),
+                selectedIndex = areaUi.railSubTab.coerceIn(0, 1)
+            ) { idx -> cb.onUpdateAreaUi(areaUi.copy(railSubTab = idx)) }
+        )
 
-        // 1. Blue Boxcar Card (compact!)
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-            val headRow = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = ui.dp(4) }
-                addView(TextView(context).apply {
-                    text = "EXPOSED BLUE BOXCAR"
-                    setTextColor(ui.amber)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                    setTypeface(null, Typeface.BOLD)
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                val statusPill = if (lowWater) {
-                    val minsLeft = (EventId.LOW_WATER.closeMinute - state.minuteOfDay).coerceAtLeast(0)
-                    val finishPastNoon = state.minuteOfDay + 15 > EventId.LOW_WATER.closeMinute
-                    ui.pillBadge(
-                        if (finishPastNoon) "Rising! ${minsLeft}m left" else "Open · ${minsLeft}m left",
-                        ui.deepSlot,
-                        if (finishPastNoon) ui.alert else ui.amber,
-                        if (finishPastNoon) ui.alert else ui.amber
-                    )
-                } else {
-                    ui.pillBadge("High Water", ui.deepSlot, ui.moss, ui.borderDim)
-                }
-                addView(statusPill)
-            }
-            addView(headRow)
+        if (areaUi.railSubTab == 0) {
+            val cost = GameRules.searchStaminaCost(state)
+            val lowWater = GameRules.isLowWaterOpen(state)
+            val insight = state.skills[SkillId.INSIGHT] ?: 1
 
-            when {
-                state.boxcarRemainingItems.isNotEmpty() -> {
-                    val itemCount = state.boxcarRemainingItems.values.sum()
-                    addView(ui.primaryButton("Open Boxcar Loot ($itemCount items waiting)", compact = true) {
+            root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                // Blue Boxcar action
+                val boxLoot = state.boxcarRemainingItems.isNotEmpty()
+                val boxTile = when {
+                    boxLoot -> ui.actionTile("runtime/items/item_pump_bearing_32.png", L10n.t("Open Boxcar Loot", "Ambil Loot Gerbong"), L10n.t("Items waiting!", "Ada barang!"), highlight = true) {
                         cb.onOpenLootModal(true, 0)
-                    })
-                }
-                lowWater && state.boxcarSearchedDay != state.day -> {
-                    val finishPastNoon = state.minuteOfDay + 15 > EventId.LOW_WATER.closeMinute
-                    if (finishPastNoon) {
-                        addView(ui.smallText("⚠ Starting now finishes past 12:00 PM → Soaked & no loot!", ui.alert, bold = true))
                     }
-                    addView(
-                        ui.primaryButton(
-                            "Search Blue Boxcar · 15m / $searchCost⚡",
-                            enabled = state.stamina >= searchCost,
-                            compact = true
-                        ) { cb.onSearchBoxcar() }
-                    )
+                    lowWater && state.boxcarSearchedDay != state.day -> ui.actionTile(
+                        "runtime/events/marker_low_water_32.png",
+                        L10n.t("Blue Boxcar · 15m", "Gerbong Biru · 15m"),
+                        "$cost⚡ · ${L10n.t("Dry until 12 PM", "Kering s/d 12:00")}",
+                        highlight = true,
+                        enabled = state.stamina >= cost
+                    ) { cb.onSearchBoxcar() }
+                    else -> ui.actionTile(
+                        "runtime/ui/ic_lock_24.png",
+                        L10n.t("Blue Boxcar", "Gerbong Biru"),
+                        if (lowWater) L10n.t("Cleared today", "Sudah dicari") else L10n.t("Flooded (Low Water 7–12)", "Tergenang air"),
+                        enabled = false
+                    ) {}
                 }
-                lowWater -> {
-                    addView(ui.smallText("Boxcar cleared for today's low water.", ui.recovery))
-                }
-                else -> {
-                    addView(ui.smallText("Flooded now. Opens on Day 1, 4, 7… (7:00 AM–12:00 PM). Ordinary crates below stay open!", ui.paper))
-                }
-            }
-        })
+                addView(boxTile)
+                addView(ui.spacer(5))
 
-        // 2. Side-by-Side Ordinary Salvage Crates
-        val insight = state.skills[SkillId.INSIGHT] ?: 1
-        if (insight >= 3 && state.bestSpotRevealedDay != state.day) {
-            root.addView(ui.secondaryButton("★ Insight Rank 3: Reveal Best Crate Today (Free)", compact = true) {
-                cb.onInsightBestSpot()
+                // 2 Ordinary Crates side by side
+                val c0 = buildCrateTile(ui, state, 0, cost, cb)
+                val c1 = buildCrateTile(ui, state, 1, cost, cb)
+                addView(ui.twoColumnRow(c0, c1, bottomMarginDp = if (insight >= 3 && state.bestSpotRevealedDay != state.day) 4 else 0))
+
+                if (insight >= 3 && state.bestSpotRevealedDay != state.day) {
+                    addView(ui.secondaryButton(L10n.t("Insight 3: Reveal Best Crate (Free)", "Insight 3: Cek Peti Terbaik (Gratis)"), compact = true) { cb.onInsightBestSpot() })
+                }
             })
-            root.addView(ui.spacer(5))
+        } else {
+            buildFishingPanel(ui, state, cb, root)
         }
-
-        val leftCrate = buildCrateTile(ui, state, 0, searchCost, insight, cb)
-        val rightCrate = buildCrateTile(ui, state, 1, searchCost, insight, cb)
-        root.addView(ui.twoColumnRow(leftCrate, rightCrate, bottomMarginDp = 4))
     }
 
-    private fun buildCrateTile(
+    private fun buildCrateTile(ui: UiKit, state: GameState, idx: Int, cost: Int, cb: Callbacks): View {
+        val spot = state.yardSpots[idx]
+        val searched = spot?.searchedDay == state.day
+        val hasLoot = spot?.remainingItems?.isNotEmpty() == true
+        val isBest = state.bestSpotRevealedDay == state.day && state.bestSpotIndex == idx
+        val star = if (isBest) " ★" else ""
+        return when {
+            hasLoot -> ui.actionTile("runtime/facilities/prop_crate_open_32.png", "${L10n.t("Crate", "Peti")} #${idx + 1} Loot", L10n.t("Tap to take", "Ketuk ambil"), highlight = true) {
+                cb.onOpenLootModal(false, idx)
+            }
+            !searched -> ui.actionTile(
+                "runtime/facilities/prop_crate_closed_32.png",
+                "${L10n.t("Crate", "Peti")} #${idx + 1}$star",
+                "15m · $cost⚡",
+                highlight = isBest,
+                enabled = state.stamina >= cost
+            ) { cb.onSearchSpot(idx) }
+            else -> ui.actionTile("runtime/facilities/prop_crate_open_32.png", "${L10n.t("Crate", "Peti")} #${idx + 1}", L10n.t("Empty today", "Kosong"), enabled = false) {}
+        }
+    }
+
+    // ==================== 5. PINE RIDGE WOODS (NEW!) ====================
+    private fun buildWoodsDock(ui: UiKit, state: GameState, cb: Callbacks, root: LinearLayout) {
+        val chopCost = GameRules.chopStaminaCost(state)
+        val forageCost = GameRules.forageStaminaCost(state)
+        val foragedToday = if (state.woodsForagedDay == state.day) state.woodsForageCount else 0
+        val hasSnare = GameRules.hasTool(state, ItemId.SNARE_TRAP)
+        val yieldLumber = 3 + (if (GameRules.hasTool(state, ItemId.IRON_AXE)) 1 else 0) + (if (GameRules.isStormSurgeActive(state)) 1 else 0)
+
+        root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+            val chopTile = ui.actionTile(
+                iconAsset = "runtime/ui/ic_chop_24.png",
+                title = L10n.t("Chop +$yieldLumber Lumber", "Tebang +$yieldLumber Kayu"),
+                subtitle = "30m · $chopCost⚡",
+                highlight = true,
+                enabled = state.stamina >= chopCost && GameRules.canFitInPack(state, ItemId.LUMBER, 1),
+                onClick = cb.onChopWoods
+            )
+            val forageTile = ui.actionTile(
+                iconAsset = "runtime/ui/ic_forage_24.png",
+                title = L10n.t("Forage ($foragedToday/3)", "Cari Bahan ($foragedToday/3)"),
+                subtitle = L10n.t("15m · $forageCost⚡ · Berries/Herbs", "15m · $forageCost⚡ · Beri/Herbal"),
+                highlight = foragedToday < 3,
+                enabled = foragedToday < 3 && state.stamina >= forageCost,
+                onClick = cb.onForageWoods
+            )
+            addView(ui.twoColumnRow(chopTile, forageTile, bottomMarginDp = 5))
+
+            val snareTile = when {
+                !hasSnare -> ui.actionTile(
+                    iconAsset = "runtime/items/item_snare_trap_32.png",
+                    title = L10n.t("Wire Snare", "Jerat Kawat"),
+                    subtitle = L10n.t("Craft at Workbench", "Craft di Meja Kerja"),
+                    enabled = false
+                ) {}
+                state.snareReady -> ui.actionTile(
+                    iconAsset = "runtime/items/item_snare_trap_32.png",
+                    title = L10n.t("Check Snare! ★", "Cek Jerat! ★"),
+                    subtitle = L10n.t("Catch ready! 10m", "Ada hasil! 10m"),
+                    highlight = true,
+                    onClick = cb.onCheckSnare
+                )
+                state.snareSetDay > 0 -> ui.actionTile(
+                    iconAsset = "runtime/items/item_snare_trap_32.png",
+                    title = L10n.t("Snare Armed", "Jerat Terpasang"),
+                    subtitle = L10n.t("Check tomorrow dawn", "Cek besok pagi"),
+                    enabled = false
+                ) {}
+                else -> ui.actionTile(
+                    iconAsset = "runtime/items/item_snare_trap_32.png",
+                    title = L10n.t("Set Snare · 10m", "Pasang Jerat · 10m"),
+                    subtitle = L10n.t("3⚡ · Catch next dawn", "3⚡ · Panen besok"),
+                    enabled = state.stamina >= 3,
+                    onClick = cb.onSetSnare
+                )
+            }
+            val rainInfo = if (state.weather == com.lowwatercounty.game.sim.WeatherType.RAIN && !GameRules.hasRainProtection(state)) {
+                L10n.t("Rain: craft Raincoat!", "Hujan: buat Jas Hujan!")
+            } else {
+                L10n.t("Berries, Herbs & Timber", "Beri, Herbal & Kayu")
+            }
+            val infoTile = ui.actionTile(
+                iconAsset = state.weather.iconAsset,
+                title = L10n.weatherName(state.weather),
+                subtitle = rainInfo,
+                enabled = false
+            ) {}
+            addView(ui.twoColumnRow(snareTile, infoTile, bottomMarginDp = 0))
+        })
+    }
+
+    // ==================== 6. OLD HYDRO DAM (NEW!) ====================
+    private fun buildDamDock(
         ui: UiKit,
         state: GameState,
-        spotIdx: Int,
-        searchCost: Int,
-        insight: Int,
-        cb: Callbacks
-    ): View {
-        val spot = state.yardSpots[spotIdx]
-        val searchedToday = spot?.searchedDay == state.day
-        val isBest = state.bestSpotRevealedDay == state.day && state.bestSpotIndex == spotIdx
-        val hasLoot = spot != null && spot.remainingItems.isNotEmpty()
+        areaUi: AreaUiState,
+        cb: Callbacks,
+        root: LinearLayout
+    ) {
+        val damReady = GameRules.isDamReadyToRestore(state)
+        root.addView(
+            ui.segmentedTabs(
+                labels = listOf(
+                    L10n.t("Salvage & Fish", "Salvage & Pancing"),
+                    L10n.t("Hydro Power", "Listrik Dam") + if (damReady) " ★" else ""
+                ),
+                selectedIndex = areaUi.damSubTab.coerceIn(0, 1)
+            ) { idx -> cb.onUpdateAreaUi(areaUi.copy(damSubTab = idx)) }
+        )
 
-        val title = "Crate #${spotIdx + 1}" + if (isBest) " ★" else ""
-        val sub = when {
-            hasLoot -> "${spot!!.remainingItems.values.sum()} items — Tap to take!"
-            searchedToday -> "Cleared (refreshes tomorrow)"
-            insight >= 2 -> GameRules.spotClueLabel(state.worldSeed, state.day, spotIdx).removePrefix("Clue: ")
-            else -> "15m · $searchCost⚡"
-        }
+        if (areaUi.damSubTab == 0) {
+            val salvCount = if (state.damSalvagedDay == state.day) state.damSalvageCount else 0
+            val salvCost = GameRules.salvageDamStaminaCost(state)
+            val hasRod = GameRules.hasTool(state, ItemId.FISHING_ROD)
+            val fishCount = if (state.fishedDay == state.day) state.fishCountToday else 0
+            val fishCost = GameRules.fishStaminaCost(state)
 
-        return ui.actionTile(
-            iconAsset = if (hasLoot) "runtime/ui/ic_pack_24.png" else "runtime/ui/ic_search_24.png",
-            title = title,
-            subtitle = sub,
-            highlight = hasLoot || isBest,
-            enabled = hasLoot || (!searchedToday && state.stamina >= searchCost)
-        ) {
-            if (hasLoot) cb.onOpenLootModal(false, spotIdx)
-            else cb.onSearchSpot(spotIdx)
+            root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                val salvTile = ui.actionTile(
+                    iconAsset = "runtime/items/item_copper_wire_32.png",
+                    title = L10n.t("Salvage ($salvCount/3)", "Salvage ($salvCount/3)"),
+                    subtitle = "20m · $salvCost⚡ · Fuse/Cu/Bat",
+                    highlight = salvCount < 3,
+                    enabled = salvCount < 3 && state.stamina >= salvCost,
+                    onClick = cb.onSalvageDam
+                )
+                val fishTile = ui.actionTile(
+                    iconAsset = "runtime/ui/ic_fish_24.png",
+                    title = if (hasRod) L10n.t("Deep Fish ($fishCount/4)", "Pancing ($fishCount/4)") else L10n.t("Need Rod", "Butuh Pancing"),
+                    subtitle = if (hasRod) "20m · $fishCost⚡ · +1 Fish" else L10n.t("Craft at Workbench", "Craft di Garasi"),
+                    highlight = hasRod && fishCount < 4,
+                    enabled = hasRod && fishCount < 4 && state.stamina >= fishCost,
+                    onClick = cb.onFishAtWater
+                )
+                addView(ui.twoColumnRow(salvTile, fishTile, bottomMarginDp = 0))
+            })
+        } else {
+            root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 4).apply {
+                if (GameRules.isDamPowered(state)) {
+                    addView(ui.iconTextRow("runtime/ui/ic_check_24.png", L10n.t("Old Hydro Dam Powered! Chapter 2 Complete!", "Listrik Bendungan Hidup! Chapter 2 Tamat!"), ui.recovery, bold = true))
+                    addView(ui.smallText(L10n.t("All valley lights are on and Garage builds are 5 min faster permanently.", "Lampu lembah menyala dan bangun garasi permanen lebih cepat 5 menit."), ui.paper))
+                } else {
+                    addView(ui.iconTextRow("runtime/items/item_turbine_fuse_32.png", L10n.t("Restore Hydro Power (Chapter 2 Finale)", "Nyalakan Listrik Bendungan (Final Ch. 2)"), ui.amber, bold = true))
+                    addView(ui.smallText(
+                        "Fuse ${state.damFuse}/1 · Copper ${state.damCopper}/6 · Battery ${state.damBattery}/4 · Scrap ${state.damScrap}/8 · $${state.damCash}/$40",
+                        ui.paper,
+                        bold = true
+                    ))
+                    if (damReady) {
+                        addView(ui.primaryButton(L10n.t("Flip Breaker — Restore Hydro Power · 120m", "Nyalakan Turbin Listrik · 120m"), compact = true) { cb.onCompleteDam() })
+                    } else {
+                        addView(ui.primaryButton(L10n.t("Contribute Parts & Cash from Pack", "Setor Komponen & Uang dari Tas"), compact = true) { cb.onContributeDam() })
+                    }
+                }
+            })
         }
     }
 
-    // ==================== MODAL OVERLAYS (Zero-Scroll Dialog Cards!) ====================
+    private fun buildFishingPanel(ui: UiKit, state: GameState, cb: Callbacks, root: LinearLayout) {
+        val hasRod = GameRules.hasTool(state, ItemId.FISHING_ROD)
+        val count = if (state.fishedDay == state.day) state.fishCountToday else 0
+        val cost = GameRules.fishStaminaCost(state)
+        root.addView(ui.panel(paddingH = 9, paddingV = 8, bottomMarginDp = 4).apply {
+            addView(ui.iconTextRow("runtime/ui/ic_fish_24.png", L10n.t("Reservoir Fishing ($count/4 today)", "Memancing di Waduk ($count/4 hari ini)"), ui.amber, bold = true))
+            if (!hasRod) {
+                addView(ui.smallText(L10n.t("Craft a Fishing Rod at Mercer Garage Workbench (2 Lumber, 2 Scrap, $5) to fish here!", "Buat Alat Pancing di Meja Kerja garasi (2 Kayu, 2 Besi, $5) untuk memancing!"), ui.paper))
+            } else {
+                addView(ui.smallText(L10n.t("Catch River Catfish (cook into Stew/Smoked Fish, trade Silas, or sell $5) + sunken salvage.", "Tangkap Ikan Sungai (masak Sup/Ikan Asap, misi Silas, atau jual $5) + salvage."), ui.recovery))
+                addView(
+                    ui.primaryButton(
+                        L10n.t("Cast Line · 20m / $cost⚡", "Lempar Kail · 20m / $cost⚡"),
+                        enabled = count < 4 && state.stamina >= cost,
+                        compact = true
+                    ) { cb.onFishAtWater() }
+                )
+            }
+        })
+    }
+
+    // ==================== MODALS (DIALOGUE, CONFLICT, SHARE, LOOT) ====================
 
     fun buildDialogueOverlay(
         context: Context,
@@ -1239,40 +1041,29 @@ object LocationScreenBuilder {
         val node = GameRules.selectDialogueNode(state, npc, assets.dialogueNodes)
         val trust = state.npcTrust[npc] ?: 0
         val trustLabel = if (trust > 0) "+$trust" else "$trust"
+        val qInd = GameRules.npcQuestIndicator(state, npc)
 
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(ui.sectionHeader("Encounter · ${state.location.displayName}"))
-
             val headerRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = ui.dp(8) }
-
-                addView(ui.portraitImage(npc.portraitAsset(node.expression), 70, 82, npc.displayName))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = ui.dp(8)
+                }
+                addView(ui.portraitImage(npc.portraitAsset(node.expression), 72, 84, npc.displayName))
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     addView(ui.titleText(npc.displayName, ui.amber, sizeSp = 17f))
-                    addView(ui.smallText(npc.role, ui.recovery))
-                    addView(ui.iconTextRow("runtime/ui/ic_trust_24.png", "Trust: $trustLabel (${node.expression})", ui.paper, iconSizeDp = 16, textSizeSp = 13f))
+                    addView(ui.smallText(L10n.npcRole(npc), ui.recovery))
+                    addView(ui.iconTextRow("runtime/ui/ic_trust_24.png", "Trust: $trustLabel · ${L10n.questBadgeLabel(qInd)}", ui.paper))
                 })
             }
             addView(headerRow)
-
-            // Speech bubble box
-            addView(ui.subCard(ui.deepSlot, ui.moss, paddingH = 10, paddingV = 9, bottomMarginDp = 8).apply {
-                addView(ui.bodyText("“${node.line}”", ui.paper, bold = true, sizeSp = 15f))
-            })
+            addView(ui.bodyText("“${node.line}”", ui.paper, bold = true, sizeSp = 14.5f))
 
             for ((idx, choice) in node.choices.withIndex()) {
-                val promiseTerms = promisePreviewForOutcome(choice.outcome)
-                if (promiseTerms != null) {
-                    addView(ui.smallText("Promise terms: $promiseTerms", ui.amber, bold = true))
-                }
                 val btn = if (idx == 0) {
                     ui.primaryButton(choice.text, compact = true) { onChoice(node, choice.outcome) }
                 } else {
@@ -1280,30 +1071,30 @@ object LocationScreenBuilder {
                 }
                 addView(btn)
             }
-
-            addView(ui.secondaryButton("Close", compact = true) { onBack() })
+            addView(ui.secondaryButton(L10n.t("Close", "Tutup"), compact = true) { onBack() })
         }
     }
 
-    fun buildJuneShareModal(context: Context, ui: UiKit, state: GameState, cb: Callbacks): View =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(ui.sectionHeader("Promised Boxcar Split"))
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = ui.dp(8) }
-                addView(ui.portraitImage(NpcId.JUNE.portraitAsset("neutral"), 66, 78, NpcId.JUNE.displayName))
-                addView(ui.bodyText("June Mercer waits by the boxcar door: “We found extra salvage in the dry corner. Are you keeping your word on the split?”", ui.paper, bold = true, sizeSp = 14f))
-            }
-            addView(row)
-            val itemName = state.pendingShareItem?.displayName ?: "Scrap"
-            addView(ui.primaryButton("Give June 1 $itemName (Keep promise · Trust +1)", compact = true) { cb.onJuneShareChoice(true) })
-            addView(ui.secondaryButton("Keep everything (Break promise · Trust -1)", compact = true) { cb.onJuneShareChoice(false) })
+    fun buildJuneShareModal(context: Context, ui: UiKit, state: GameState, cb: Callbacks): View = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(ui.portraitImage(NpcId.JUNE.portraitAsset("neutral"), 66, 77, NpcId.JUNE.displayName))
+            addView(ui.bodyText(
+                L10n.t(
+                    "June Mercer waits by the door: “We found extra salvage. Keeping your word on the split?”",
+                    "June menunggu di pintu: “Kita dapat barang ekstra. Kamu tepati janji bagi hasil?”"
+                ),
+                ui.paper,
+                bold = true,
+                sizeSp = 14f
+            ))
         }
+        addView(row)
+        val itemName = L10n.itemName(state.pendingShareItem ?: ItemId.SCRAP)
+        addView(ui.primaryButton(L10n.t("Give June 1 $itemName (Trust +1)", "Berikan June 1 $itemName (Trust +1)"), compact = true) { cb.onJuneShareChoice(true) })
+        addView(ui.secondaryButton(L10n.t("Keep all (Break promise · Trust -1)", "Ambil semua (Ingkar · Trust -1)"), compact = true) { cb.onJuneShareChoice(false) })
+    }
 
     fun buildConflictModal(context: Context, ui: UiKit, state: GameState, cb: Callbacks): View {
         val conflict = state.pendingConflict!!
@@ -1314,42 +1105,25 @@ object LocationScreenBuilder {
 
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(ui.iconTextRow("runtime/ui/ic_warning_24.png", "Contested Crate (Turn-Based)", ui.amber, bold = true, iconSizeDp = 20, textSizeSp = 16f))
-            addView(ui.smallText("HP: ${state.health}/100 · Each action takes 5 min. Withdraw stays open every turn.", ui.recovery, bold = true))
-            addView(ui.bodyText("Someone has claimed this crate. How do you approach?", ui.paper, sizeSp = 14f))
-
+            addView(ui.iconTextRow("runtime/ui/ic_fight_24.png", L10n.t("Contested Crate (5m / turn)", "Peti Diperebutkan (5m / giliran)"), ui.amber, bold = true))
+            addView(ui.smallText(L10n.t("Someone claimed this crate. Choose carefully — Withdraw stays open.", "Ada pemulung mengklaim peti ini. Mundur selalu tersedia."), ui.paper))
             if (conflict.braced) {
-                addView(ui.smallText("✓ Braced: Next hit reduced from 10 HP to 5 HP.", ui.recovery, bold = true))
+                addView(ui.smallText(L10n.t("Braced: next hit halved to 5 HP.", "Bertahan: serangan berikut dikurangi jadi 5 HP."), ui.recovery, bold = true))
             }
 
-            if (insight >= 2) {
-                addView(ui.primaryButton("Talk (Insight $insight · Peaceful win · 5m)", compact = true) { cb.onConflictTalk() })
+            val talkBtn = if (insight >= 2) {
+                ui.actionTile("runtime/ui/ic_insight_24.png", L10n.t("Talk (Peaceful!)", "Bicara (Damai!)"), "Insight $insight · 0 HP", highlight = true, onClick = cb.onConflictTalk)
             } else if (conflict.rationOfferAvailable) {
-                addView(
-                    ui.primaryButton(
-                        "Trade 1 Ration for crate · 5m (have $rations)",
-                        enabled = rations > 0,
-                        compact = true
-                    ) { cb.onConflictTradeRation() }
-                )
+                ui.actionTile("runtime/items/item_ration_32.png", L10n.t("Trade 1 Ration", "Tukar 1 Ransum"), "${L10n.t("Have", "Punya")} $rations · 5m", highlight = rations > 0, enabled = rations > 0, onClick = cb.onConflictTradeRation)
             } else {
-                addView(ui.secondaryButton("Talk (Negotiate · 5m)", compact = true) { cb.onConflictTalk() })
+                ui.actionTile("runtime/ui/ic_trust_24.png", L10n.t("Talk (Negotiate)", "Bicara (Nego)"), "5m", onClick = cb.onConflictTalk)
             }
+            val pushBtn = ui.actionTile("runtime/ui/ic_fight_24.png", L10n.t("Push Back ($pushOdds%)", "Lawan ($pushOdds%)"), "-${failDmg}HP ${L10n.t("on fail", "jika gagal")}", highlight = true, onClick = cb.onConflictPushBack)
+            addView(ui.twoColumnRow(talkBtn, pushBtn, bottomMarginDp = 5))
 
-            addView(
-                ui.primaryButton(
-                    "Push Back · 5m ($pushOdds% · fail: -$failDmg HP & Bruised)",
-                    compact = true
-                ) { cb.onConflictPushBack() }
-            )
-
-            val braceBtn = ui.secondaryButton(
-                if (conflict.braced) "Braced ✓" else "Brace · 5m (Halve hit)",
-                enabled = !conflict.braced,
-                compact = true
-            ) { cb.onConflictBrace() }
-            val withdrawBtn = ui.secondaryButton("Withdraw · 5m", compact = true) { cb.onConflictWithdraw() }
-            addView(ui.twoColumnRow(braceBtn, withdrawBtn, 0))
+            val braceBtn = ui.actionTile("runtime/ui/ic_brace_24.png", L10n.t("Brace", "Bertahan"), L10n.t("Cut hit to 5HP", "Luka jadi 5HP"), enabled = !conflict.braced, onClick = cb.onConflictBrace)
+            val withdrawBtn = ui.actionTile("runtime/ui/ic_withdraw_24.png", L10n.t("Withdraw", "Mundur"), L10n.t("Safe exit · 5m", "Aman · 5m"), onClick = cb.onConflictWithdraw)
+            addView(ui.twoColumnRow(braceBtn, withdrawBtn, bottomMarginDp = 0))
         }
     }
 
@@ -1362,145 +1136,77 @@ object LocationScreenBuilder {
         cb: Callbacks,
         onClose: () -> Unit
     ): View {
-        val items = if (fromBoxcar) {
-            state.boxcarRemainingItems
-        } else {
-            state.yardSpots[spotIndex]?.remainingItems ?: emptyMap()
-        }
-        val title = if (fromBoxcar) "Blue Boxcar Loot" else "Yard Crate #${spotIndex + 1} Loot"
-        val curW = GameRules.packWeightHalfLb(state)
-        val capW = GameRules.packLimitHalfLb(state)
-        val usedSl = GameRules.packSlotsUsed(state)
-        val capSl = GameRules.packSlotLimit(state)
-
+        val items = if (fromBoxcar) state.boxcarRemainingItems else (state.yardSpots[spotIndex]?.remainingItems ?: emptyMap())
+        val title = if (fromBoxcar) L10n.t("Blue Boxcar Loot", "Loot Gerbong Biru") else "${L10n.t("Yard Crate", "Peti")} #${spotIndex + 1}"
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(ui.iconTextRow("runtime/ui/ic_pack_24.png", title, ui.amber, bold = true, iconSizeDp = 20, textSizeSp = 16f))
-            addView(ui.smallText("Pack: ${GameClock.formatWeightHalfLb(curW)}/${GameClock.formatWeightHalfLb(capW)} lb · Slots: $usedSl/$capSl (unclaimed stays until tomorrow)", ui.recovery))
-            addView(ui.progressBar(if (capW > 0) curW.toFloat() / capW.toFloat() else 1f, if (curW >= capW) ui.alert else ui.amber, heightDp = 6))
-            addView(ui.spacer(6))
+            addView(ui.iconTextRow("runtime/facilities/prop_crate_open_32.png", title, ui.amber, bold = true))
+            addView(ui.smallText(
+                "${L10n.t("Pack", "Tas")}: ${GameClock.formatWeightHalfLb(GameRules.packWeightHalfLb(state))}/${GameClock.formatWeightHalfLb(GameRules.packLimitHalfLb(state))} lb · ${L10n.t("Slots", "Kotak")} ${GameRules.packSlotsUsed(state)}/${GameRules.packSlotLimit(state)}",
+                ui.recovery
+            ))
 
             if (items.isEmpty()) {
-                addView(ui.bodyText("All items collected!", ui.recovery, bold = true))
-                addView(ui.primaryButton("Close", compact = true) { onClose() })
+                addView(ui.bodyText(L10n.t("All items collected!", "Semua barang sudah diambil!"), ui.recovery))
+                addView(ui.primaryButton(L10n.t("Close", "Tutup"), compact = true) { onClose() })
                 return@apply
             }
 
-            // 1-tap Take All button!
-            val anyFits = items.any { (item, qty) -> GameRules.maxQuantityFitInPack(state, item, qty) > 0 }
-            addView(ui.primaryButton(if (anyFits) "Take All That Fits" else "Pack Full — Cannot Take More", enabled = anyFits, compact = true) {
+            addView(ui.primaryButton(L10n.t("Take All That Fits", "Ambil Semua yang Muat"), compact = true) {
                 cb.onTakeAllLoot(fromBoxcar, spotIndex)
             })
-            addView(ui.spacer(5))
-
             for ((item, qty) in items) {
                 val maxFit = GameRules.maxQuantityFitInPack(state, item, qty)
-                val addW = GameClock.formatWeightHalfLb(item.weightHalfLb * qty)
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = ui.roundedBox(ui.deepSlot, if (item == ItemId.PUMP_BEARING) ui.amber else ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
-                    setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6))
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = ui.dp(5) }
-
-                    addView(ui.pixelIcon(item.iconAsset, 26).apply {
-                        (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(7)
-                    })
-                    addView(LinearLayout(context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                        addView(TextView(context).apply {
-                            text = "${item.displayName} ×$qty"
-                            setTextColor(if (item == ItemId.PUMP_BEARING) ui.amber else ui.paper)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                            setTypeface(null, Typeface.BOLD)
-                            maxLines = 1
-                            ellipsize = TextUtils.TruncateAt.END
-                        })
-                        addView(TextView(context).apply {
-                            val blockReason = if (maxFit == 0) {
-                                GameRules.packFitFailureReason(state, item, 1)
-                            } else null
-                            text = if (blockReason != null) {
-                                "+$addW lb · $blockReason"
-                            } else {
-                                "+$addW lb (${GameClock.formatWeightHalfLb(item.weightHalfLb)}lb ea)"
-                            }
-                            setTextColor(if (blockReason != null) ui.alert else ui.recovery)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                        })
-                    })
-                    addView(
-                        ui.secondaryButton(
-                            if (maxFit >= qty) "Take $qty" else if (maxFit > 0) "Take $maxFit" else "Full",
-                            enabled = maxFit > 0,
-                            compact = true
-                        ) {
+                addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 4).apply {
+                    addView(ui.iconTextRow(item.iconAsset, "${L10n.itemName(item)} ×$qty (${GameClock.formatWeightHalfLb(item.weightHalfLb * qty)} lb)", ui.paper, bold = true))
+                    if (maxFit > 0) {
+                        addView(ui.secondaryButton("${L10n.t("Take", "Ambil")} $maxFit ${L10n.itemShortTag(item)}", compact = true) {
                             cb.onTakeLoot(fromBoxcar, spotIndex, item, maxFit)
-                        }.apply {
-                            layoutParams = LinearLayout.LayoutParams(
-                                LinearLayout.LayoutParams.WRAP_CONTENT,
-                                LinearLayout.LayoutParams.WRAP_CONTENT
-                            )
-                        }
-                    )
-                }
-                addView(row)
-            }
-
-            val leaveBtn = ui.secondaryButton("Discard Rest", compact = true) {
-                val hasQuest = ItemId.PUMP_BEARING in items && !GameRules.isPumpRepaired(state)
-                if (hasQuest) {
-                    ui.showAccessibleConfirmDialog(
-                        title = "Leave Pump Bearing?",
-                        message = "You have not taken the Pump Bearing yet. Discard it anyway?",
-                        confirmLabel = "Discard",
-                        cancelLabel = "Keep"
-                    ) {
-                        cb.onLeaveLoot(fromBoxcar, spotIndex)
-                        onClose()
+                        })
+                    } else {
+                        val reason = GameRules.packFitFailureReason(state, item, 1) ?: L10n.t("Pack full", "Tas penuh")
+                        addView(ui.smallText(reason, ui.alert))
                     }
-                } else {
-                    cb.onLeaveLoot(fromBoxcar, spotIndex)
-                    onClose()
-                }
+                })
             }
-            val keepForLaterBtn = ui.secondaryButton("Keep Here & Close", compact = true) { onClose() }
-            addView(ui.twoColumnRow(leaveBtn, keepForLaterBtn, 0))
+            addView(
+                ui.twoColumnRow(
+                    ui.secondaryButton(L10n.t("Leave Rest", "Tinggalkan"), compact = true) {
+                        val hasQuest = ItemId.PUMP_BEARING in items && !GameRules.isPumpRepaired(state)
+                        if (hasQuest) {
+                            ui.showAccessibleConfirmDialog(
+                                title = L10n.t("Leave Pump Bearing?", "Tinggalkan Bearing Pompa?"),
+                                message = L10n.t("Pump Bearing is needed for the Irrigation Pump. Leave it anyway?", "Bearing Pompa dibutuhkan untuk Pompa Irigasi. Yakin tinggalkan?"),
+                                confirmLabel = L10n.t("Leave", "Tinggalkan"),
+                                cancelLabel = L10n.t("Cancel", "Batal")
+                            ) {
+                                cb.onLeaveLoot(fromBoxcar, spotIndex)
+                                onClose()
+                            }
+                        } else {
+                            cb.onLeaveLoot(fromBoxcar, spotIndex)
+                            onClose()
+                        }
+                    },
+                    ui.secondaryButton(L10n.t("Close", "Tutup"), compact = true) { onClose() },
+                    bottomMarginDp = 0
+                )
+            )
         }
     }
 
-    private fun buildRescuePanel(ui: UiKit, state: GameState, cb: Callbacks): View = ui.subCard(ui.panelPine, ui.alert, paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-        addView(ui.iconTextRow("runtime/ui/ic_warning_24.png", "Rescue Available", ui.alert, bold = true, iconSizeDp = 18, textSizeSp = 14f))
-        val why = if (state.health <= 0) "Health reached 0 HP." else "Not enough stamina to walk back to Mercer Garage."
-        addView(ui.smallText("$why Rescue returns you home tomorrow at 7 AM (40 HP, full stamina). Wallet, Stash, Basic Tools & Quest Bearing survive.", ui.paper))
-        addView(ui.primaryButton("Preview Rescue & Return Home", compact = true) {
-            val preview = GameRules.previewRescueLoss(state)
-            val lostLines = if (preview.itemsLost.isEmpty()) {
-                "Items lost: None (0 ordinary pack units)."
-            } else {
-                "Items lost (${preview.unitsLostCount} of ${preview.totalEligibleUnits} ordinary units, heaviest first):\n" +
-                    preview.itemsLost.entries.joinToString("\n") { "• ${it.value} × ${it.key.displayName}" }
-            }
-            val safeLines = "Protected:\n" + preview.protectedItems.joinToString("\n") { "• $it" }
-            ui.showAccessibleConfirmDialog(
-                title = "Confirm Rescue",
-                message = "Wake at Mercer Garage tomorrow at 7:00 AM with 40 HP and 60 stamina.\n\n$lostLines\n\n$safeLines",
-                confirmLabel = "Confirm Rescue",
-                cancelLabel = "Cancel"
-            ) {
-                cb.onRescue()
-            }
-        })
-    }
-
-    private fun promisePreviewForOutcome(outcome: String): String? = when (outcome) {
-        "june.share.accept" -> "Split the Low Water boxcar haul before noon. Keeping your word raises June's Trust (+1)."
-        "eli.loan.accept", "eli.loan.check" -> "Return Eli's cart to Slate Run Quarry by 6:00 PM today (+6 lb & +4 slots). Late return suspends borrowing until repaid with 2 Lumber."
-        "mae.delivery.promise" -> "Bring 1 Ration to Mae at Slate Run Quarry before 3:00 PM today. Breaking this promise lowers Mae's Trust."
-        else -> null
+    private fun isFacilityDirectlyBuildable(state: GameState, fac: FacilityId, useJune: Boolean = false): Boolean {
+        if (state.location != LocationId.GARAGE || fac in state.facilities) return false
+        if ((fac == FacilityId.IRRIGATION_PUMP || fac == FacilityId.FIELD_CART || fac == FacilityId.SOLAR_LAMP) &&
+            FacilityId.WORKBENCH !in state.facilities
+        ) return false
+        if (fac == FacilityId.FIELD_CART) {
+            val mech = state.skills[SkillId.MECHANICS] ?: 1
+            if (!useJune && mech < 2) return false
+            if (useJune && !GameRules.canUseJuneCartService(state)) return false
+        }
+        val cashCost = if (fac == FacilityId.FIELD_CART) GameRules.fieldCartCashCost(state, useJune) else fac.cashCost
+        if (state.cash < cashCost) return false
+        return fac.materials.all { (item, req) -> GameRules.stashStockOf(state, item) >= req }
     }
 }

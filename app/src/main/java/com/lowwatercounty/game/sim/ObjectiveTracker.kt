@@ -2,66 +2,122 @@ package com.lowwatercounty.game.sim
 
 object ObjectiveTracker {
 
-    val tutorialPages: List<TutorialPage> = listOf(
+    fun tutorialPages(): List<TutorialPage> = listOf(
         TutorialPage(
             stepNumber = 1,
             totalSteps = 4,
-            iconAsset = "runtime/ui/ic_base_24.png",
-            title = "Your Goal: Reconnect Lowwater County",
-            body = "You've taken over Mercer Garage in a flood-cut valley. Your main mission is to build a Garden Bed, harvest your first crop, repair the Irrigation Pump, and rebuild the County Footbridge at Bell's Market.",
-            tip = "Tap the Goal bar at the top of the screen anytime to see your checklist and next step."
+            iconAsset = "runtime/ui/ic_objective_24.png",
+            title = L10n.t("Your Goal: Rebuild & Power the Valley", "Tujuan Utama: Bangun & Nyalakan Lembah"),
+            body = L10n.t(
+                "Chapter 1: Build Garden Bed, harvest crops, repair the Pump & reopen County Footbridge.\nChapter 2: Explore Pine Ridge Woods, fish, cook, trade with Silas, and restore Old Hydro Dam!",
+                "Chapter 1: Bangun Kebun, panen sayur, perbaiki Pompa & buka Jembatan Lembah.\nChapter 2: Jelajahi Hutan Pine Ridge, memancing, masak, ketemu Silas, & nyalakan listrik Bendungan Tua!"
+            ),
+            tip = L10n.t(
+                "Tap the Goal bar at the top anytime to see your checklist & NPC missions.",
+                "Ketuk bar Objektif di atas layar kapan saja untuk melihat checklist & misi NPC."
+            )
         ),
         TutorialPage(
             stepNumber = 2,
             totalSteps = 4,
-            iconAsset = "runtime/ui/ic_clock_24.png",
-            title = "Time, Stamina & Timed Events",
-            body = "Walking, searching, and mining use Time and Stamina. Check the Workbench Radio for rotating County Events — Day 1 Low Water opens the Rail Yard boxcar only until 12:00 PM!",
-            tip = "Rest (+20 Stam) or Sleep (full Stam, +20 HP, Rested buff) at Mercer Garage, or eat Rations on the road."
+            iconAsset = "runtime/ui/ic_hunger_24.png",
+            title = L10n.t("Hunger, Stamina & Quick Eat", "Lapar, Stamina & Tombol Makan Cepat"),
+            body = L10n.t(
+                "Working and walking drain Stamina and Hunger. When hungry, a glowing Eat button appears right on the top bar — tap it once to eat without opening menus!",
+                "Bekerja & berjalan mengurangi Stamina dan Lapar. Saat lapar, tombol cepat Makan langsung muncul di bar atas — cukup 1 ketuk tanpa perlu scroll!"
+            ),
+            tip = L10n.t(
+                "Build a Camp Stove at Garage to cook Hot Camp Stew (+75 Hunger) and Smoked Fish.",
+                "Bangun Kompor Kayu di garasi untuk masak Sup Hangat (+75 Lapar) & Ikan Asap."
+            )
         ),
         TutorialPage(
             stepNumber = 3,
             totalSteps = 4,
             iconAsset = "runtime/ui/ic_pack_24.png",
-            title = "Grid Backpack vs. Garage Stash",
-            body = "Your Pack holds stackable item slots with both a Weight Limit (16 lb base) and a Slot Limit (8 boxes base). Tap any slot to inspect weight, stack size, value, and bulk actions.",
-            tip = "Unload materials at Mercer Garage for free — Garage builds pull from your Stash. Raise Strength or build a Field Cart to expand weight and slots!"
+            title = L10n.t("Grid Backpack, Stash & Gear", "Tas Kotak-Kotak, Gudang & Alat"),
+            body = L10n.t(
+                "Your Pack holds stackable item boxes with both Weight (lb) and Slot caps. Crafted tools (Fishing Rod, Hatchet, Raincoat, Snare, Lantern) equip in Gear at 0 lb!",
+                "Tas berisi kotak item stackable dengan batas Berat (lb) & Slot. Alat craft (Pancing, Kapak, Jas Hujan, Jerat, Lentera) terpasang otomatis di tab Alat (0 lb)!"
+            ),
+            tip = L10n.t(
+                "Unload materials at Mercer Garage for free — Garage builds pull from your Stash.",
+                "Simpan bahan di Gudang Garasi gratis — proyek bangun memakai stok Gudang."
+            )
         ),
         TutorialPage(
             stepNumber = 4,
             totalSteps = 4,
-            iconAsset = "runtime/ui/ic_trust_24.png",
-            title = "Residents, Skills & First Move",
-            body = "Talk to June, Eli, and Mae to earn Trust (free first aid, cart loans, salvage clues). Earn XP to unlock Character Points (CP) — you start with 1 CP ready to spend in the Hero tab!",
-            tip = "Right now: 1) Listen to the Radio, 2) Build your Garden Bed from starting stock, 3) Walk to Lowwater Rail Yard before noon for the Pump Bearing!"
+            iconAsset = "runtime/ui/ic_quest_new_24.png",
+            title = L10n.t("NPC Mission Markers (! / ?)", "Penanda Misi NPC (! / ?)"),
+            body = L10n.t(
+                "Watch the mission icons on residents: [!] = New mission available, [?] amber = In progress, [?] green = Ready to turn in!",
+                "Perhatikan ikon misi di dekat wajah warga: [!] = Misi baru, [?] kuning = Sedang berjalan, [?] hijau = Siap diserahkan!"
+            ),
+            tip = L10n.t(
+                "First moves: 1) Listen to Radio, 2) Build Garden Bed, 3) Visit Rail Yard before noon for the Pump Bearing!",
+                "Langkah awal: 1) Dengar Radio, 2) Bangun Kebun Sayur, 3) Pergi ke Rail Yard sebelum jam 12 siang ambil Bearing Pompa!"
+            )
         )
     )
 
-    val quickReferenceGuides: List<Pair<String, String>> = listOf(
-        "County Event Schedule (3-Day Cycle)" to
-            "• Day 1, 4, 7… Low Water (7 AM–12 PM): Blue Boxcar open at Rail Yard (Pump Bearing!).\n" +
-            "• Day 2, 5, 8… Quarry Call (9 AM–3 PM): Mae leaves Market for Quarry. Bring 1 Ration for free first aid.\n" +
-            "• Day 3, 6, 9… Market Run (8 AM–4 PM): Deliver 3 Lumber at Bell's Market for $8 & Eli's Trust.",
-        "Resident Schedules" to
-            "• June Mercer: Rail Yard during Low Water & 12–6 PM; Mercer Garage morning/evening.\n" +
-            "• Eli Reed: Slate Run Quarry 7 AM–5 PM (lends +6 lb cart until 6 PM); Market 5–7 PM; Garage evening.\n" +
-            "• Mae Collins: Bell's Market 8 AM–6 PM (except Quarry Call 9 AM–3 PM). Drop box stays open 24/7.",
-        "Pack Weight, Slots & Rescue" to
-            "• Weight cap: 16 lb base (+4 lb per Strength rank, +6 lb Field/Loaned Cart, -2 lb if Bruised).\n" +
-            "• Slot cap: 8 stackable boxes base (+2 per Strength rank, +4 with Cart).\n" +
-            "• Rescue: If stranded or at 0 HP, returns you home next day (40 HP, 60 Stam). Wallet, Stash, Basic Tools & Quest Bearing stay safe.",
-        "Status Effects" to
-            "• Rested (Sleep): Next 2 searches/mining cost -2 stamina.\n" +
-            "• Well Fed (Ration, 2h): Walking costs -1 stamina per road leg.\n" +
-            "• Soaked (High water, 90m): Searches cost +2 stamina. Rest at Garage to dry off.\n" +
-            "• Bruised (Failed Push Back): -2 lb carry cap until Sleep or Mae's First Aid."
+    val tutorialPages: List<TutorialPage>
+        get() = tutorialPages()
+
+    fun quickReferenceGuides(): List<Pair<String, String>> = listOf(
+        L10n.t("Events & Weather", "Event & Cuaca") to L10n.t(
+            "• Day 1/4/7: Low Water (7–12 Rail Yard) & Dam Inspection (12–5 Old Dam).\n" +
+                "• Day 2/5/8: Quarry Call (9–3 Quarry) & River Trader Silas (1–6 Market).\n" +
+                "• Day 3/6/9: Market Run (8–4 Market) & Storm Driftwood (Pine Woods).\n" +
+                "• Rain auto-waters Garden & fills Rain Barrel; wear Raincoat to avoid Soaked.",
+            "• Hari 1/4/7: Low Water (7–12 Rail Yard) & Inspeksi Bendungan (12–5 Bendungan).\n" +
+                "• Hari 2/5/8: Quarry Call (9–3 Quarry) & Pedagang Silas (1–6 Market).\n" +
+                "• Hari 3/6/9: Market Run (8–4 Market) & Badai Kayu (Hutan Pine Ridge).\n" +
+                "• Hujan menyiram Kebun otomatis & isi Tong Air; pakai Jas Hujan agar tidak Basah."
+        ),
+        L10n.t("Residents & Schedules", "Jadwal Warga") to L10n.t(
+            "• June Mercer: Rail Yard (Low Water & 12–6 PM), Garage morning/night.\n" +
+                "• Eli Reed: Quarry 7 AM–5 PM (lends +6 lb cart until 6 PM), Market 5–7 PM.\n" +
+                "• Mae Collins: Market 8 AM–6 PM (at Quarry during Quarry Call 9–3).\n" +
+                "• Silas Boone: Woods 7–12, Old Dam 12–5, Market evening (trades Dam parts!).",
+            "• June Mercer: Rail Yard (Low Water & 12–6 sore), Garasi pagi/malam.\n" +
+                "• Eli Reed: Quarry 7–5 sore (pinjam gerobak +6 lb s/d jam 6), Market 5–7.\n" +
+                "• Mae Collins: Market 8–6 sore (ke Quarry saat Quarry Call jam 9–3).\n" +
+                "• Silas Boone: Hutan 7–12, Bendungan 12–5, Market sore (tukar komponen Bendungan!)."
+        ),
+        L10n.t("Pack, Gear & Rescue", "Tas, Alat & Rescue") to L10n.t(
+            "• Pack limit: 16 lb + 4/Str + 6/Cart; 8 boxes + 2/Str + 4/Cart.\n" +
+                "• Craft 5 Gear tools at Workbench (0 lb): Fishing Rod, Hatchet, Raincoat, Snare, Lantern.\n" +
+                "• Rescue: Safe return home next dawn if 0 HP/stranded. Quest items, Gear & Cash stay safe.",
+            "• Batas Tas: 16 lb + 4/Str + 6/Gerobak; 8 kotak + 2/Str + 4/Gerobak.\n" +
+                "• Craft 5 Alat di Meja Kerja (0 lb): Pancing, Kapak, Jas Hujan, Jerat, Lentera.\n" +
+                "• Rescue: Pulang aman besok pagi bila 0 HP/kehabisan stamina. Item quest, Alat & Uang aman."
+        ),
+        L10n.t("Survival & Cooking", "Survival & Masak") to L10n.t(
+            "• Hunger ≤30% adds +1 stamina cost. Tap the glowing Eat button on top bar!\n" +
+                "• Camp Stove: Camp Stew (+75 Hunger, +35 Stam, +15 HP), Smoked Fish (+45 Hunger).\n" +
+                "• Field Bandage (2 Herbs + 1 Scrap): Heal +30 HP & cure Bruised anywhere!",
+            "• Lapar ≤30% menambah +1 biaya stamina. Ketuk tombol cepat Makan di bar atas!\n" +
+                "• Kompor Kayu: Sup Hangat (+75 Lapar, +35 Stam, +15 HP), Ikan Asap (+45 Lapar).\n" +
+                "• Perban Lapangan (2 Herbal + 1 Besi): Sembuhkan +30 HP & Memar di mana saja!"
+        )
     )
+
+    val quickReferenceGuides: List<Pair<String, String>>
+        get() = quickReferenceGuides()
 
     fun hasPumpBearingOwned(state: GameState): Boolean =
         GameRules.isPumpRepaired(state) ||
             (state.pack[ItemId.PUMP_BEARING] ?: 0) > 0 ||
             (state.stash[ItemId.PUMP_BEARING] ?: 0) > 0 ||
             ItemId.PUMP_BEARING in state.questStash
+
+    fun hasTurbineFuseOwned(state: GameState): Boolean =
+        GameRules.isDamPowered(state) ||
+            state.damFuse >= 1 ||
+            (state.pack[ItemId.TURBINE_FUSE] ?: 0) > 0 ||
+            (state.stash[ItemId.TURBINE_FUSE] ?: 0) > 0 ||
+            ItemId.TURBINE_FUSE in state.questStash
 
     fun milestones(state: GameState): List<ObjectiveStep> {
         val radioDone = "tutorial.radio_heard" in state.flags
@@ -72,182 +128,221 @@ object ObjectiveTracker {
         val pumpDone = GameRules.isPumpRepaired(state)
         val bridgeOpen = GameRules.isBridgeOpen(state)
         val cartBuilt = FacilityId.FIELD_CART in state.facilities
-        val allUniqueOrders = state.supplyOrder.claimedGarageSign && state.supplyOrder.claimedResidentStory
+        val stoveBuilt = FacilityId.CAMP_STOVE in state.facilities
+        val rodCrafted = GameRules.hasTool(state, ItemId.FISHING_ROD)
+        val hasFuse = hasTurbineFuseOwned(state)
+        val damPowered = GameRules.isDamPowered(state)
+
+        val lumOwned = GameRules.totalOwnedStock(state, ItemId.LUMBER)
+        val scrOwned = GameRules.totalOwnedStock(state, ItemId.SCRAP)
+        val stnOwned = GameRules.totalOwnedStock(state, ItemId.STONE)
 
         val steps = mutableListOf<ObjectiveStep>()
 
-        // 1. Radio
+        // === CHAPTER 1: RECONNECT THE COUNTY ===
         steps.add(
             ObjectiveStep(
                 id = "radio",
-                title = "Listen to the Workbench Radio",
-                summary = "Tune in at Mercer Garage to hear county alerts and today's timed event.",
-                progressText = if (radioDone) "Done" else "At Mercer Garage",
+                title = L10n.t("Listen to the Workbench Radio", "Dengarkan Radio Garasi"),
+                summary = L10n.t("Tune in at Mercer Garage for county alerts and weather.", "Dengarkan berita lembah & cuaca di Mercer Garage."),
+                progressText = if (radioDone) L10n.t("Done", "Selesai") else "Mercer Garage",
                 locationHint = LocationId.GARAGE,
-                status = if (radioDone) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE
+                status = if (radioDone) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
+                chapter = 1
             )
         )
-
-        // 2. Garden Bed
-        val lumOwned = GameRules.totalOwnedStock(state, ItemId.LUMBER)
-        val scrOwned = GameRules.totalOwnedStock(state, ItemId.SCRAP)
         steps.add(
             ObjectiveStep(
                 id = "garden_bed",
-                title = "Build the Garden Bed",
-                summary = "Start growing crops for cash and rations. You begin with enough stock in your Garage Stash!",
-                progressText = if (gardenBuilt) "Built" else "Lumber ${minOf(lumOwned, 2)}/2 · Scrap ${minOf(scrOwned, 1)}/1 · $${minOf(state.cash, 5)}/$5",
+                title = L10n.t("Build the Garden Bed", "Bangun Kebun Sayur"),
+                summary = L10n.t("Start growing food using your opening stash stock.", "Mulai bertani dengan stok awal di Gudang Garasi."),
+                progressText = if (gardenBuilt) L10n.t("Built", "Terbangun") else "${L10n.itemName(ItemId.LUMBER)} ${minOf(lumOwned, 2)}/2 · ${L10n.itemName(ItemId.SCRAP)} ${minOf(scrOwned, 1)}/1 · $${minOf(state.cash, 5)}/$5",
                 locationHint = LocationId.GARAGE,
-                status = when {
-                    gardenBuilt -> ObjectiveStatus.COMPLETED
-                    else -> ObjectiveStatus.ACTIVE
-                }
+                status = if (gardenBuilt) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
+                chapter = 1
             )
         )
-
-        // 3. First Crop Harvest
         val cropProgress = when {
-            harvested -> "Harvested (${state.harvestCount}×)"
-            !gardenBuilt -> "Requires Garden Bed first"
-            !state.garden.hasCrop -> "Plant 1 Seed Packet (have ${GameRules.totalSeedsAtGarage(state)})"
-            state.garden.growthTicks >= 2 -> "Ripe! Harvest 3 Produce now"
-            state.garden.wateredToday -> "Watered (${state.garden.growthTicks}/2) — sleep to next dawn"
-            else -> "Water plot (${state.garden.growthTicks}/2 growth)"
+            harvested -> L10n.t("Harvested (${state.harvestCount}×)", "Sudah panen (${state.harvestCount}×)")
+            !gardenBuilt -> L10n.t("Requires Garden Bed first", "Bangun Kebun Sayur dulu")
+            !state.garden.hasCrop -> L10n.t("Plant 1 Seed Packet (have ${GameRules.totalSeedsAtGarage(state)})", "Tanam 1 Bibit (punya ${GameRules.totalSeedsAtGarage(state)})")
+            state.garden.growthTicks >= 2 -> L10n.t("Ripe! Harvest 3 Produce now", "Siap panen! Ambil 3 Hasil Panen")
+            state.garden.wateredToday -> L10n.t("Watered (${state.garden.growthTicks}/2) — sleep to dawn", "Sudah disiram (${state.garden.growthTicks}/2) — tidur ke fajar")
+            else -> L10n.t("Water plot (${state.garden.growthTicks}/2)", "Siram kebun (${state.garden.growthTicks}/2)")
         }
         steps.add(
             ObjectiveStep(
                 id = "first_harvest",
-                title = "Harvest Your First Crop",
-                summary = "Plant a Seed Packet, water it across 2 dawns, and harvest 3 Produce ($4 each at Market).",
+                title = L10n.t("Harvest Your First Crop", "Panen Sayur Pertama"),
+                summary = L10n.t("Plant seeds, water across 2 dawns, harvest 3 Produce.", "Tanam bibit, siram 2 kali fajar, lalu panen 3 hasil."),
                 progressText = cropProgress,
                 locationHint = LocationId.GARAGE,
                 status = when {
                     harvested -> ObjectiveStatus.COMPLETED
                     gardenBuilt -> ObjectiveStatus.ACTIVE
                     else -> ObjectiveStatus.LOCKED
-                }
+                },
+                chapter = 1
             )
         )
-
-        // 4. Obtain Pump Bearing
         val bearingInStash = ItemId.PUMP_BEARING in state.questStash || (state.stash[ItemId.PUMP_BEARING] ?: 0) > 0
         val bearingProgress = when {
-            pumpDone -> "Installed in Pump"
-            bearingInStash -> "Stored in Garage Stash"
-            hasBearing -> "In Pack — unload at Mercer Garage"
-            GameRules.isLowWaterOpen(state) -> "Low Water OPEN! Boxcar closes at 12:00 PM"
-            else -> "Next Low Water at Rail Yard, or buy at Market ($12)"
+            pumpDone -> L10n.t("Installed in Pump", "Terpasang di Pompa")
+            bearingInStash -> L10n.t("Stored in Garage Stash", "Tersimpan di Gudang Garasi")
+            hasBearing -> L10n.t("In Pack — unload at Mercer Garage", "Di Tas — simpan ke Gudang Garasi")
+            GameRules.isLowWaterOpen(state) -> L10n.t("Low Water OPEN! Boxcar closes at 12:00 PM", "Low Water BUKA! Gerbong tutup jam 12:00")
+            else -> L10n.t("Next Low Water at Rail Yard, or buy at Market ($12)", "Tunggu Low Water di Rail Yard, atau beli di Market ($12)")
         }
         steps.add(
             ObjectiveStep(
                 id = "pump_bearing",
-                title = "Obtain a Pump Bearing",
-                summary = "Find a free bearing in the Rail Yard Blue Boxcar during Low Water (7 AM–12 PM), or buy a spare at Bell's Market for $12.",
+                title = L10n.t("Obtain a Pump Bearing", "Dapatkan Bearing Pompa"),
+                summary = L10n.t("Search Rail Yard Blue Boxcar during Low Water (7–12) or buy at Market ($12).", "Cari di Gerbong Biru Rail Yard saat Low Water (7–12) atau beli di Market ($12)."),
                 progressText = bearingProgress,
                 locationHint = if (GameRules.isLowWaterOpen(state)) LocationId.RAIL_YARD else LocationId.MARKET,
-                status = if (hasBearing) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE
+                status = if (hasBearing) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
+                chapter = 1
             )
         )
-
-        // 5. Build Workbench
         steps.add(
             ObjectiveStep(
                 id = "workbench",
-                title = "Build the Workbench",
-                summary = "Unlocks Irrigation Pump repair and Field Cart assembly. Gather Lumber & Scrap at Slate Run Quarry.",
-                progressText = if (benchBuilt) "Built" else "Lumber ${minOf(lumOwned, 4)}/4 · Scrap ${minOf(scrOwned, 4)}/4 · $${minOf(state.cash, 10)}/$10",
+                title = L10n.t("Build the Workbench", "Bangun Meja Kerja"),
+                summary = L10n.t("Unlocks Pump Repair, Field Cart, and all 5 Craftable Gear tools.", "Buka perbaikan Pompa, Gerobak & 5 Alat Crafting."),
+                progressText = if (benchBuilt) L10n.t("Built", "Terbangun") else "${L10n.itemName(ItemId.LUMBER)} ${minOf(lumOwned, 4)}/4 · ${L10n.itemName(ItemId.SCRAP)} ${minOf(scrOwned, 4)}/4 · $${minOf(state.cash, 10)}/$10",
                 locationHint = if (lumOwned >= 4 && scrOwned >= 4 && state.cash >= 10) LocationId.GARAGE else LocationId.QUARRY,
-                status = if (benchBuilt) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE
+                status = if (benchBuilt) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
+                chapter = 1
             )
         )
-
-        // 6. Repair Irrigation Pump
-        val pumpProgress = when {
-            pumpDone -> "Restored (auto-waters at dawn)"
-            !benchBuilt -> "Requires Workbench first"
-            else -> "Bearing ${if (hasBearing) 1 else 0}/1 · Scrap ${minOf(scrOwned, 2)}/2 · $${minOf(state.cash, 8)}/$8"
-        }
         steps.add(
             ObjectiveStep(
                 id = "irrigation_pump",
-                title = "Repair the Irrigation Pump",
-                summary = "Automatically waters planted crops every dawn and helps unlock the County Footbridge.",
-                progressText = pumpProgress,
+                title = L10n.t("Repair the Irrigation Pump", "Perbaiki Pompa Irigasi"),
+                summary = L10n.t("Auto-waters your Garden Bed every dawn.", "Menyiram kebun sayur otomatis setiap pagi."),
+                progressText = when {
+                    pumpDone -> L10n.t("Restored", "Selesai")
+                    !benchBuilt -> L10n.t("Requires Workbench first", "Bangun Meja Kerja dulu")
+                    else -> "Bearing ${if (hasBearing) 1 else 0}/1 · ${L10n.itemName(ItemId.SCRAP)} ${minOf(scrOwned, 2)}/2 · $${minOf(state.cash, 8)}/$8"
+                },
                 locationHint = LocationId.GARAGE,
                 status = when {
                     pumpDone -> ObjectiveStatus.COMPLETED
                     benchBuilt -> ObjectiveStatus.ACTIVE
                     else -> ObjectiveStatus.LOCKED
-                }
+                },
+                chapter = 1
             )
         )
-
-        // 7. County Footbridge
         val bridgeUnlocked = pumpDone && harvested
-        val bridgeProgress = when {
-            bridgeOpen -> "Open! Market ↔ Rail Yard is 15 min"
-            !bridgeUnlocked -> "Unlocks after Pump Repair & 1st Crop Harvest"
-            GameRules.isFootbridgeReadyToBuild(state) -> "All materials ready! Complete at Bell's Market"
-            else -> "Lumber ${state.footbridgeLumber}/12 · Stone ${state.footbridgeStone}/8 · Scrap ${state.footbridgeScrap}/6 · $${state.footbridgeCash}/$35"
-        }
         steps.add(
             ObjectiveStep(
                 id = "county_footbridge",
-                title = "Rebuild the County Footbridge",
-                summary = "Contribute materials in batches at Bell's Market to reopen the permanent 15-min Market ↔ Rail Yard shortcut.",
-                progressText = bridgeProgress,
+                title = L10n.t("Rebuild County Footbridge (Ch. 1)", "Bangun Jembatan Lembah (Ch. 1)"),
+                summary = L10n.t("Contribute batches at Bell's Market to open the 15-min Market ↔ Rail Yard shortcut.", "Setor bahan bertahap di Bell's Market untuk buka jalan pintas 15 mnt."),
+                progressText = when {
+                    bridgeOpen -> L10n.t("Open! Shortcut active", "Terbuka! Jalan pintas aktif")
+                    !bridgeUnlocked -> L10n.t("Needs Pump Repair & 1st Harvest", "Butuh Pompa & Panen Pertama")
+                    GameRules.isFootbridgeReadyToBuild(state) -> L10n.t("Ready! Complete at Bell's Market", "Lengkap! Selesaikan di Bell's Market")
+                    else -> "L:${state.footbridgeLumber}/12 S:${state.footbridgeStone}/8 Sc:${state.footbridgeScrap}/6 $${state.footbridgeCash}/$35"
+                },
                 locationHint = LocationId.MARKET,
                 status = when {
                     bridgeOpen -> ObjectiveStatus.COMPLETED
                     bridgeUnlocked -> ObjectiveStatus.ACTIVE
                     else -> ObjectiveStatus.LOCKED
-                }
+                },
+                chapter = 1
             )
         )
 
-        // 8. Field Cart (recommended upgrade)
+        // === CHAPTER 2: VALLEY EXPANSION (WOODS, FISHING, COOKING, SILAS & OLD HYDRO DAM) ===
         steps.add(
             ObjectiveStep(
-                id = "field_cart",
-                title = "Upgrade: Build the Field Cart",
-                summary = "Permanently adds +6 lb carry weight and +4 backpack grid slots. Needs Workbench + Mechanics 2 (or June Trust +1).",
-                progressText = if (cartBuilt) "Built (+6 lb, +4 slots)" else "Scrap ${minOf(scrOwned, 4)}/4 · Lumber ${minOf(lumOwned, 2)}/2 · $${minOf(state.cash, 15)}/$15",
+                id = "camp_stove",
+                title = L10n.t("Ch. 2: Build Camp Stove", "Ch. 2: Bangun Kompor Kayu"),
+                summary = L10n.t("Cook Hot Camp Stew (+75 Hunger) & Smoked Fish at Mercer Garage.", "Masak Sup Hangat (+75 Lapar) & Ikan Asap di Mercer Garage."),
+                progressText = if (stoveBuilt) L10n.t("Built", "Terbangun") else "${L10n.itemName(ItemId.STONE)} ${minOf(stnOwned, 2)}/2 · ${L10n.itemName(ItemId.SCRAP)} ${minOf(scrOwned, 3)}/3 · $${minOf(state.cash, 10)}/$10",
+                locationHint = LocationId.GARAGE,
+                status = if (stoveBuilt) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
+                chapter = 2
+            )
+        )
+        steps.add(
+            ObjectiveStep(
+                id = "fishing_rod",
+                title = L10n.t("Ch. 2: Craft Fishing Rod & Fish", "Ch. 2: Buat Pancing & Memancing"),
+                summary = L10n.t("Craft Fishing Rod at Workbench (2 Lumber, 2 Scrap, $5), then fish at Rail Yard or Old Dam.", "Buat Alat Pancing di Meja Kerja, lalu memancing di Rail Yard / Bendungan Tua."),
+                progressText = if (rodCrafted) L10n.t("Equipped (0 lb)", "Terpasang (0 lb)") else if (!benchBuilt) L10n.t("Needs Workbench", "Butuh Meja Kerja") else "2 Kayu · 2 Besi · $5",
                 locationHint = LocationId.GARAGE,
                 status = when {
-                    cartBuilt -> ObjectiveStatus.COMPLETED
+                    rodCrafted -> ObjectiveStatus.COMPLETED
                     benchBuilt -> ObjectiveStatus.ACTIVE
                     else -> ObjectiveStatus.LOCKED
-                }
+                },
+                chapter = 2
             )
         )
-
-        // 9. Post-bridge Supply Orders
-        val reqMat = GameRules.supplyOrderMaterial(state.day)
         steps.add(
             ObjectiveStep(
-                id = "supply_orders",
-                title = "County Supply Orders",
-                summary = "Turn in 6 rotating materials at Bell's Market for the Garage Sign, Resident Story, and $10 payouts.",
-                progressText = when {
-                    !bridgeOpen -> "Unlocks after County Footbridge"
-                    allUniqueOrders -> "All unique rewards claimed (${state.supplyOrder.completedCount} orders)"
-                    else -> "Now requesting: 6 ${reqMat.displayName} (in pack: ${state.pack[reqMat] ?: 0})"
+                id = "silas_quest",
+                title = L10n.t("Ch. 2: Trade with Silas Boone", "Ch. 2: Misi Pedagang Silas"),
+                summary = L10n.t("Meet Silas Boone (Woods/Dam/Market) and deliver 2 River Catfish & 2 Herbs for Dam parts.", "Temui Silas Boone (Hutan/Bendungan/Market) & antarkan 2 Ikan + 2 Herbal untuk komponen Bendungan."),
+                progressText = when (state.silasQuestStage) {
+                    0 -> L10n.t("Find Silas at ${L10n.shortLocName(GameRules.npcLocation(state, NpcId.SILAS))}", "Temui Silas di ${L10n.shortLocName(GameRules.npcLocation(state, NpcId.SILAS))}")
+                    1 -> L10n.t("Bring 2 Fish (${state.pack[ItemId.FISH] ?: 0}/2)", "Bawa 2 Ikan Sungai (${state.pack[ItemId.FISH] ?: 0}/2)")
+                    2 -> L10n.t("Bring 2 Herbs (${state.pack[ItemId.HERBS] ?: 0}/2)", "Bawa 2 Herbal Obat (${state.pack[ItemId.HERBS] ?: 0}/2)")
+                    else -> L10n.t("Trusted River Partner!", "Rekanan Terpercaya!")
                 },
-                locationHint = LocationId.MARKET,
-                status = when {
-                    allUniqueOrders -> ObjectiveStatus.COMPLETED
-                    bridgeOpen -> ObjectiveStatus.ACTIVE
-                    else -> ObjectiveStatus.LOCKED
-                }
+                locationHint = GameRules.npcLocation(state, NpcId.SILAS),
+                status = if (state.silasQuestStage >= 3) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
+                chapter = 2
             )
         )
-
+        steps.add(
+            ObjectiveStep(
+                id = "turbine_fuse",
+                title = L10n.t("Ch. 2: Find the Heavy Fuse", "Ch. 2: Cari Sekring Turbin"),
+                summary = L10n.t("Salvage Old Hydro Dam turbine bay (or buy spare from Silas for $18).", "Salvage ruang turbin Bendungan Tua (atau beli dari Silas $18)."),
+                progressText = if (hasFuse) L10n.t("Obtained", "Sudah didapat") else L10n.t("Salvage at Old Hydro Dam", "Salvage di Bendungan Tua"),
+                locationHint = LocationId.DAM,
+                status = if (hasFuse) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
+                chapter = 2
+            )
+        )
+        steps.add(
+            ObjectiveStep(
+                id = "hydro_dam",
+                title = L10n.t("Ch. 2 Finale: Restore Hydro Power", "Final Ch. 2: Nyalakan Listrik Bendungan"),
+                summary = L10n.t("Contribute Heavy Fuse, Copper Wire, Batteries, Scrap & $40 at Old Hydro Dam to power the valley!", "Setor Sekring, Kabel Tembaga, Baterai, Besi & $40 di Bendungan Tua untuk menyalakan listrik lembah!"),
+                progressText = when {
+                    damPowered -> L10n.t("Valley Powered! Ch. 2 Complete!", "Listrik Menyala! Ch. 2 Selesai!")
+                    GameRules.isDamReadyToRestore(state) -> L10n.t("All parts ready! Flip breaker at Old Dam!", "Siap! Nyalakan turbin di Bendungan Tua!")
+                    else -> "Fuse ${state.damFuse}/1 · Cu ${state.damCopper}/6 · Bat ${state.damBattery}/4 · Sc ${state.damScrap}/8 · $${state.damCash}/$40"
+                },
+                locationHint = LocationId.DAM,
+                status = if (damPowered) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
+                chapter = 2
+            )
+        )
+        if (!cartBuilt) {
+            steps.add(
+                ObjectiveStep(
+                    id = "field_cart",
+                    title = L10n.t("Upgrade: Build Field Cart", "Upgrade: Bangun Gerobak Dorong"),
+                    summary = L10n.t("Adds +6 lb weight & +4 pack slots permanently.", "Tambah +6 lb beban & +4 kotak tas permanen."),
+                    progressText = "${L10n.itemName(ItemId.SCRAP)} ${minOf(scrOwned, 4)}/4 · ${L10n.itemName(ItemId.LUMBER)} ${minOf(lumOwned, 2)}/2 · $${minOf(state.cash, 15)}/$15",
+                    locationHint = LocationId.GARAGE,
+                    status = if (benchBuilt) ObjectiveStatus.ACTIVE else ObjectiveStatus.LOCKED,
+                    chapter = 1
+                )
+            )
+        }
         return steps
     }
 
     fun currentObjective(state: GameState): ObjectiveStep {
         val list = milestones(state)
-        // Prefer urgent Low Water bearing step while Low Water is open and reachable in time
         val radioDone = "tutorial.radio_heard" in state.flags
         if (radioDone && GameRules.isLowWaterOpen(state) && !hasPumpBearingOwned(state)) {
             val plan = GameRules.walkPlan(state, LocationId.RAIL_YARD)
@@ -265,196 +360,130 @@ object ObjectiveTracker {
     }
 
     fun contextualHint(state: GameState): SmartHint {
-        // 1. Emergency Rescue
         if (GameRules.needsRescue(state)) {
             return SmartHint(
-                title = "Stranded — Use Rescue",
-                body = if (state.health <= 0) {
-                    "Your health hit 0 HP. Use Rescue to wake safely at Mercer Garage tomorrow morning. Wallet, Stash, Basic Tools, and your Quest Bearing stay safe."
-                } else {
-                    "You don't have enough stamina to walk home. Eat a Ration if you have one, otherwise tap Rescue to recover safely at Mercer Garage."
-                },
-                actionCue = "Tap Rescue in Area tab (or eat a Ration in Pack).",
+                title = L10n.t("Stranded — Use Rescue", "Terjebak — Gunakan Rescue"),
+                body = L10n.t(
+                    "Health is 0 HP or stamina too low to walk home. Eat food if available, or tap Rescue to wake safely at Mercer Garage tomorrow.",
+                    "HP habis atau stamina tidak cukup pulang. Makan makanan bila ada, atau tekan Rescue untuk pulang aman ke garasi besok pagi."
+                ),
+                actionCue = L10n.t("Tap Eat on top bar or Rescue below.", "Ketuk Makan di bar atas atau tombol Rescue."),
                 targetLocation = LocationId.GARAGE,
                 isUrgent = true
             )
         }
-
-        // 2. Pending mandatory encounters
         if (state.pendingShareDecision) {
             return SmartHint(
-                title = "June's Boxcar Split",
-                body = "Honoring your promise gives June 1 Scrap and raises her Trust to +1, unlocking dry salvage clues and her Field Cart assembly service (+$5).",
-                actionCue = "Decide whether to share with June now.",
+                title = L10n.t("June's Boxcar Split", "Janji Bagi Hasil June"),
+                body = L10n.t(
+                    "Giving June 1 Scrap keeps your promise and raises her Trust to +1.",
+                    "Berikan 1 Besi Tua ke June untuk menepati janji & menaikkan Trust +1."
+                ),
+                actionCue = L10n.t("Choose an option in the dialog.", "Pilih keputusan di kotak dialog."),
                 targetLocation = LocationId.RAIL_YARD,
                 isUrgent = true
             )
         }
         if (state.pendingConflict != null) {
             val insight = state.skills[SkillId.INSIGHT] ?: 1
-            val tip = if (insight >= 2) {
-                "Your Insight Rank $insight lets you resolve this peacefully via Talk with zero damage!"
-            } else {
-                "Talk lets you trade 1 Ration, Brace halves the next hit to 5 HP, or Withdraw lets you leave safely."
-            }
             return SmartHint(
-                title = "Contested Salvage Crate",
-                body = tip,
-                actionCue = "Choose an action in the Contested Crate dialog.",
+                title = L10n.t("Contested Salvage Crate", "Peti Diperebutkan"),
+                body = if (insight >= 2) {
+                    L10n.t(
+                        "Your Insight Rank $insight resolves this peacefully via Talk with zero damage!",
+                        "Insight Rank $insight membuatmu bisa menyelesaikan secara damai lewat Bicara tanpa luka!"
+                    )
+                } else {
+                    L10n.t(
+                        "Talk lets you trade 1 Ration, Brace halves damage to 5 HP, or Withdraw safely.",
+                        "Bicara bisa tukar 1 Ransum, Bertahan kurangi luka jadi 5 HP, atau Mundur dengan aman."
+                    )
+                },
+                actionCue = L10n.t("Pick an action in the encounter dialog.", "Pilih aksi di kotak encounter."),
                 targetLocation = LocationId.RAIL_YARD,
                 isUrgent = true
             )
         }
-
-        // 3. Over-capacity pack (e.g. Bruised or Cart expired)
+        if (GameRules.isHungry(state)) {
+            val food = GameRules.bestEdibleItem(state)
+            return SmartHint(
+                title = L10n.t("You're Hungry (${state.hunger}%)", "Kamu Lapar (${state.hunger}%)"),
+                body = if (food != null) {
+                    L10n.t(
+                        "Low hunger increases stamina costs! Tap the glowing Eat button on the top bar to eat ${food.displayName}.",
+                        "Lapar membuat stamina boros! Ketuk tombol cepat Makan di bar atas untuk makan ${L10n.itemName(food)}."
+                    )
+                } else {
+                    L10n.t(
+                        "You have no food on hand! Forage Wild Berries in Pine Ridge Woods, fish with a Rod, or buy Rations at Bell's Market.",
+                        "Tidak ada makanan! Cari Beri di Hutan Pine Ridge, memancing ikan, atau beli Ransum di Bell's Market."
+                    )
+                },
+                actionCue = if (food != null) L10n.t("Tap Eat on top HUD bar!", "Ketuk tombol Makan di bar atas!") else L10n.t("Visit Pine Ridge Woods or Bell's Market.", "Pergi ke Hutan Pine Ridge atau Bell's Market."),
+                targetLocation = if (food != null) null else LocationId.WOODS,
+                isUrgent = true
+            )
+        }
         if (GameRules.isPackOverCapacity(state)) {
             return SmartHint(
-                title = "Pack Over Limit",
-                body = "Your carried load exceeds your current weight or slot limit (e.g., Bruised or borrowed cart expired). Nothing was lost, but you can't pick up new items until you make room.",
-                actionCue = if (state.location == LocationId.GARAGE) "Unload items to Garage Stash." else "Return to Mercer Garage and unload.",
+                title = L10n.t("Pack Over Limit", "Tas Melebihi Kapasitas"),
+                body = L10n.t("Unload extra stock at Mercer Garage to pick up new items.", "Simpan barang ke Gudang Mercer Garage agar bisa mengambil item baru."),
+                actionCue = L10n.t("Unload in Pack tab at Garage.", "Simpan di tab Tas saat di garasi."),
                 targetLocation = LocationId.GARAGE,
                 isUrgent = true
             )
         }
-
-        // 4. Urgent promise deadlines today
-        val urgentPromise = state.activePromises.firstOrNull {
-            it.status == PromiseStatus.ACTIVE && it.deadlineDay == state.day
-        }
-        if (urgentPromise != null) {
-            val minsLeft = (urgentPromise.deadlineMinute - state.minuteOfDay).coerceAtLeast(0)
-            if (minsLeft <= 180) {
-                return SmartHint(
-                    title = "Promise Deadline Soon (${minsLeft}m left)",
-                    body = "${urgentPromise.title} for ${urgentPromise.npcId.displayName}: ${urgentPromise.terms}",
-                    actionCue = "Head to ${urgentPromise.destination.displayName} before ${GameClock.formatTime12h(urgentPromise.deadlineMinute)}.",
-                    targetLocation = urgentPromise.destination,
-                    isUrgent = true
-                )
-            }
-        }
-
-        // 5. Radio tutorial step
         if ("tutorial.radio_heard" !in state.flags) {
             return SmartHint(
-                title = "Start Here: Tune the Radio",
-                body = "Your workbench radio is blinking with Day 1's county report. You also already have enough starting materials in your Garage Stash to build the Garden Bed right away!",
-                actionCue = "Tap 'Listen to Radio' in the Area tab.",
-                targetLocation = LocationId.GARAGE,
-                isUrgent = false
+                title = L10n.t("Start Here: Tune the Radio", "Mulai di Sini: Dengarkan Radio"),
+                body = L10n.t(
+                    "Check the radio for Day 1's Low Water alert, then build your Garden Bed from starting stock!",
+                    "Cek radio untuk kabar Low Water Hari 1, lalu bangun Kebun Sayur dari stok awalmu!"
+                ),
+                actionCue = L10n.t("Tap Radio in the Area quick bar.", "Ketuk tombol Radio di layar utama."),
+                targetLocation = LocationId.GARAGE
             )
         }
-
-        // 6. Urgent Low Water window if player still needs Pump Bearing
         if (GameRules.isLowWaterOpen(state) && !hasPumpBearingOwned(state)) {
             val plan = GameRules.walkPlan(state, LocationId.RAIL_YARD)
-            val finishMin = state.minuteOfDay + plan.totalMinutes + 15
-            if (finishMin <= EventId.LOW_WATER.closeMinute) {
-                val action = if (state.location == LocationId.RAIL_YARD) {
-                    "Talk to June (optional trust boost), then tap 'Search Blue Boxcar' before 12:00 PM!"
-                } else {
-                    "Open Map → travel to Lowwater Rail Yard (${plan.totalMinutes} min) and search the Blue Boxcar before noon!"
-                }
+            if (state.minuteOfDay + plan.totalMinutes + 15 <= EventId.LOW_WATER.closeMinute) {
                 return SmartHint(
-                    title = "Low Water Open — Grab the Pump Bearing!",
-                    body = "The reservoir is down until 12:00 PM! Searching the exposed Blue Boxcar at Lowwater Rail Yard gives you a free Pump Bearing (saves $12).",
-                    actionCue = action,
+                    title = L10n.t("Low Water Open — Grab Pump Bearing!", "Low Water Buka — Ambil Bearing Pompa!"),
+                    body = L10n.t(
+                        "The blue boxcar at Rail Yard is dry until 12:00 PM with a free Pump Bearing.",
+                        "Gerbong biru di Rail Yard kering sampai jam 12:00 berisi Bearing Pompa gratis!"
+                    ),
+                    actionCue = L10n.t("Travel to Rail Yard and search the Blue Boxcar!", "Pergi ke Rail Yard lalu cari di Gerbong Biru!"),
                     targetLocation = LocationId.RAIL_YARD,
                     isUrgent = true
                 )
             }
         }
-
-        // 7. Low stamina advisory
-        if (state.stamina <= 10) {
-            val rations = GameRules.totalRationsAccessible(state)
+        if (state.snareReady) {
             return SmartHint(
-                title = "Low Stamina (${state.stamina}/${GameState.MAX_STAMINA})",
-                body = when {
-                    state.location == LocationId.GARAGE ->
-                        "Rest in your cot (+20 Stam, 30 min) or Sleep until 7:00 AM for full stamina, +20 HP, and the Rested buff."
-                    rations > 0 ->
-                        "Open your Pack and eat a Ration (+15 Stam & Well Fed) so you can keep working or walk home safely."
-                    else ->
-                        "Walk back to Mercer Garage soon before running out of stamina to travel."
-                },
-                actionCue = if (state.location == LocationId.GARAGE) "Tap Rest or Sleep at Mercer Garage." else "Eat a Ration or return home.",
-                targetLocation = LocationId.GARAGE,
-                isUrgent = true
+                title = L10n.t("Wire Snare Catch Ready!", "Jerat Hutan Ada Hasilnya!"),
+                body = L10n.t("Your Pine Ridge Woods snare caught supplies overnight!", "Jerat Kawat di Hutan Pine Ridge berhasil menangkap persediaan!"),
+                actionCue = L10n.t("Visit Pine Ridge Woods → Check Snare.", "Ke Hutan Pine Ridge → Periksa Jerat."),
+                targetLocation = LocationId.WOODS
             )
         }
-
-        // 8. Unclaimed loot left at Rail Yard right now
-        if (state.location == LocationId.RAIL_YARD) {
-            val hasBoxcarLoot = state.boxcarRemainingItems.isNotEmpty()
-            val hasCrateLoot = state.yardSpots.values.any { it.remainingItems.isNotEmpty() }
-            if (hasBoxcarLoot || hasCrateLoot) {
-                return SmartHint(
-                    title = "Pick Up Your Found Loot",
-                    body = "You have unclaimed items waiting in an open spot here. Unclaimed loot stays until tomorrow morning.",
-                    actionCue = "Tap Open Loot and press Take All.",
-                    targetLocation = LocationId.RAIL_YARD
-                )
-            }
-        }
-
-        // 9. Ripe or dry garden crop when at Garage
-        if (FacilityId.GARDEN_BED in state.facilities) {
-            if (state.garden.hasCrop && state.garden.growthTicks >= 2) {
-                return SmartHint(
-                    title = "Crop Ready to Harvest!",
-                    body = "Your Garden Bed crop is ripe! Harvest 3 Produce (worth $12 at Bell's Market or tradeable for Rations).",
-                    actionCue = if (state.location == LocationId.GARAGE) "Open Garden tab → tap Harvest." else "Return to Mercer Garage to harvest.",
-                    targetLocation = LocationId.GARAGE
-                )
-            }
-            if (state.garden.hasCrop && !state.garden.wateredToday && state.location == LocationId.GARAGE) {
-                return SmartHint(
-                    title = "Water Your Garden Plot",
-                    body = "Your planted crop needs water today to advance a growth stage at dawn (2 watered dawns to harvest).",
-                    actionCue = "Open Garden tab → tap Water Plot (10 min, 2 Stam).",
-                    targetLocation = LocationId.GARAGE
-                )
-            }
-        }
-
-        // 10. Unspent Character Points
         if (state.cp > 0) {
             return SmartHint(
-                title = "Spend Your Character Point (${state.cp} CP)!",
-                body = "Strength (+4 lb & +2 pack slots), Mechanics (solo Field Cart at Rank 2), or Insight (extra clues & peaceful crates at Rank 2). Spending CP costs 0 minutes!",
-                actionCue = "Open the Hero tab → Skills to upgrade.",
+                title = L10n.t("Spend ${state.cp} Character Point!", "Pakai ${state.cp} Poin Skill (CP)!"),
+                body = L10n.t(
+                    "Raise Strength (+4 lb & +2 slots), Mechanics, or Insight in the Missions → Skills tab (0 min!).",
+                    "Naikkan Strength (+4 lb & +2 slot), Mechanics, atau Insight di tab Misi → Skill (0 menit!)."
+                ),
+                actionCue = L10n.t("Open Missions → Skills to upgrade.", "Buka tab Misi → Skill."),
                 targetLocation = null
             )
         }
-
-        // 11. Active main milestone guidance
         val goal = currentObjective(state)
-        val extraTip = when (goal.id) {
-            "garden_bed" -> "Open Area → Build tab at Mercer Garage and build the Garden Bed (2 Lumber, 1 Scrap, $5 — already in your stash!)."
-            "first_harvest" -> if (!state.garden.hasCrop) {
-                "Open Area → Garden tab at Mercer Garage to plant your Seed Packet, then water it."
-            } else {
-                "Water your crop daily and Sleep in your cot to advance dawn cycles until growth reaches 2/2."
-            }
-            "pump_bearing" -> "Wait for Low Water (every 3 days: Day 1, 4, 7… 7 AM–12 PM) at Rail Yard, or earn $12 selling Produce/Scrap and buy a spare bearing at Bell's Market."
-            "workbench" -> {
-                val lumNeed = (4 - GameRules.totalOwnedStock(state, ItemId.LUMBER)).coerceAtLeast(0)
-                val scrNeed = (4 - GameRules.totalOwnedStock(state, ItemId.SCRAP)).coerceAtLeast(0)
-                if (lumNeed == 0 && scrNeed == 0 && state.cash >= 10) {
-                    "You have everything for the Workbench! Head to Mercer Garage → Build tab."
-                } else {
-                    "Visit Slate Run Quarry to gather guaranteed Lumber & Scrap (talk to Eli to borrow his +6 lb cart!), then unload at Mercer Garage."
-                }
-            }
-            "irrigation_pump" -> "At Mercer Garage → Build tab, select Irrigation Pump (needs Pump Bearing, 2 Scrap, and $8)."
-            "county_footbridge" -> "Gather Lumber, Stone, and Scrap at Slate Run Quarry and bring batches to Bell's Market → Bridge & Orders tab!"
-            else -> "Check Bell's Market for rotating Supply Orders, build upgrades at Mercer Garage, and max out your skills."
-        }
         return SmartHint(
-            title = "Next Goal: ${goal.title}",
-            body = "${goal.summary}\nProgress: ${goal.progressText}",
-            actionCue = extraTip,
+            title = L10n.t("Next Goal: ${goal.title}", "Target Berikut: ${goal.title}"),
+            body = "${goal.summary}\n${L10n.t("Progress", "Progres")}: ${goal.progressText}",
+            actionCue = goal.locationHint?.let { L10n.t("Head to ${L10n.locationName(it)}.", "Menuju ${L10n.locationName(it)}.") }
+                ?: L10n.t("Keep exploring the valley!", "Terus jelajahi lembah!"),
             targetLocation = goal.locationHint
         )
     }

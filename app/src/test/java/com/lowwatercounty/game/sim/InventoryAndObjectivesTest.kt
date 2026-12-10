@@ -178,9 +178,9 @@ class InventoryAndObjectivesTest {
         assertTrue(conflictHint.isUrgent)
         assertTrue(conflictHint.body.contains("peacefully", ignoreCase = true))
 
-        // Mark tutorial guide seen & verify v1.0.0 schema codec round-trip compatibility
+        // Mark tutorial guide seen & verify v2.0.0 schema codec round-trip compatibility
         val seen = GameEngine.markTutorialGuideSeen(fresh)
-        assertEquals(1, seen.schemaVersion)
+        assertEquals(GameState.CURRENT_SCHEMA_VERSION, seen.schemaVersion)
         assertTrue("tutorial.guide_seen" in seen.flags)
         val decoded = GameStateCodec.decode(GameStateCodec.encode(seen))
         assertEquals(seen, decoded)
@@ -258,5 +258,167 @@ class InventoryAndObjectivesTest {
         assertEquals(2, state.day)
         assertFalse(state.activePromises.any { it.id == "june_share_promise" && it.status == PromiseStatus.ACTIVE })
         assertEquals(0, state.npcTrust[NpcId.JUNE]) // No unfair trust penalty
+    }
+
+    @Test
+    fun v1JsonSaveMigratesCleanlyToV2WithSafeDefaults() {
+        // Minimal authentic v1.1.1 JSON without any v2 keys (no hunger, weather, craftedTools, dam*, silas)
+        val legacyV1Json = """
+            {
+              "schemaVersion": 1,
+              "lastActionId": 42,
+              "day": 5,
+              "minuteOfDay": 600,
+              "location": "market",
+              "visitedLocations": ["garage", "market", "rail_yard"],
+              "health": 88,
+              "stamina": 45,
+              "cash": 37,
+              "xp": 140,
+              "level": 2,
+              "cp": 1,
+              "skills": {"strength": 2, "mechanics": 1, "insight": 1},
+              "pack": {"lumber": 3, "produce": 2},
+              "stash": {"scrap": 4, "seed_packet": 1},
+              "questStash": ["pump_bearing"],
+              "facilities": ["garden_bed", "workbench"],
+              "garden": {"hasCrop": true, "growthTicks": 1, "wateredToday": false, "lastGrowthDay": 5, "plantedDay": 4},
+              "harvestCount": 1,
+              "npcTrust": {"june": 1, "eli": 0, "mae": 1},
+              "flags": ["tutorial.guide_seen", "tutorial.radio_heard"]
+            }
+        """.trimIndent()
+
+        val migrated = GameStateCodec.decode(legacyV1Json)
+        assertEquals(5, migrated.day)
+        assertEquals(LocationId.MARKET, migrated.location)
+        assertEquals(37, migrated.cash)
+        assertEquals(GameState.MAX_HUNGER, migrated.hunger)
+        assertEquals(WeatherType.CLEAR, migrated.weather)
+        assertTrue(migrated.craftedTools.isEmpty())
+        assertEquals(0, migrated.npcTrust[NpcId.SILAS])
+        assertEquals(1, migrated.npcTrust[NpcId.JUNE])
+        assertEquals(0, migrated.silasQuestStage)
+        assertTrue(ItemId.PUMP_BEARING in migrated.questStash)
+    }
+
+    @Test
+    fun hungerQuickEatBandageCookingCraftingWoodsFishingSilasAndHydroDamFinale() {
+        L10n.lang = AppLang.EN
+        var state = GameState(
+            location = LocationId.GARAGE,
+            cash = 120,
+            health = 60,
+            stamina = 40,
+            hunger = 25,
+            bruised = true,
+            facilities = setOf(FacilityId.GARDEN_BED, FacilityId.WORKBENCH),
+            stash = mapOf(
+                ItemId.LUMBER to 10,
+                ItemId.SCRAP to 20,
+                ItemId.STONE to 6,
+                ItemId.PRODUCE to 3,
+                ItemId.HERBS to 6,
+                ItemId.COPPER_WIRE to 4,
+                ItemId.BATTERY_CELL to 4
+            ),
+            pack = mapOf(ItemId.BERRIES to 2, ItemId.BANDAGE to 1)
+        )
+
+        // 1. Hunger urgent + Quick Eat best food + Field Bandage heal
+        assertTrue(GameRules.isHungry(state))
+        assertEquals(ItemId.BERRIES, GameRules.bestEdibleItem(state))
+        state = GameEngine.eatItem(state, ItemId.BERRIES).also { assertTrue(it.success) }.state
+        assertEquals(43, state.hunger)
+        assertTrue(GameRules.hasBandageAccessible(state))
+        state = GameEngine.useBandage(state).also { assertTrue(it.success) }.state
+        assertEquals(90, state.health)
+        assertFalse(state.bruised)
+
+        // 2. Build Camp Stove, Rain Barrel, Solar Lamp
+        state = GameEngine.buildFacility(state, FacilityId.CAMP_STOVE).also { assertTrue(it.success) }.state
+        state = GameEngine.buildFacility(state, FacilityId.RAIN_BARREL).also { assertTrue(it.success) }.state
+        state = GameEngine.buildFacility(state, FacilityId.SOLAR_LAMP).also { assertTrue(it.success) }.state
+
+        // 3. Craft all 5 permanent 0 lb Gear tools
+        for (recipe in CraftToolRecipe.entries) {
+            state = GameEngine.craftTool(state, recipe).also { assertTrue("Failed to craft ${recipe.tool}: ${it.message}", it.success) }.state
+        }
+        assertEquals(5, state.craftedTools.size)
+        assertTrue(GameRules.hasRainProtection(state))
+
+        // 4. Pine Ridge Woods: Chop (+4 Lumber with Iron Hatchet), Forage, Set Snare -> Sleep -> Check Snare!
+        state = GameEngine.travelTo(state, LocationId.WOODS).also { assertTrue(it.success) }.state
+        val preLum = state.pack[ItemId.LUMBER] ?: 0
+        state = GameEngine.chopWoodsTimber(state).also { assertTrue(it.success) }.state
+        assertEquals(preLum + 4, state.pack[ItemId.LUMBER])
+        state = GameEngine.forageWoods(state).also { assertTrue(it.success) }.state
+        state = GameEngine.setWoodsSnare(state).also { assertTrue(it.success) }.state
+        assertTrue(state.snareSetDay > 0)
+
+        // Sleep at Garage with Solar Lamp -> +3 Rested charges & snare becomes ready!
+        state = GameEngine.travelTo(state, LocationId.GARAGE).also { assertTrue(it.success) }.state
+        state = GameEngine.unloadAllToStash(state).also { assertTrue(it.success) }.state
+        state = GameEngine.sleepAtHome(state).also { assertTrue(it.success) }.state
+        assertEquals(3, state.restedCharges)
+        assertTrue(state.snareReady)
+
+        state = GameEngine.travelTo(state, LocationId.WOODS).also { assertTrue(it.success) }.state
+        state = GameEngine.checkWoodsSnare(state).also { assertTrue(it.success) }.state
+        assertFalse(state.snareReady)
+
+        // 5. Fish at Old Hydro Dam, Salvage Turbine Fuse, and Cook Smoked Fish + Camp Stew + Bandage!
+        state = GameEngine.travelTo(state, LocationId.DAM).also { assertTrue(it.success) }.state
+        state = GameEngine.fishAtWater(state).also { assertTrue(it.success) }.state
+        assertTrue((state.pack[ItemId.FISH] ?: 0) >= 1)
+        state = GameEngine.salvageOldDam(state).also { assertTrue(it.success) }.state
+        assertTrue((state.pack[ItemId.TURBINE_FUSE] ?: 0) >= 1)
+
+        // Return to Garage & cook Smoked Fish, Camp Stew, Field Bandage
+        state = GameEngine.travelTo(state, LocationId.GARAGE).also { assertTrue(it.success) }.state
+        state = state.copy(stash = state.stash + (ItemId.FISH to 3) + (ItemId.PRODUCE to 2) + (ItemId.BERRIES to 2) + (ItemId.HERBS to 2) + (ItemId.SCRAP to 5) + (ItemId.LUMBER to 3))
+        state = GameEngine.cookRecipe(state, CookRecipeId.SMOKED_FISH).also { assertTrue(it.success) }.state
+        state = GameEngine.cookRecipe(state, CookRecipeId.CAMP_STEW).also { assertTrue(it.success) }.state
+        state = GameEngine.cookRecipe(state, CookRecipeId.FIELD_BANDAGE).also { assertTrue(it.success) }.state
+
+        // 6. Silas Boone 2-stage questline -> Trust +2
+        state = state.copy(pack = mapOf(ItemId.FISH to 2, ItemId.HERBS to 2))
+        state = GameEngine.handleDialogueOutcome(state, "silas.quest1.accept").also { assertTrue(it.success) }.state
+        assertEquals(1, state.silasQuestStage)
+        state = GameEngine.handleDialogueOutcome(state, "silas.quest1.deliver").also { assertTrue(it.success) }.state
+        assertEquals(2, state.silasQuestStage)
+        assertEquals(1, state.npcTrust[NpcId.SILAS])
+        state = GameEngine.handleDialogueOutcome(state, "silas.quest2.deliver").also { assertTrue(it.success) }.state
+        assertEquals(3, state.silasQuestStage)
+        assertEquals(2, state.npcTrust[NpcId.SILAS])
+
+        // 7. Complete Daily Market Job
+        val dailyJob = GameRules.dailyJobForDay(state.worldSeed, state.day)
+        val beforeJobCash = state.cash
+        state = state.copy(location = LocationId.MARKET, pack = mapOf(dailyJob.item to dailyJob.qty))
+        state = GameEngine.completeDailyJob(state).also { assertTrue(it.success) }.state
+        assertEquals(beforeJobCash + dailyJob.cashReward, state.cash)
+        assertEquals(state.day, state.dailyJobCompletedDay)
+
+        // 8. Chapter 2 Finale: Restore Hydro Power at Old Hydro Dam
+        state = state.copy(
+            location = LocationId.DAM,
+            cash = 50,
+            pack = mapOf(
+                ItemId.TURBINE_FUSE to 1,
+                ItemId.COPPER_WIRE to 6,
+                ItemId.BATTERY_CELL to 4,
+                ItemId.SCRAP to 8
+            )
+        )
+        state = GameEngine.contributeToHydroDam(state).also { assertTrue(it.success) }.state
+        assertTrue(GameRules.isDamReadyToRestore(state))
+        state = GameEngine.completeHydroDam(state).also { assertTrue(it.success) }.state
+        assertTrue(GameRules.isDamPowered(state))
+        assertTrue("chapter2_complete" in state.flags)
+
+        // Codec full v2 round-trip
+        val rt = GameStateCodec.decode(GameStateCodec.encode(state))
+        assertEquals(state, rt)
     }
 }

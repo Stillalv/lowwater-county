@@ -2,11 +2,17 @@ package com.lowwatercounty.game.sim
 
 object CountyGraph {
     val allEdges: List<RouteEdge> = listOf(
+        // Chapter 1 routes (preserved exact timings)
         RouteEdge("garage_market", LocationId.GARAGE, LocationId.MARKET, 15, requiresBridge = false),
         RouteEdge("market_quarry", LocationId.MARKET, LocationId.QUARRY, 25, requiresBridge = false),
         RouteEdge("garage_rail_yard", LocationId.GARAGE, LocationId.RAIL_YARD, 40, requiresBridge = false),
         RouteEdge("quarry_rail_yard", LocationId.QUARRY, LocationId.RAIL_YARD, 30, requiresBridge = false),
-        RouteEdge("footbridge", LocationId.MARKET, LocationId.RAIL_YARD, 15, requiresBridge = true)
+        RouteEdge("footbridge", LocationId.MARKET, LocationId.RAIL_YARD, 15, requiresBridge = true),
+        // Chapter 2 Valley Expansion routes (matching data/map_v2.json)
+        RouteEdge("garage_woods", LocationId.GARAGE, LocationId.WOODS, 20, requiresBridge = false),
+        RouteEdge("market_woods", LocationId.MARKET, LocationId.WOODS, 20, requiresBridge = false),
+        RouteEdge("market_dam", LocationId.MARKET, LocationId.DAM, 25, requiresBridge = false),
+        RouteEdge("quarry_dam", LocationId.QUARRY, LocationId.DAM, 20, requiresBridge = false)
     )
 
     fun availableEdges(bridgeOpen: Boolean): List<RouteEdge> =
@@ -74,7 +80,10 @@ object CountyGraph {
             ((from == LocationId.MARKET && to == LocationId.RAIL_YARD) ||
                 (from == LocationId.RAIL_YARD && to == LocationId.MARKET))
         ) {
-            "Footbridge closed. Alternate route: ${pathNodes.joinToString(" → ") { it.displayName }} ($totalMinutes min)."
+            L10n.t(
+                "Footbridge closed. Alternate route: ${pathNodes.joinToString(" → ") { L10n.locationName(it) }} ($totalMinutes min).",
+                "Jembatan tertutup. Rute memutar: ${pathNodes.joinToString(" → ") { L10n.locationName(it) }} ($totalMinutes mnt)."
+            )
         } else {
             null
         }

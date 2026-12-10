@@ -3,7 +3,12 @@ package com.lowwatercounty.game.ui
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
@@ -88,10 +93,80 @@ class UiKit(
         return RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask)
     }
 
-    fun panel(paddingH: Int = 12, paddingV: Int = 10, bottomMarginDp: Int = 8): LinearLayout =
+    /**
+     * Crisp nearest-neighbor 9-slice pixel-art drawable per BACA_SAYA.txt:
+     * 8px inset for ui_frame_panel_48 / ui_frame_dialog_48 / ui_slot_{empty,filled,selected}_48,
+     * 14px inset for ui_slot_quest_48 so the quest ribbon stays razor-sharp.
+     */
+    class NineSlicePixelDrawable(
+        private val bitmap: Bitmap,
+        private val insetSrcPx: Int,
+        private val dstBorderPx: Int
+    ) : Drawable() {
+        private val paint = Paint().apply {
+            isFilterBitmap = false
+            isAntiAlias = false
+            isDither = false
+        }
+        private val src = Rect()
+        private val dst = Rect()
+
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            if (b.width() <= 0 || b.height() <= 0) return
+            val sw = bitmap.width
+            val sh = bitmap.height
+            val ins = insetSrcPx.coerceIn(1, minOf(sw, sh) / 2 - 1)
+            val border = dstBorderPx.coerceAtMost(minOf(b.width(), b.height()) / 2)
+
+            val sx = intArrayOf(0, ins, sw - ins, sw)
+            val sy = intArrayOf(0, ins, sh - ins, sh)
+            val dx = intArrayOf(b.left, b.left + border, b.right - border, b.right)
+            val dy = intArrayOf(b.top, b.top + border, b.bottom - border, b.bottom)
+
+            for (row in 0..2) {
+                for (col in 0..2) {
+                    if (dx[col + 1] <= dx[col] || dy[row + 1] <= dy[row]) continue
+                    src.set(sx[col], sy[row], sx[col + 1], sy[row + 1])
+                    dst.set(dx[col], dy[row], dx[col + 1], dy[row + 1])
+                    canvas.drawBitmap(bitmap, src, dst, paint)
+                }
+            }
+        }
+
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
+    fun pixelFrameDrawable(assetPath: String, insetSrcPx: Int = 8, borderDp: Int = 8, fallbackFill: Int = panelPine, fallbackStroke: Int = borderDim): Drawable {
+        val bmp = assets.getBitmap(assetPath)
+        return if (bmp != null) {
+            NineSlicePixelDrawable(bmp, insetSrcPx, dp(borderDp))
+        } else {
+            roundedBox(fallbackFill, fallbackStroke, radiusDp = 6, strokeWidthDp = 1)
+        }
+    }
+
+    fun pixelDialogFrameDrawable(): Drawable =
+        pixelFrameDrawable("runtime/ui/ui_frame_dialog_48.png", insetSrcPx = 8, borderDp = 8, fallbackFill = panelPine, fallbackStroke = amber)
+
+    fun pixelSlotDrawable(isEmpty: Boolean, isSelected: Boolean, isQuest: Boolean): Drawable {
+        val content = when {
+            isSelected -> pixelFrameDrawable("runtime/ui/ui_slot_selected_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = Color.parseColor("#244E47"), fallbackStroke = amber)
+            isQuest -> pixelFrameDrawable("runtime/ui/ui_slot_quest_48.png", insetSrcPx = 14, borderDp = 12, fallbackFill = cardDark, fallbackStroke = amber)
+            isEmpty -> pixelFrameDrawable("runtime/ui/ui_slot_empty_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = deepSlot, fallbackStroke = borderDim)
+            else -> pixelFrameDrawable("runtime/ui/ui_slot_filled_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = cardDark, fallbackStroke = moss)
+        }
+        val mask = roundedBox(Color.WHITE, null, radiusDp = 4, strokeWidthDp = 0)
+        return RippleDrawable(ColorStateList.valueOf(rippleAmber), content, mask)
+    }
+
+    fun panel(paddingH: Int = 10, paddingV: Int = 9, bottomMarginDp: Int = 6): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedBox(panelPine, borderDim, radiusDp = 8, strokeWidthDp = 1)
+            background = pixelFrameDrawable("runtime/ui/ui_frame_panel_48.png", insetSrcPx = 8, borderDp = 8)
             setPadding(dp(paddingH), dp(paddingV), dp(paddingH), dp(paddingV))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -500,6 +575,27 @@ class UiKit(
                     marginStart = dp(4)
                 }
             })
+        }
+    }
+
+    fun threeColumnRow(views: List<View>, bottomMarginDp: Int = 6): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(bottomMarginDp) }
+
+        for (i in 0 until 3) {
+            val child = views.getOrNull(i) ?: View(context)
+            child.layoutParams = LinearLayout.LayoutParams(
+                0,
+                if (i < views.size) LinearLayout.LayoutParams.MATCH_PARENT else 1,
+                1f
+            ).apply {
+                if (i > 0) marginStart = dp(3)
+                if (i < 2) marginEnd = dp(3)
+            }
+            addView(child)
         }
     }
 

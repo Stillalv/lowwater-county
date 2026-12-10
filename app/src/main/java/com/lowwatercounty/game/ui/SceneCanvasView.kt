@@ -13,7 +13,9 @@ import com.lowwatercounty.game.media.PixelAssetStore
 import com.lowwatercounty.game.sim.FacilityId
 import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
+import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
+import com.lowwatercounty.game.sim.WeatherType
 
 class SceneCanvasView(
     context: Context,
@@ -26,19 +28,14 @@ class SceneCanvasView(
         isDither = false
     }
 
-    private val signBgPaint = Paint().apply {
-        color = Color.parseColor("#193632")
+    private val rainPaint = Paint().apply {
+        color = Color.parseColor("#66A8D4AE")
+        strokeWidth = 2f
+    }
+
+    private val fogPaint = Paint().apply {
+        color = Color.parseColor("#2EEEF6E8")
         style = Paint.Style.FILL
-    }
-    private val signBorderPaint = Paint().apply {
-        color = Color.parseColor("#FFC45C")
-        style = Paint.Style.STROKE
-        strokeWidth = 3f
-    }
-    private val signTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F4EBD4")
-        textAlign = Paint.Align.CENTER
-        isFakeBoldText = true
     }
 
     private val srcRect = Rect()
@@ -87,9 +84,9 @@ class SceneCanvasView(
         val capH = if (maxHeightPx > 0) {
             maxHeightPx
         } else {
-            (resources.displayMetrics.density * 144f).toInt()
+            (resources.displayMetrics.density * 136f).toInt()
         }
-        val minH = (resources.displayMetrics.density * 108f).toInt().coerceAtMost(capH)
+        val minH = (resources.displayMetrics.density * 98f).toInt().coerceAtMost(capH)
         val h = idealH.coerceAtMost(capH).coerceAtLeast(minH)
         setMeasuredDimension(w, h)
     }
@@ -106,9 +103,10 @@ class SceneCanvasView(
 
     private fun needsAnimation(): Boolean {
         if (paused || reduceMotion) return false
+        if (state.weather == WeatherType.RAIN) return true
         return when (state.location) {
             LocationId.GARAGE ->
-                GameRules.activeEvent(state) != null || "tutorial.radio_heard" !in state.flags
+                GameRules.allActiveEvents(state).isNotEmpty() || "tutorial.radio_heard" !in state.flags
             LocationId.RAIL_YARD ->
                 GameRules.isLowWaterOpen(state)
             else -> false
@@ -161,6 +159,8 @@ class SceneCanvasView(
         val bgPath = when {
             state.location == LocationId.RAIL_YARD && !GameRules.isLowWaterOpen(state) ->
                 "runtime/scenes/scene_rail_yard_high_water_320x240.png"
+            state.location == LocationId.DAM && GameRules.isDamPowered(state) ->
+                "runtime/scenes/scene_old_dam_powered_320x240.png"
             else -> state.location.sceneAsset
         }
 
@@ -172,75 +172,115 @@ class SceneCanvasView(
 
         val placement = assets.placement
 
-        if (state.location == LocationId.GARAGE) {
-            // Draw shelves and workbench first (back layer)
-            if (FacilityId.STASH_SHELVES in state.facilities) {
-                drawProp(canvas, "runtime/facilities/prop_stash_shelves_64x48.png", placement.garageProps["stash_shelves"], scaleX, scaleY)
-            }
-            if (FacilityId.WORKBENCH in state.facilities) {
-                drawProp(canvas, "runtime/facilities/prop_workbench_64x48.png", placement.garageProps["workbench"], scaleX, scaleY)
-            }
-            // Pump: broken initially, running once repaired
-            if (GameRules.isPumpRepaired(state)) {
-                drawProp(canvas, "runtime/facilities/prop_pump_running_64x48.png", placement.garageProps["pump_running"], scaleX, scaleY)
-            } else {
-                drawProp(canvas, "runtime/facilities/prop_pump_broken_64x48.png", placement.garageProps["pump_broken"], scaleX, scaleY)
-            }
-            // Garden bed state
-            if (FacilityId.GARDEN_BED in state.facilities) {
-                val gardenAsset = when {
-                    state.garden.hasCrop && state.garden.growthTicks >= 2 -> "runtime/facilities/prop_garden_ripe_64x48.png"
-                    state.garden.hasCrop -> "runtime/facilities/prop_garden_seedlings_64x48.png"
-                    else -> "runtime/facilities/prop_garden_empty_64x48.png"
+        when (state.location) {
+            LocationId.GARAGE -> {
+                if (FacilityId.RAIN_BARREL in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_rain_barrel_64x48.png", placement.garageProps["rain_barrel"], scaleX, scaleY)
                 }
-                drawProp(canvas, gardenAsset, placement.garageProps["garden_empty"], scaleX, scaleY)
+                if (FacilityId.SOLAR_LAMP in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_solar_lamp_64x48.png", placement.garageProps["solar_lamp"], scaleX, scaleY)
+                }
+                if (FacilityId.STASH_SHELVES in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_stash_shelves_64x48.png", placement.garageProps["stash_shelves"], scaleX, scaleY)
+                }
+                if (FacilityId.WORKBENCH in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_workbench_64x48.png", placement.garageProps["workbench"], scaleX, scaleY)
+                }
+                if (GameRules.isPumpRepaired(state)) {
+                    drawProp(canvas, "runtime/facilities/prop_pump_running_64x48.png", placement.garageProps["pump_running"], scaleX, scaleY)
+                } else {
+                    drawProp(canvas, "runtime/facilities/prop_pump_broken_64x48.png", placement.garageProps["pump_broken"], scaleX, scaleY)
+                }
+                if (FacilityId.CAMP_STOVE in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_camp_stove_64x48.png", placement.garageProps["camp_stove"], scaleX, scaleY)
+                }
+                if (FacilityId.GARDEN_BED in state.facilities) {
+                    val gardenAsset = when {
+                        state.garden.hasCrop && state.garden.growthTicks >= 2 -> "runtime/facilities/prop_garden_ripe_64x48.png"
+                        state.garden.hasCrop -> "runtime/facilities/prop_garden_seedlings_64x48.png"
+                        else -> "runtime/facilities/prop_garden_empty_64x48.png"
+                    }
+                    drawProp(canvas, gardenAsset, placement.garageProps["garden_empty"], scaleX, scaleY)
+                }
+                if (FacilityId.FIELD_CART in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_field_cart_64x48.png", placement.garageProps["field_cart"], scaleX, scaleY)
+                }
+                if (GameRules.allActiveEvents(state).isNotEmpty() || "tutorial.radio_heard" !in state.flags) {
+                    val frame = if (reduceMotion) 2 else animFrame
+                    drawSpriteFrame(
+                        canvas = canvas,
+                        asset = "runtime/effects/fx_radio_4f.png",
+                        frameIndex = frame,
+                        cellW = 16,
+                        cellH = 12,
+                        x = placement.radioEffectXy.x,
+                        y = placement.radioEffectXy.y,
+                        scaleX = scaleX,
+                        scaleY = scaleY
+                    )
+                }
+                // Authentic pixel-art MERCER GARAGE wooden sign sprite!
+                if ("cosmetic.garage_sign" in state.flags) {
+                    drawProp(canvas, "runtime/facilities/prop_garage_sign_64x48.png", placement.garageProps["garage_sign"], scaleX, scaleY)
+                }
             }
-            // Field cart
-            if (FacilityId.FIELD_CART in state.facilities) {
-                drawProp(canvas, "runtime/facilities/prop_field_cart_64x48.png", placement.garageProps["field_cart"], scaleX, scaleY)
-            }
-            // Radio lamp fx when an event is active or radio not yet checked
-            if (GameRules.activeEvent(state) != null || "tutorial.radio_heard" !in state.flags) {
-                val frame = if (reduceMotion) 2 else animFrame
-                drawSpriteFrame(
-                    canvas = canvas,
-                    asset = "runtime/effects/fx_radio_4f.png",
-                    frameIndex = frame,
-                    cellW = 16,
-                    cellH = 12,
-                    x = placement.radioEffectXy.x,
-                    y = placement.radioEffectXy.y,
-                    scaleX = scaleX,
-                    scaleY = scaleY
+
+            LocationId.RAIL_YARD -> {
+                if (GameRules.isLowWaterOpen(state)) {
+                    val frame = if (reduceMotion) 0 else animFrame
+                    drawSpriteFrame(
+                        canvas = canvas,
+                        asset = "runtime/effects/fx_water_4f.png",
+                        frameIndex = frame,
+                        cellW = 16,
+                        cellH = 12,
+                        x = placement.railWaterEffectXy.x,
+                        y = placement.railWaterEffectXy.y,
+                        scaleX = scaleX,
+                        scaleY = scaleY
+                    )
+                }
+                // Draw the 2 ordinary yard crates visually showing closed vs searched!
+                val c0Open = state.yardSpots[0]?.searchedDay == state.day
+                val c1Open = state.yardSpots[1]?.searchedDay == state.day
+                drawProp(
+                    canvas,
+                    if (c0Open) "runtime/facilities/prop_crate_open_32.png" else "runtime/facilities/prop_crate_closed_32.png",
+                    android.graphics.Point(16, 194),
+                    scaleX,
+                    scaleY
+                )
+                drawProp(
+                    canvas,
+                    if (c1Open) "runtime/facilities/prop_crate_open_32.png" else "runtime/facilities/prop_crate_closed_32.png",
+                    android.graphics.Point(56, 200),
+                    scaleX,
+                    scaleY
                 )
             }
-            // Cosmetic garage sign reward
-            if ("cosmetic.garage_sign" in state.flags) {
-                val left = 112f * scaleX
-                val top = 56f * scaleY
-                val right = 216f * scaleX
-                val bottom = 74f * scaleY
-                dstRect.set(left, top, right, bottom)
-                canvas.drawRect(dstRect, signBgPaint)
-                canvas.drawRect(dstRect, signBorderPaint)
-                signTextPaint.textSize = (9f * scaleY).coerceAtLeast(18f)
-                val textY = (top + bottom) / 2f - (signTextPaint.descent() + signTextPaint.ascent()) / 2f
-                canvas.drawText("MERCER GARAGE", (left + right) / 2f, textY, signTextPaint)
-            }
-        } else if (state.location == LocationId.RAIL_YARD && GameRules.isLowWaterOpen(state)) {
-            val frame = if (reduceMotion) 0 else animFrame
-            drawSpriteFrame(
-                canvas = canvas,
-                asset = "runtime/effects/fx_water_4f.png",
-                frameIndex = frame,
-                cellW = 16,
-                cellH = 12,
-                x = placement.railWaterEffectXy.x,
-                y = placement.railWaterEffectXy.y,
-                scaleX = scaleX,
-                scaleY = scaleY
-            )
+
+            else -> Unit
         }
+
+        // Subtle atmospheric weather cue
+        if (state.weather == WeatherType.RAIN) {
+            val shift = if (reduceMotion) 0 else animFrame * 14
+            var rx = 12
+            while (rx < 320) {
+                val ry = ((rx * 37 + shift) % 210)
+                canvas.drawLine(
+                    rx * scaleX,
+                    ry * scaleY,
+                    (rx - 4) * scaleX,
+                    (ry + 12) * scaleY,
+                    rainPaint
+                )
+                rx += 26
+            }
+        } else if (state.weather == WeatherType.FOG) {
+            canvas.drawRect(0f, 0f, drawW, drawH * 0.42f, fogPaint)
+        }
+
         canvas.restore()
     }
 
@@ -286,17 +326,6 @@ class SceneCanvasView(
         canvas.drawBitmap(sheet, srcRect, dstRect, pixelPaint)
     }
 
-    private fun buildSceneDescription(s: GameState): String = when (s.location) {
-        LocationId.GARAGE -> {
-            val built = if (s.facilities.isEmpty()) "broken pump only" else s.facilities.joinToString(", ") { it.displayName }
-            "Mercer Garage scene showing $built."
-        }
-        LocationId.MARKET -> "Bell's Market scene. ${GameRules.marketChalkboardText(s)}"
-        LocationId.QUARRY -> "Slate Run Quarry work face and timber stacks."
-        LocationId.RAIL_YARD -> if (GameRules.isLowWaterOpen(s)) {
-            "Lowwater Rail Yard at low water. The blue boxcar door is dry and exposed."
-        } else {
-            "Lowwater Rail Yard at high water. The siding is flooded."
-        }
-    }
+    private fun buildSceneDescription(s: GameState): String =
+        "${L10n.locationName(s.location)} (${L10n.weatherName(s.weather)})."
 }

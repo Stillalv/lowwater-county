@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -27,6 +28,8 @@ import com.lowwatercounty.game.data.UserPrefs
 import com.lowwatercounty.game.media.PixelAssetStore
 import com.lowwatercounty.game.media.SoundController
 import com.lowwatercounty.game.sim.ActionOutcome
+import com.lowwatercounty.game.sim.CookRecipeId
+import com.lowwatercounty.game.sim.CraftToolRecipe
 import com.lowwatercounty.game.sim.FacilityId
 import com.lowwatercounty.game.sim.GameClock
 import com.lowwatercounty.game.sim.GameEngine
@@ -34,6 +37,7 @@ import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
 import com.lowwatercounty.game.sim.HintId
 import com.lowwatercounty.game.sim.ItemId
+import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.NpcId
 import com.lowwatercounty.game.sim.ObjectiveTracker
@@ -42,6 +46,7 @@ import com.lowwatercounty.game.ui.CountyMapCanvasView
 import com.lowwatercounty.game.ui.GuideAndTutorialBuilder
 import com.lowwatercounty.game.ui.LocationScreenBuilder
 import com.lowwatercounty.game.ui.MapAndPackScreenBuilder
+import com.lowwatercounty.game.ui.PackUiState
 import com.lowwatercounty.game.ui.SceneCanvasView
 import com.lowwatercounty.game.ui.SettingsScreenBuilder
 import com.lowwatercounty.game.ui.UiKit
@@ -74,7 +79,7 @@ class MainActivity : AppCompatActivity() {
     private var currentOverlay: OverlayScreen = OverlayScreen.None
     private var selectedMapDest: LocationId = LocationId.RAIL_YARD
     private var areaUiState: LocationScreenBuilder.AreaUiState = LocationScreenBuilder.AreaUiState()
-    private var packUiState: MapAndPackScreenBuilder.PackUiState = MapAndPackScreenBuilder.PackUiState()
+    private var packUiState: PackUiState = PackUiState()
     private var heroSubTab: Int = 0
 
     // Floating non-scrolling toast notification state
@@ -121,6 +126,7 @@ class MainActivity : AppCompatActivity() {
         )
 
         prefs = UserPrefs(this)
+        L10n.lang = prefs.language
         saveRepo = SaveRepository(this)
         assetsStore = PixelAssetStore(this)
         sound = SoundController(this, prefs)
@@ -212,7 +218,7 @@ class MainActivity : AppCompatActivity() {
 
         contentColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(10))
+            setPadding(ui.dp(9), ui.dp(5), ui.dp(9), ui.dp(8))
         }
 
         contentScroll = ScrollView(this).apply {
@@ -271,7 +277,7 @@ class MainActivity : AppCompatActivity() {
         windowRoot.addView(toastHost)
         setContentView(windowRoot)
 
-        // Deterministic single-source-of-truth insets for status bar, nav bar, and display cutouts (API 24–35)
+        // Deterministic single-source-of-truth insets for status bar, nav bar, and display cutouts (API 24-35)
         ViewCompat.setOnApplyWindowInsetsListener(windowRoot) { _, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
@@ -290,10 +296,10 @@ class MainActivity : AppCompatActivity() {
     private fun applySafeInsets() {
         mainShell.setPadding(insetLeftPx, 0, insetRightPx, 0)
         topBarContainer.setPadding(
-            ui.dp(10),
-            insetTopPx + ui.dp(6),
-            ui.dp(10),
-            ui.dp(6)
+            ui.dp(9),
+            insetTopPx + ui.dp(5),
+            ui.dp(9),
+            ui.dp(5)
         )
         bottomNavContainer.setPadding(
             0,
@@ -336,9 +342,15 @@ class MainActivity : AppCompatActivity() {
             val notes = if (prefs.pendingInstallVersionCode == currentVc && prefs.pendingInstallReleaseNotes.isNotBlank()) {
                 prefs.pendingInstallReleaseNotes
             } else {
-                "Updated to v${BuildConfig.VERSION_NAME} (Build $currentVc). Your saved county progress is intact."
+                L10n.t(
+                    "Updated to v${BuildConfig.VERSION_NAME} (Build $currentVc). Your saved county progress is intact.",
+                    "Berhasil update ke v${BuildConfig.VERSION_NAME} (Build $currentVc). Save lama kamu tetap aman!"
+                )
             }
-            postUpdateNotesBanner = "Update installed. Your county is ready.\n\n$notes"
+            postUpdateNotesBanner = L10n.t(
+                "Update installed. Your county is ready.\n\n$notes",
+                "Update terpasang! Lembah siap dilanjutkan.\n\n$notes"
+            )
             prefs.lastShownReleaseNotesVersionCode = currentVc
             gameState = GameEngine.markAppVersionSeen(gameState, currentVc)
             saveRepo.commitState(gameState, "mark_version_$currentVc")
@@ -353,7 +365,11 @@ class MainActivity : AppCompatActivity() {
             override fun handleOnBackPressed() {
                 when {
                     gameState.pendingShareDecision || gameState.pendingConflict != null -> {
-                        showToast("Choose an option to finish this encounter.", null, isWarning = true)
+                        showToast(
+                            L10n.t("Choose an option to finish this encounter.", "Pilih salah satu aksi untuk menyelesaikan encounter."),
+                            null,
+                            isWarning = true
+                        )
                     }
                     currentOverlay is OverlayScreen.Tutorial -> {
                         finishTutorial()
@@ -480,50 +496,58 @@ class MainActivity : AppCompatActivity() {
     private fun renderTopBar() {
         topBarContainer.removeAllViews()
 
-        // Row 1: Location Title + Day/Time Pill + Quick Guide '?' + Settings '⚙'
+        // Row 1: Location Title + Weather + Day/Time Pill + Quick Hint + Settings/Update
         val row1 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
 
         val locTitle = TextView(this).apply {
-            text = gameState.location.displayName
+            text = L10n.locationName(gameState.location)
             setTextColor(ui.paper)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
             setTypeface(null, Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = ui.dp(6)
+                marginEnd = ui.dp(4)
             }
         }
         row1.addView(locTitle)
 
-        val timePill = ui.pillBadge(
-            "D${gameState.day} · ${GameClock.formatTime12h(gameState.minuteOfDay)}",
-            ui.deepSlot,
-            ui.recovery,
-            ui.borderDim
-        ).apply {
+        // Compact Weather + Day/Time Pill
+        val clockPill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = ui.roundedBox(ui.deepSlot, ui.borderDim, radiusDp = 10, strokeWidthDp = 1)
+            setPadding(ui.dp(6), ui.dp(3), ui.dp(7), ui.dp(3))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = ui.dp(6) }
+            ).apply { marginEnd = ui.dp(5) }
+            addView(ui.pixelIcon(gameState.weather.iconAsset, 15).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "D${gameState.day} · ${GameClock.formatTime12h(gameState.minuteOfDay)}"
+                setTextColor(ui.recovery)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTypeface(null, Typeface.BOLD)
+                maxLines = 1
+            })
         }
-        row1.addView(timePill)
+        row1.addView(clockPill)
 
-        // '?' Smart Hint & Tutorial Button (comfortable 40x38dp touch target)
-        val hintBtn = TextView(this).apply {
-            text = "?"
+        // Quick Guide & Smart Hint button (using ic_hint_bulb_24.png)
+        val hintBtn = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setTextColor(ui.amber)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-            setTypeface(null, Typeface.BOLD)
             background = ui.rippleBox(ui.cardDark, ui.amber, radiusDp = 7, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
             contentDescription = "Hints, Objectives and Tutorial"
-            layoutParams = LinearLayout.LayoutParams(ui.dp(40), ui.dp(38)).apply {
-                marginEnd = ui.dp(5)
+            layoutParams = LinearLayout.LayoutParams(ui.dp(38), ui.dp(36)).apply {
+                marginEnd = ui.dp(4)
             }
+            addView(ui.pixelIcon("runtime/ui/ic_hint_bulb_24.png", 18))
             setOnClickListener {
                 ui.haptic(it)
                 sound.playSfx(SfxCue.UI_CONFIRM)
@@ -533,7 +557,7 @@ class MainActivity : AppCompatActivity() {
         }
         row1.addView(hintBtn)
 
-        // Settings / Update Icon Button (compact & easy to tap — never overflows narrow phones!)
+        // Settings / Auto-Update Button
         val updateBadge = updateUiState is UpdateUiState.Available || updateUiState is UpdateUiState.ReadyToInstall
         val settingsBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -545,13 +569,13 @@ class MainActivity : AppCompatActivity() {
                 strokeWidthDp = 1
             )
             contentDescription = if (updateBadge) "Settings. Update available." else "Settings and game updates"
-            layoutParams = LinearLayout.LayoutParams(ui.dp(if (updateBadge) 50 else 40), ui.dp(38))
+            layoutParams = LinearLayout.LayoutParams(ui.dp(if (updateBadge) 48 else 38), ui.dp(36))
             addView(ui.pixelIcon("runtime/ui/ic_settings_24.png", 18))
             if (updateBadge) {
                 addView(TextView(this@MainActivity).apply {
                     text = "!"
                     setTextColor(ui.riverInk)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
                     setTypeface(null, Typeface.BOLD)
                     setPadding(ui.dp(2), 0, 0, 0)
                 })
@@ -568,16 +592,18 @@ class MainActivity : AppCompatActivity() {
 
         if (migrationError != null) return
 
-        // Row 2: 4 Equal-Weight Responsive Stat Cells (HP | Stam | Cash | Pack Wt)
-        val curW = GameRules.packWeightHalfLb(gameState)
-        val capW = GameRules.packLimitHalfLb(gameState)
-        val wtRatio = if (capW > 0) curW.toFloat() / capW.toFloat() else 1f
-        val wtColor = if (wtRatio >= 0.9f) ui.alert else if (wtRatio >= 0.7f) ui.amber else ui.recovery
+        // Row 2: 4 Equal-Weight Responsive Stat Cells (HP | Stam | Hunger % | Cash $)
+        val hungerColor = when {
+            gameState.hunger <= 30 -> ui.alert
+            gameState.hunger <= 55 -> ui.amber
+            else -> ui.recovery
+        }
+        val bestFood = GameRules.bestEdibleItem(gameState)
 
         val hudRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, ui.dp(5), 0, 0)
+            setPadding(0, ui.dp(4), 0, 0)
         }
 
         hudRow.addView(
@@ -587,7 +613,8 @@ class MainActivity : AppCompatActivity() {
                 color = if (gameState.health <= 30) ui.alert else ui.paper,
                 ratio = gameState.health / GameState.MAX_HEALTH.toFloat(),
                 barColor = if (gameState.health <= 30) ui.alert else ui.recovery,
-                marginEndDp = 5
+                marginEndDp = 4,
+                contentDesc = "Health ${gameState.health} of ${GameState.MAX_HEALTH}"
             )
         )
         hudRow.addView(
@@ -597,9 +624,26 @@ class MainActivity : AppCompatActivity() {
                 color = if (gameState.stamina <= 10) ui.alert else ui.amber,
                 ratio = gameState.stamina / GameState.MAX_STAMINA.toFloat(),
                 barColor = if (gameState.stamina <= 10) ui.alert else ui.amber,
-                marginEndDp = 5
+                marginEndDp = 4,
+                contentDesc = "Stamina ${gameState.stamina} of ${GameState.MAX_STAMINA}"
             )
         )
+        hudRow.addView(
+            hudStatCell(
+                icon = "runtime/ui/ic_hunger_24.png",
+                label = "${gameState.hunger}%",
+                color = hungerColor,
+                ratio = gameState.hunger / GameState.MAX_HUNGER.toFloat(),
+                barColor = hungerColor,
+                marginEndDp = 4,
+                contentDesc = "Hunger ${gameState.hunger} percent",
+                onClick = if (bestFood != null && gameState.hunger < GameState.MAX_HUNGER) {
+                    { applyOutcome(GameEngine.eatItem(gameState, bestFood), "hud_eat_${bestFood.id}") }
+                } else null
+            )
+        )
+        val curW = GameRules.packWeightHalfLb(gameState)
+        val capW = GameRules.packLimitHalfLb(gameState)
         hudRow.addView(
             hudStatCell(
                 icon = "runtime/ui/ic_cash_24.png",
@@ -607,18 +651,8 @@ class MainActivity : AppCompatActivity() {
                 color = ui.recovery,
                 ratio = null,
                 barColor = ui.recovery,
-                marginEndDp = 5
-            )
-        )
-        hudRow.addView(
-            hudStatCell(
-                icon = "runtime/ui/ic_weight_24.png",
-                label = "${GameClock.formatWeightHalfLb(curW)}/${GameClock.formatWeightHalfLb(capW)}",
-                color = wtColor,
-                ratio = wtRatio,
-                barColor = wtColor,
                 marginEndDp = 0,
-                contentDesc = "Pack weight ${GameClock.formatWeightHalfLb(curW)} of ${GameClock.formatWeightHalfLb(capW)} pounds",
+                contentDesc = "Cash ${gameState.cash} dollars, pack ${GameClock.formatWeightHalfLb(curW)} of ${GameClock.formatWeightHalfLb(capW)} lb",
                 onClick = {
                     sound.playSfx(SfxCue.UI_CONFIRM)
                     currentOverlay = OverlayScreen.None
@@ -629,32 +663,118 @@ class MainActivity : AppCompatActivity() {
         )
         topBarContainer.addView(hudRow)
 
-        // Row 3 (conditional): Active status chips
-        val badges = buildList {
+        // Row 3: Static 1-Tap Quick Survival Bar (Eat / Bandage appear automatically when hungry or injured!) + Status Pills
+        val showQuickEat = (gameState.hunger <= 70 || gameState.stamina <= 24) && bestFood != null
+        val showQuickHeal = (gameState.health <= 75 || gameState.bruised) && GameRules.hasBandageAccessible(gameState)
+        val statusBadges = buildList {
             if (GameRules.isRested(gameState)) add("Rested(${gameState.restedCharges})")
             if (GameRules.isWellFed(gameState)) add("Well Fed ${GameRules.wellFedRemainingMin(gameState)}m")
             if (GameRules.isSoaked(gameState)) add("Soaked ${GameRules.soakedRemainingMin(gameState)}m")
             if (gameState.bruised) add("Bruised -2lb")
             if (GameRules.hasActiveLoanedCart(gameState)) add("Loan Cart +6lb")
         }
-        if (badges.isNotEmpty()) {
-            topBarContainer.addView(TextView(this).apply {
-                text = badges.joinToString(" · ")
-                setTextColor(ui.amber)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, ui.dp(3), 0, 0)
-            })
+
+        if (showQuickEat || showQuickHeal || statusBadges.isNotEmpty()) {
+            val quickScroll = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = ui.dp(4) }
+            }
+            val quickRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+
+            if (showQuickEat && bestFood != null) {
+                val urgentHunger = gameState.hunger <= 35
+                val eatBtn = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = ui.rippleBox(
+                        if (urgentHunger) ui.alert else ui.amber,
+                        if (urgentHunger) ui.paper else ui.amber,
+                        radiusDp = 6,
+                        strokeWidthDp = 1,
+                        rippleColor = Color.parseColor("#33102927")
+                    )
+                    contentDescription = "Quick Eat ${bestFood.displayName}"
+                    setPadding(ui.dp(8), ui.dp(4), ui.dp(9), ui.dp(4))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = ui.dp(6) }
+                    addView(ui.pixelIcon("runtime/ui/ic_hunger_24.png", 16).apply {
+                        (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = L10n.t(
+                            "Eat ${L10n.itemShortTag(bestFood)} (+${bestFood.hungerRestore}%)",
+                            "Makan ${L10n.itemShortTag(bestFood)} (+${bestFood.hungerRestore}%)"
+                        )
+                        setTextColor(if (urgentHunger) ui.paper else ui.riverInk)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                        setTypeface(null, Typeface.BOLD)
+                        maxLines = 1
+                    })
+                    setOnClickListener {
+                        ui.haptic(it)
+                        applyOutcome(GameEngine.eatItem(gameState, bestFood), "quick_eat_${bestFood.id}")
+                    }
+                }
+                quickRow.addView(eatBtn)
+            }
+
+            if (showQuickHeal) {
+                val healBtn = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = ui.rippleBox(ui.recovery, ui.paper, radiusDp = 6, strokeWidthDp = 1)
+                    contentDescription = "Quick Heal with Field Bandage"
+                    setPadding(ui.dp(8), ui.dp(4), ui.dp(9), ui.dp(4))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = ui.dp(6) }
+                    addView(ui.pixelIcon("runtime/ui/ic_first_aid_24.png", 16).apply {
+                        (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = L10n.t("Heal +30HP", "Perban +30HP")
+                        setTextColor(ui.riverInk)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                        setTypeface(null, Typeface.BOLD)
+                        maxLines = 1
+                    })
+                    setOnClickListener {
+                        ui.haptic(it)
+                        applyOutcome(GameEngine.useBandage(gameState), "quick_bandage")
+                    }
+                }
+                quickRow.addView(healBtn)
+            }
+
+            if (statusBadges.isNotEmpty()) {
+                quickRow.addView(TextView(this).apply {
+                    text = statusBadges.joinToString(" · ")
+                    setTextColor(ui.amber)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    maxLines = 1
+                })
+            }
+
+            quickScroll.addView(quickRow)
+            topBarContainer.addView(quickScroll)
         }
 
         // Row 4: Pinned Objective & Smart Hint Bar (always tells the player what to do next!)
         val goal = ObjectiveTracker.currentObjective(gameState)
         val urgentHint = ObjectiveTracker.contextualHint(gameState)
         val stripText = if (urgentHint.isUrgent) {
-            "⚠ ${urgentHint.title}"
+            urgentHint.title
         } else {
-            "🎯 ${goal.title} · ${goal.progressText}"
+            "${goal.title} · ${goal.progressText}"
         }
         val goalStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -666,12 +786,20 @@ class MainActivity : AppCompatActivity() {
                 strokeWidthDp = 1,
                 rippleColor = ui.rippleAmber
             )
-            setPadding(ui.dp(8), ui.dp(5), ui.dp(8), ui.dp(5))
+            setPadding(ui.dp(7), ui.dp(4), ui.dp(8), ui.dp(4))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = ui.dp(5) }
+            ).apply { topMargin = ui.dp(4) }
 
+            addView(
+                ui.pixelIcon(
+                    if (urgentHint.isUrgent) "runtime/ui/ic_warning_24.png" else "runtime/ui/ic_objective_24.png",
+                    15
+                ).apply {
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(5)
+                }
+            )
             addView(TextView(this@MainActivity).apply {
                 text = stripText
                 setTextColor(if (urgentHint.isUrgent) ui.alert else ui.paper)
@@ -684,7 +812,7 @@ class MainActivity : AppCompatActivity() {
                 }
             })
             addView(TextView(this@MainActivity).apply {
-                text = "Hint ›"
+                text = L10n.t("Hint ›", "Info ›")
                 setTextColor(ui.amber)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 setTypeface(null, Typeface.BOLD)
@@ -764,15 +892,18 @@ class MainActivity : AppCompatActivity() {
         }
         toastHost.visibility = View.VISIBLE
 
-        val borderCol = if (toastIsWarning) ui.alert else ui.amber
         val iconPath = if (toastIsWarning) "runtime/ui/ic_warning_24.png" else "runtime/ui/ic_check_24.png"
 
         val toastCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ui.roundedBox(Color.parseColor("#F2142F2C"), borderCol, radiusDp = 8, strokeWidthDp = 2)
+            background = if (toastIsWarning) {
+                ui.roundedBox(Color.parseColor("#F5281818"), ui.alert, radiusDp = 8, strokeWidthDp = 2)
+            } else {
+                ui.pixelDialogFrameDrawable()
+            }
             elevation = ui.dp(8).toFloat()
-            setPadding(ui.dp(10), ui.dp(8), ui.dp(8), ui.dp(8))
+            setPadding(ui.dp(11), ui.dp(9), ui.dp(9), ui.dp(9))
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
@@ -798,7 +929,7 @@ class MainActivity : AppCompatActivity() {
                     addView(TextView(this@MainActivity).apply {
                         text = msg
                         setTextColor(ui.paper)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
                         maxLines = 4
                         ellipsize = TextUtils.TruncateAt.END
                     })
@@ -831,16 +962,16 @@ class MainActivity : AppCompatActivity() {
         val err = migrationError
         if (err != null) {
             contentColumn.addView(ui.panel().apply {
-                addView(ui.iconTextRow("runtime/ui/ic_warning_24.png", "Save recovery required", ui.alert, bold = true))
+                addView(ui.iconTextRow("runtime/ui/ic_warning_24.png", L10n.t("Save recovery required", "Pemulihan save diperlukan"), ui.alert, bold = true))
                 addView(ui.bodyText(err.reason))
                 if (err.backupPath != null) {
-                    addView(ui.bodyText("Backup preserved at:\n${err.backupPath}", ui.recovery))
+                    addView(ui.bodyText("${L10n.t("Backup preserved at", "Backup tersimpan di")}:\n${err.backupPath}", ui.recovery))
                 }
-                addView(ui.primaryButton("Retry loading save") {
+                addView(ui.primaryButton(L10n.t("Retry loading save", "Coba muat ulang save")) {
                     loadInitialSave()
                     renderScreen(preserveScroll = false)
                 })
-                addView(ui.secondaryButton("Open Settings / Check for updates") {
+                addView(ui.secondaryButton(L10n.t("Open Settings / Check for updates", "Buka Pengaturan / Cek Update")) {
                     currentOverlay = OverlayScreen.Settings
                     renderScreen(preserveScroll = false)
                 })
@@ -852,9 +983,9 @@ class MainActivity : AppCompatActivity() {
         val notes = postUpdateNotesBanner
         if (notes != null) {
             contentColumn.addView(ui.subCard(ui.panelPine, ui.recovery, paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
-                addView(ui.iconTextRow("runtime/ui/ic_check_24.png", "Update Complete!", ui.recovery, bold = true, iconSizeDp = 18, textSizeSp = 14f))
+                addView(ui.iconTextRow("runtime/ui/ic_check_24.png", L10n.t("Update Complete!", "Update Selesai!"), ui.recovery, bold = true, iconSizeDp = 18, textSizeSp = 14f))
                 addView(ui.smallText(notes, ui.paper))
-                addView(ui.secondaryButton("Dismiss", compact = true) {
+                addView(ui.secondaryButton(L10n.t("Dismiss", "Tutup"), compact = true) {
                     postUpdateNotesBanner = null
                     renderScreen(preserveScroll = true)
                 })
@@ -864,12 +995,15 @@ class MainActivity : AppCompatActivity() {
         // 2. Dismissible contextual micro-tip (compact 1-row pill!)
         val hint = activeHint
         if (hint != null && hint !in gameState.dismissedHints) {
-            contentColumn.addView(ui.subCard(ui.deepSlot, ui.recovery, paddingH = 9, paddingV = 6, bottomMarginDp = 6).apply {
+            contentColumn.addView(ui.subCard(ui.deepSlot, ui.recovery, paddingH = 9, paddingV = 6, bottomMarginDp = 5).apply {
                 val row = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
+                    addView(ui.pixelIcon("runtime/ui/ic_hint_bulb_24.png", 16).apply {
+                        (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(6)
+                    })
                     addView(TextView(this@MainActivity).apply {
-                        text = "💡 ${hint.text}"
+                        text = hint.text
                         setTextColor(ui.recovery)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -882,10 +1016,10 @@ class MainActivity : AppCompatActivity() {
                         setTextColor(ui.riverInk)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                         setTypeface(null, Typeface.BOLD)
-                        minWidth = ui.dp(44)
-                        minHeight = ui.dp(36)
+                        minWidth = ui.dp(42)
+                        minHeight = ui.dp(34)
                         background = ui.roundedBox(ui.recovery, null, radiusDp = 6, strokeWidthDp = 0)
-                        setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
+                        setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
                         setOnClickListener {
                             activeHint = null
                             applyOutcome(GameEngine.dismissHint(gameState, hint), "dismiss_hint_${hint.id}")
@@ -896,7 +1030,7 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        // 3. Primary Tabs (Area / Map / Pack / Hero)
+        // 3. Primary Tabs (Area / Map / Pack / Goals)
         when (currentTab) {
             MainTab.AREA -> renderAreaTab()
             MainTab.MAP -> {
@@ -938,9 +1072,13 @@ class MainActivity : AppCompatActivity() {
                                 heroSubTab = 1
                                 renderScreen(preserveScroll = false)
                             },
-                            onEatRation = {
+                            onEatItem = { item ->
                                 packUiState = packUiState.copy(allowEmptySelection = false)
-                                applyOutcome(GameEngine.eatRation(gameState), "eat_ration")
+                                applyOutcome(GameEngine.eatItem(gameState, item), "eat_${item.id}")
+                            },
+                            onUseBandage = {
+                                packUiState = packUiState.copy(allowEmptySelection = false)
+                                applyOutcome(GameEngine.useBandage(gameState), "use_bandage")
                             },
                             onUnloadItem = { item, qty ->
                                 packUiState = packUiState.copy(allowEmptySelection = false)
@@ -1004,7 +1142,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderAreaTab() {
         val cb = createLocationCallbacks()
-        val sceneMaxH = ui.dp(if (ui.screenHeightDp() < 640f) 124 else 140)
+        val sceneMaxH = ui.dp(if (ui.screenHeightDp() < 640f) 118 else 136)
         persistentSceneView.setMaxHeightPx(sceneMaxH)
         persistentSceneView.bind(gameState, prefs.reduceMotion)
 
@@ -1074,6 +1212,12 @@ class MainActivity : AppCompatActivity() {
                         currentOverlay = OverlayScreen.Tutorial(nextStep)
                         renderModalOverlay()
                     },
+                    onLanguageToggle = { nextLang ->
+                        prefs.language = nextLang
+                        L10n.lang = nextLang
+                        sound.playSfx(SfxCue.UI_CONFIRM)
+                        renderScreen(preserveScroll = true)
+                    },
                     onFinish = { finishTutorial() }
                 )
                 is OverlayScreen.QuickHint -> GuideAndTutorialBuilder.buildQuickHintModal(
@@ -1130,9 +1274,8 @@ class MainActivity : AppCompatActivity() {
                             updateModalOnly()
                         } else {
                             if (outcomeKey == "market.trade") {
-                                val hasSellable = listOf(ItemId.PRODUCE, ItemId.LUMBER, ItemId.SCRAP, ItemId.STONE)
-                                    .any { (gameState.pack[it] ?: 0) > 0 }
-                                areaUiState = areaUiState.copy(marketSubTab = if (hasSellable) 0 else 1)
+                                val hasSellable = ItemId.entries.any { it.sellPrice != null && (gameState.pack[it] ?: 0) > 0 }
+                                areaUiState = areaUiState.copy(marketSubTab = if (hasSellable) 1 else 0)
                             }
                             val outcome = GameEngine.handleDialogueOutcome(gameState, outcomeKey)
                             currentOverlay = OverlayScreen.None
@@ -1188,18 +1331,21 @@ class MainActivity : AppCompatActivity() {
                         onContinueInstall = {
                             updater.continuePendingInstall(this)
                         },
+                        onLanguageChanged = {
+                            sound.playSfx(SfxCue.UI_CONFIRM)
+                            renderScreen(preserveScroll = true)
+                        },
                         onPrefsChanged = {
                             sound.updateAmbient(gameState.location)
                             renderScreen(preserveScroll = true)
                         },
                         onExportPerfLog = {
                             val f = saveRepo.exportPerfLog()
-                            showToast("Exported perf log to ${f.name}", null, isWarning = false)
-                        },
-                        onReplayTutorial = {
-                            sound.playSfx(SfxCue.UI_CONFIRM)
-                            currentOverlay = OverlayScreen.Tutorial(0)
-                            renderModalOverlay()
+                            showToast(
+                                L10n.t("Exported perf log to ${f.name}", "Log performa diekspor ke ${f.name}"),
+                                null,
+                                isWarning = false
+                            )
                         }
                     )
                 )
@@ -1224,10 +1370,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Floating centered dialog card (auto-wraps without scrolling on normal phones, scrolls safely on huge font scales!)
+        // Authentic 9-slice pixel-art dialog frame (wraps neatly without scrolling on normal phones, scrolls safely on huge font scales!)
         val modalCard = ScrollView(this).apply {
             isFillViewport = false
-            background = ui.roundedBox(ui.panelPine, if (dismissible) ui.amber else ui.alert, radiusDp = 12, strokeWidthDp = 2)
+            background = if (dismissible) {
+                ui.pixelDialogFrameDrawable()
+            } else {
+                ui.roundedBox(ui.panelPine, ui.alert, radiusDp = 10, strokeWidthDp = 2)
+            }
             elevation = ui.dp(12).toFloat()
             setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
             isClickable = true
@@ -1250,14 +1400,16 @@ class MainActivity : AppCompatActivity() {
 
         val usedSlots = GameRules.packSlotsUsed(gameState)
         val capSlots = GameRules.packSlotLimit(gameState)
-        val packLabel = if (usedSlots > 0) "Pack $usedSlots/$capSlots" else "Pack"
-        val heroLabel = if (gameState.cp > 0) "Hero ★" else "Hero"
+        val packBase = L10n.t("Pack", "Tas")
+        val packLabel = if (usedSlots > 0) "$packBase $usedSlots/$capSlots" else packBase
+        val heroBase = L10n.t("Goals", "Misi")
+        val heroLabel = if (gameState.cp > 0) "$heroBase ★" else heroBase
 
         val items = listOf(
             Triple(MainTab.AREA, "Area", "runtime/ui/ic_base_24.png"),
-            Triple(MainTab.MAP, "Map", "runtime/ui/ic_map_24.png"),
+            Triple(MainTab.MAP, L10n.t("Map", "Peta"), "runtime/ui/ic_map_24.png"),
             Triple(MainTab.PACK, packLabel, "runtime/ui/ic_pack_24.png"),
-            Triple(MainTab.HERO, heroLabel, "runtime/ui/ic_character_24.png")
+            Triple(MainTab.HERO, heroLabel, "runtime/ui/ic_objective_24.png")
         )
 
         for ((tab, label, icon) in items) {
@@ -1266,7 +1418,7 @@ class MainActivity : AppCompatActivity() {
             val tabView = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                minimumHeight = ui.dp(54)
+                minimumHeight = ui.dp(52)
                 isSelected = selected
                 background = ui.rippleBox(ui.panelPine, null, radiusDp = 0, strokeWidthDp = 0, rippleColor = ui.rippleAmber)
                 contentDescription = if (selected) "$label tab, selected" else "$label tab"
@@ -1284,7 +1436,7 @@ class MainActivity : AppCompatActivity() {
                 val inner = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    setPadding(ui.dp(3), ui.dp(6), ui.dp(3), ui.dp(6))
+                    setPadding(ui.dp(3), ui.dp(5), ui.dp(3), ui.dp(5))
                     addView(ui.pixelIcon(icon, 20))
                     addView(TextView(this@MainActivity).apply {
                         text = if (selected) "● $label" else label
@@ -1295,7 +1447,7 @@ class MainActivity : AppCompatActivity() {
                                 else -> ui.paper
                             }
                         )
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                         setTypeface(null, if (selected || highlightBadge) Typeface.BOLD else Typeface.NORMAL)
                         gravity = Gravity.CENTER
                         maxLines = 1
@@ -1330,13 +1482,20 @@ class MainActivity : AppCompatActivity() {
         },
         onRest = { applyOutcome(GameEngine.restAtHome(gameState), "rest") },
         onSleep = { applyOutcome(GameEngine.sleepAtHome(gameState), "sleep") },
-        onEatRation = { applyOutcome(GameEngine.eatRation(gameState), "eat_ration") },
+        onEatItem = { item -> applyOutcome(GameEngine.eatItem(gameState, item), "eat_${item.id}") },
+        onDrinkRainBarrel = { applyOutcome(GameEngine.drinkRainBarrel(gameState), "drink_rain_barrel") },
         onUnloadAll = { applyOutcome(GameEngine.unloadAllToStash(gameState), "unload_all") },
         onBuildFacility = { fac: FacilityId, useJune: Boolean ->
             applyOutcome(GameEngine.buildFacility(gameState, fac, useJune), "build_${fac.id}")
         },
         onUnloadAndBuildFacility = { fac: FacilityId, useJune: Boolean ->
             applyOutcome(GameEngine.unloadAndBuildFacility(gameState, fac, useJune), "unload_build_${fac.id}")
+        },
+        onCookRecipe = { recipe: CookRecipeId ->
+            applyOutcome(GameEngine.cookRecipe(gameState, recipe), "cook_${recipe.id}")
+        },
+        onCraftTool = { recipe: CraftToolRecipe ->
+            applyOutcome(GameEngine.craftTool(gameState, recipe), "craft_${recipe.tool.id}")
         },
         onPlantCrop = { applyOutcome(GameEngine.plantCrop(gameState), "plant_crop") },
         onWaterPlot = { applyOutcome(GameEngine.waterPlot(gameState), "water_plot") },
@@ -1372,6 +1531,15 @@ class MainActivity : AppCompatActivity() {
         onLeaveLoot = { fromBoxcar, idx ->
             applyOutcome(GameEngine.leaveSpotLoot(gameState, fromBoxcar, idx), "leave_loot")
         },
+        onFishAtWater = { applyOutcome(GameEngine.fishAtWater(gameState), "fish_at_water") },
+        onChopWoods = { applyOutcome(GameEngine.chopWoodsTimber(gameState), "chop_woods") },
+        onForageWoods = { applyOutcome(GameEngine.forageWoods(gameState), "forage_woods") },
+        onSetSnare = { applyOutcome(GameEngine.setWoodsSnare(gameState), "set_snare") },
+        onCheckSnare = { applyOutcome(GameEngine.checkWoodsSnare(gameState), "check_snare") },
+        onSalvageDam = { applyOutcome(GameEngine.salvageOldDam(gameState), "salvage_dam") },
+        onContributeDam = { applyOutcome(GameEngine.contributeToHydroDam(gameState), "contribute_dam") },
+        onCompleteDam = { applyOutcome(GameEngine.completeHydroDam(gameState), "complete_dam") },
+        onCompleteDailyJob = { applyOutcome(GameEngine.completeDailyJob(gameState), "complete_daily_job") },
         onJuneShareChoice = { honor ->
             applyOutcome(
                 GameEngine.resolveJuneShare(gameState, honor),
