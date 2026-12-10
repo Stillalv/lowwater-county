@@ -565,7 +565,7 @@ object LocationScreenBuilder {
                         val unloadOk = GameRules.canBuildFacilityAfterUnload(state, selected)
                         if (selected == FacilityId.FIELD_CART && (state.skills[SkillId.MECHANICS] ?: 1) < 2) {
                             val juneDirect = isFacilityDirectlyBuildable(state, selected, useJune = true)
-                            val juneUnload = GameRules.canBuildFacilityAfterUnload(state, selected, useJune = true)
+                            val juneUnload = GameRules.canBuildFacilityAfterUnload(state, selected, useJuneService = true)
                             addView(
                                 ui.primaryButton(
                                     L10n.t("Build with June (+$5) · ${dur}m", "Rakit dibantu June (+$5) · ${dur}m"),
