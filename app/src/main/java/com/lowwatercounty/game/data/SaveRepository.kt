@@ -171,31 +171,6 @@ class SaveRepository(private val context: Context) {
         helper.close()
     }
 
-    companion object {
-        /**
-         * Lossless migration for saves created prior to v2.6.0 where tools lived in craftedTools:
-         * moves each previously crafted tool physically into Pack (if fits) or Stash and keeps its Blueprint unlocked!
-         */
-        internal fun migrateLegacyGearToPhysicalItems(state: GameState): GameState {
-            if (state.craftedTools.isEmpty()) return state
-            val newPack = state.pack.toMutableMap()
-            val newStash = state.stash.toMutableMap()
-            var temp = state.copy(craftedTools = emptySet(), unlockedBlueprints = state.unlockedBlueprints + state.craftedTools)
-            for (tool in state.craftedTools) {
-                if ((newPack[tool] ?: 0) > 0 || (newStash[tool] ?: 0) > 0) continue
-                if (tool == ItemId.SNARE_TRAP && (state.snareSetDay > 0 || state.snareReady)) continue
-                if (GameRules.canFitInPack(temp, tool, 1)) {
-                    newPack[tool] = (newPack[tool] ?: 0) + 1
-                    temp = temp.copy(pack = newPack)
-                } else {
-                    newStash[tool] = (newStash[tool] ?: 0) + 1
-                    temp = temp.copy(stash = newStash)
-                }
-            }
-            return temp.copy(pack = newPack, stash = newStash)
-        }
-    }
-
     private class SaveDbHelper(context: Context) :
         SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
         override fun onCreate(db: SQLiteDatabase) {
@@ -236,5 +211,28 @@ class SaveRepository(private val context: Context) {
         private const val COL_LAST_ACTION_ID = "last_action_id"
         private const val COL_STATE_JSON = "state_json"
         private const val COL_UPDATED_AT = "updated_at_ms"
+
+        /**
+         * Lossless migration for saves created prior to v2.6.0 where tools lived in craftedTools:
+         * moves each previously crafted tool physically into Pack (if fits) or Stash and keeps its Blueprint unlocked!
+         */
+        internal fun migrateLegacyGearToPhysicalItems(state: GameState): GameState {
+            if (state.craftedTools.isEmpty()) return state
+            val newPack = state.pack.toMutableMap()
+            val newStash = state.stash.toMutableMap()
+            var temp = state.copy(craftedTools = emptySet(), unlockedBlueprints = state.unlockedBlueprints + state.craftedTools)
+            for (tool in state.craftedTools) {
+                if ((newPack[tool] ?: 0) > 0 || (newStash[tool] ?: 0) > 0) continue
+                if (tool == ItemId.SNARE_TRAP && (state.snareSetDay > 0 || state.snareReady)) continue
+                if (GameRules.canFitInPack(temp, tool, 1)) {
+                    newPack[tool] = (newPack[tool] ?: 0) + 1
+                    temp = temp.copy(pack = newPack)
+                } else {
+                    newStash[tool] = (newStash[tool] ?: 0) + 1
+                    temp = temp.copy(stash = newStash)
+                }
+            }
+            return temp.copy(pack = newPack, stash = newStash)
+        }
     }
 }
