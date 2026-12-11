@@ -774,10 +774,11 @@ class MainActivityUiTest {
         assertNotNull("Expected 'Ke Menu Utama' button inside in-game Settings", exitTitleBtn)
         exitTitleBtn!!.performClick()
 
-        // Back on Title Screen: Continue button displays Slot #1 progress (Hari 5, $175)
+        // Back on Title Screen: no distracting subtitle bar under logo, and Continue shows Slot #1 progress (Hari 5, $175)
         assertEquals("TITLE", activity.testAppModeName())
-        assertNotNull(findTextView(activity.testTitleHost()) { it.contains("Lanjutkan") && it.contains("Slot #1") })
-        assertNotNull(findTextView(activity.testTitleHost()) { it.contains("Hari 5") && it.contains("$175") })
+        assertNull(findTextView(activity.testTitleHost()) { it.contains("RPG Survival", ignoreCase = true) })
+        assertNotNull(findTextView(activity.testTitleHost()) { it == "Lanjutkan" })
+        assertNotNull(findTextView(activity.testTitleHost()) { it.contains("Slot #1") && it.contains("Hari 5") && it.contains("$175") })
 
         // Create a second independent save in Slot #2 via New Game 3-Slot Picker!
         findByContentDesc(activity.testTitleHost()) { it == "New Game" }!!.performClick()

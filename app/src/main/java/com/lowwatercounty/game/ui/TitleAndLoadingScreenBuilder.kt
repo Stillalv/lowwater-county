@@ -123,17 +123,18 @@ class TitleBackdropView(
             canvas.drawBitmap(bg, srcRect, dstRect, pixelPaint)
         }
 
-        // Soft atmospheric vignette: subtle top darken for utility bar, deeper bottom scrim for menu buttons
+        // Soft natural gradient: whisper-light top tint for corner icons, smooth bottom shade over gravel road
+        // so floating pixel buttons stay crisp without hiding the valley river, bridge, or Mercer Garage!
         scrimPaint.shader = LinearGradient(
             0f, 0f, 0f, h,
             intArrayOf(
-                Color.parseColor("#70101A24"),
+                Color.parseColor("#44101A24"),
                 Color.parseColor("#00101A24"),
-                Color.parseColor("#18101A24"),
-                Color.parseColor("#CC111B24"),
-                Color.parseColor("#F0111B24")
+                Color.parseColor("#00101A24"),
+                Color.parseColor("#78111B24"),
+                Color.parseColor("#CC111B24")
             ),
-            floatArrayOf(0f, 0.16f, 0.48f, 0.78f, 1f),
+            floatArrayOf(0f, 0.14f, 0.56f, 0.80f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w, h, scrimPaint)
@@ -296,36 +297,36 @@ object TitleAndLoadingScreenBuilder {
             )
         }
 
-        // 1. Top Utility Row (Music Toggle | ID/EN Toggle + Version)
+        // 1. Minimal Pixel-Art Top Corner Controls (no bulky rounded capsules or duplicate version tags!)
         val topRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = ui.dp(10) }
+            ).apply { bottomMargin = ui.dp(6) }
 
-            val musicPill = LinearLayout(context).apply {
+            val musicBtn = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+                gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Toggle Music"
-                background = ui.rippleBox(
-                    Color.parseColor("#CC17232F"),
-                    if (musicEnabled) ui.amber else ui.borderDim,
-                    radiusDp = 16,
-                    strokeWidthDp = 1
+                background = ui.pixelButtonDrawable(isPrimary = false, enabled = true)
+                alpha = if (musicEnabled) 0.94f else 0.72f
+                setPadding(ui.dp(8), ui.dp(6), ui.dp(9), ui.dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ui.dp(36)
                 )
-                setPadding(ui.dp(9), ui.dp(5), ui.dp(10), ui.dp(5))
                 addView(ui.pixelIcon("runtime/ui/ic_music_24.png", 16).apply {
                     alpha = if (musicEnabled) 1f else 0.45f
-                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(5)
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
                 })
                 addView(TextView(context).apply {
-                    text = if (musicEnabled) L10n.t("Music: ON", "Musik: ON") else L10n.t("Music: OFF", "Musik: OFF")
+                    text = if (musicEnabled) L10n.t("ON", "ON") else L10n.t("OFF", "OFF")
                     setTextColor(if (musicEnabled) ui.amber else ui.disabledText)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                     setTypeface(null, Typeface.BOLD)
                 })
                 setOnClickListener {
@@ -333,38 +334,88 @@ object TitleAndLoadingScreenBuilder {
                     cb.onToggleMusic()
                 }
             }
-            addView(musicPill)
+            addView(musicBtn)
 
             addView(View(context).apply {
                 layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
             })
 
-            val langPill = TextView(context).apply {
-                text = if (L10n.isId()) "ID | EN" else "EN | ID"
+            val langBtn = TextView(context).apply {
+                text = if (L10n.isId()) "ID" else "EN"
                 gravity = Gravity.CENTER
                 contentDescription = "Toggle Language"
                 setTextColor(ui.paper)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 setTypeface(null, Typeface.BOLD)
-                background = ui.rippleBox(Color.parseColor("#CC17232F"), ui.borderDim, radiusDp = 16, strokeWidthDp = 1)
-                setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
+                background = ui.pixelButtonDrawable(isPrimary = false, enabled = true)
+                alpha = 0.94f
+                setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = ui.dp(6) }
+                    ui.dp(36)
+                ).apply { marginEnd = ui.dp(5) }
                 setOnClickListener {
                     ui.haptic(it)
                     val next = if (L10n.isId()) AppLang.EN else AppLang.ID
                     cb.onToggleLanguage(next)
                 }
             }
-            addView(langPill)
+            addView(langBtn)
 
-            addView(ui.pillBadge("v${BuildConfig.VERSION_NAME}", Color.parseColor("#CC17232F"), ui.recovery, ui.borderDim))
+            val updateIconBtn = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Title Check Update"
+                background = ui.pixelButtonDrawable(isPrimary = updateAvailable, enabled = true)
+                alpha = 0.95f
+                setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ui.dp(36)
+                ).apply { marginEnd = ui.dp(5) }
+                addView(ui.pixelIcon("runtime/ui/ic_update_24.png", 17))
+                if (updateAvailable) {
+                    addView(TextView(context).apply {
+                        text = "★"
+                        setTextColor(ui.riverInk)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                        setTypeface(null, Typeface.BOLD)
+                        setPadding(ui.dp(3), 0, 0, 0)
+                    })
+                }
+                setOnClickListener {
+                    ui.haptic(it)
+                    cb.onCheckUpdates()
+                }
+            }
+            addView(updateIconBtn)
+
+            val settingsIconBtn = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Title Settings"
+                background = ui.pixelButtonDrawable(isPrimary = false, enabled = true)
+                alpha = 0.94f
+                setPadding(ui.dp(9), ui.dp(6), ui.dp(9), ui.dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    ui.dp(38),
+                    ui.dp(36)
+                )
+                addView(ui.pixelIcon("runtime/ui/ic_settings_24.png", 17))
+                setOnClickListener {
+                    ui.haptic(it)
+                    cb.onOpenSettings()
+                }
+            }
+            addView(settingsIconBtn)
         }
         overlay.addView(topRow)
 
-        // 2. Hero Logo Plaque (crisp nearest-neighbor 320x120 logo sitting cleanly in dawn sky!)
+        // 2. Hero Logo Plaque floating cleanly in open dawn sky (ZERO distracting subtitle bar!)
         val logoBmp = assets.getBitmap("runtime/title/title_logo_320x120.png")
         val logoView = ImageView(context).apply {
             contentDescription = "Lowwater County Logo"
@@ -376,25 +427,15 @@ object TitleAndLoadingScreenBuilder {
                     setAntiAlias(false)
                 })
             }
-            val targetW = ui.dp(minOf(312, (ui.screenWidthDp() - 36).toInt().coerceAtLeast(240)))
+            val targetW = ui.dp(minOf(316, (ui.screenWidthDp() - 32).toInt().coerceAtLeast(244)))
             val targetH = (targetW * 120f / 320f).toInt()
             layoutParams = LinearLayout.LayoutParams(targetW, targetH).apply {
-                topMargin = ui.dp(4)
-                bottomMargin = ui.dp(6)
+                topMargin = ui.dp(8)
             }
         }
         overlay.addView(logoView)
 
-        overlay.addView(
-            ui.pillBadge(
-                L10n.t("Rural Valley Survival RPG", "RPG Survival Lembah Lowwater"),
-                Color.parseColor("#B817232F"),
-                ui.paper,
-                ui.moss
-            )
-        )
-
-        // 3. Open Scenic Window Spacer (keeps the Old Dam, Footbridge, and Mercer Garage visible!)
+        // 3. Open Scenic Window Spacer (lets the Dam, Footbridge & Mercer Garage shine unobstructed!)
         overlay.addView(View(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -403,12 +444,12 @@ object TitleAndLoadingScreenBuilder {
             )
         })
 
-        // 4. Bottom Floating Menu Dock (Static, Zero-Scroll)
+        // 4. Floating Frameless Pixel-Art Menu Buttons directly over the shaded gravel road (NO heavy dialog cage!)
         val occupiedCount = slots.count { it.exists }
         val menuDock = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = ui.roundedBox(Color.parseColor("#E317232F"), ui.moss, radiusDp = 12, strokeWidthDp = 2)
-            setPadding(ui.dp(12), ui.dp(11), ui.dp(12), ui.dp(10))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(ui.dp(10), 0, ui.dp(10), ui.dp(2))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -420,95 +461,148 @@ object TitleAndLoadingScreenBuilder {
                 L10n.t("Slot #${continueSlot.slotId} · Needs recovery", "Slot #${continueSlot.slotId} · Perlu pemulihan")
             } else {
                 L10n.t(
-                    "Day ${continueSlot.day} · ${L10n.shortLocName(continueSlot.location)} · $${continueSlot.cash} · Lv.${continueSlot.level}",
-                    "Hari ${continueSlot.day} · ${L10n.shortLocName(continueSlot.location)} · $${continueSlot.cash} · Lv.${continueSlot.level}"
+                    "Slot #${continueSlot.slotId} · Day ${continueSlot.day} · ${L10n.shortLocName(continueSlot.location)} · $${continueSlot.cash}",
+                    "Slot #${continueSlot.slotId} · Hari ${continueSlot.day} · ${L10n.shortLocName(continueSlot.location)} · $${continueSlot.cash}"
                 )
             }
             menuDock.addView(
-                ui.actionTile(
+                buildCenteredTitleButton(
+                    context = context,
+                    ui = ui,
                     iconAsset = "runtime/ui/ic_play_24.png",
-                    title = L10n.t("Continue · Slot #${continueSlot.slotId}", "Lanjutkan · Slot #${continueSlot.slotId}"),
+                    title = L10n.t("Continue", "Lanjutkan"),
                     subtitle = summaryLine,
-                    highlight = true,
-                    enabled = true
+                    isPrimary = true,
+                    contentDesc = "Continue Game"
                 ) { cb.onContinue(continueSlot.slotId) }.apply {
-                    contentDescription = "Continue Game"
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = ui.dp(7) }
+                    ).apply { bottomMargin = ui.dp(8) }
                 }
             )
 
-            val loadTile = ui.actionTile(
+            val loadBtn = buildCenteredTitleButton(
+                context = context,
+                ui = ui,
                 iconAsset = "runtime/ui/ic_save_slot_24.png",
                 title = L10n.t("Load Game", "Muat Game"),
                 subtitle = "$occupiedCount/3 ${L10n.t("Slots", "Slot")}",
-                highlight = false,
-                enabled = true
-            ) { cb.onOpenLoadSlots() }.apply { contentDescription = "Load Game" }
+                isPrimary = false,
+                contentDesc = "Load Game"
+            ) { cb.onOpenLoadSlots() }
 
-            val newTile = ui.actionTile(
+            val newBtn = buildCenteredTitleButton(
+                context = context,
+                ui = ui,
                 iconAsset = "runtime/ui/ic_plant_24.png",
-                title = L10n.t("New Game", "Baru"),
+                title = L10n.t("New Game", "Mulai Baru"),
                 subtitle = L10n.t("Choose slot", "Pilih slot"),
-                highlight = false,
-                enabled = true
-            ) { cb.onOpenNewGameSlots() }.apply { contentDescription = "New Game" }
+                isPrimary = false,
+                contentDesc = "New Game"
+            ) { cb.onOpenNewGameSlots() }
 
-            menuDock.addView(ui.twoColumnRow(loadTile, newTile, bottomMarginDp = 7))
+            menuDock.addView(ui.twoColumnRow(loadBtn, newBtn, bottomMarginDp = 10))
         } else {
-            // Brand-new player with 0 saves -> super clean 1-tap Start New Game CTA!
             menuDock.addView(
-                ui.actionTile(
+                buildCenteredTitleButton(
+                    context = context,
+                    ui = ui,
                     iconAsset = "runtime/ui/ic_play_24.png",
                     title = L10n.t("Start New Game", "Mulai Permainan Baru"),
-                    subtitle = L10n.t("Begin Day 1 at Mercer Garage (Slot #1)", "Mulai Hari 1 di Mercer Garage (Slot #1)"),
-                    highlight = true,
-                    enabled = true
+                    subtitle = L10n.t("Day 1 · Mercer Garage", "Hari 1 · Mercer Garage"),
+                    isPrimary = true,
+                    contentDesc = "New Game"
                 ) { cb.onQuickStartNewGame(1) }.apply {
-                    contentDescription = "New Game"
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = ui.dp(7) }
+                    ).apply { bottomMargin = ui.dp(10) }
                 }
             )
         }
 
-        // Settings & Check Update row
-        val settingsTile = ui.actionTile(
-            iconAsset = "runtime/ui/ic_settings_24.png",
-            title = L10n.t("Settings", "Pengaturan"),
-            subtitle = L10n.t("Audio & Language", "Audio & Bahasa"),
-            highlight = false,
-            enabled = true
-        ) { cb.onOpenSettings() }.apply { contentDescription = "Title Settings" }
-
-        val updateTile = ui.actionTile(
-            iconAsset = "runtime/ui/ic_update_24.png",
-            title = if (updateAvailable) L10n.t("Update ★", "Update ★") else L10n.t("Check Update", "Cek Update"),
-            subtitle = if (updateAvailable) L10n.t("New version ready!", "Versi baru siap!") else "v${BuildConfig.VERSION_NAME}",
-            highlight = updateAvailable,
-            enabled = true
-        ) { cb.onCheckUpdates() }.apply { contentDescription = "Title Check Update" }
-
-        menuDock.addView(ui.twoColumnRow(settingsTile, updateTile, bottomMarginDp = 4))
-
+        // Subtle single version stamp blended naturally over the bottom road (no box!)
         menuDock.addView(TextView(context).apply {
-            text = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · ${L10n.t("Offline-First · 3 Save Slots", "Offline-First · 3 Slot Save")}"
+            text = if (updateAvailable) {
+                L10n.t("v${BuildConfig.VERSION_NAME} · ★ Update Available — Tap ↑", "v${BuildConfig.VERSION_NAME} · ★ Update Tersedia — Ketuk ↑")
+            } else {
+                "v${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}"
+            }
             gravity = Gravity.CENTER
-            setTextColor(ui.moss)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            setTextColor(if (updateAvailable) ui.amber else Color.parseColor("#B8D4DCE2"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setShadowLayer(4f, 0f, 1.5f, Color.parseColor("#CC0A1118"))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = ui.dp(2) }
+            )
+            if (updateAvailable) {
+                setOnClickListener {
+                    ui.haptic(it)
+                    cb.onCheckUpdates()
+                }
+            }
         })
 
         overlay.addView(menuDock)
         frame.addView(overlay)
         return frame
+    }
+
+    private fun buildCenteredTitleButton(
+        context: Context,
+        ui: UiKit,
+        iconAsset: String,
+        title: String,
+        subtitle: String,
+        isPrimary: Boolean,
+        contentDesc: String,
+        onClick: () -> Unit
+    ): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        isClickable = true
+        isFocusable = true
+        contentDescription = contentDesc
+        minimumHeight = ui.dp(if (isPrimary) 56 else 52)
+        background = ui.pixelButtonDrawable(isPrimary = isPrimary, enabled = true)
+        alpha = if (isPrimary) 0.98f else 0.94f
+        setPadding(ui.dp(12), ui.dp(9), ui.dp(12), ui.dp(9))
+
+        val titleRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(ui.pixelIcon(iconAsset, if (isPrimary) 19 else 17).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(6)
+            })
+            addView(TextView(context).apply {
+                text = title
+                setTextColor(if (isPrimary) ui.riverInk else ui.paper)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isPrimary) 15.5f else 13.5f)
+                setTypeface(null, Typeface.BOLD)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+        }
+        addView(titleRow)
+
+        if (subtitle.isNotBlank()) {
+            addView(TextView(context).apply {
+                text = subtitle
+                gravity = Gravity.CENTER
+                setTextColor(if (isPrimary) Color.parseColor("#243544") else ui.recovery)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, ui.dp(2), 0, 0)
+            })
+        }
+
+        setOnClickListener {
+            ui.haptic(it)
+            onClick()
+        }
     }
 
     fun buildSaveSlotsModal(
