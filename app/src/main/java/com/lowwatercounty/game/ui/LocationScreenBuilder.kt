@@ -879,7 +879,7 @@ object LocationScreenBuilder {
                 // Blue Boxcar action
                 val boxLoot = state.boxcarRemainingItems.isNotEmpty()
                 val boxTile = when {
-                    boxLoot -> ui.actionTile("runtime/items/item_pump_bearing_32.png", L10n.t("Open Boxcar Loot", "Ambil Loot Gerbong"), L10n.t("Items waiting!", "Ada barang!"), highlight = true) {
+                    boxLoot -> ui.actionTile(ItemId.PUMP_BEARING.iconAsset, L10n.t("Open Boxcar Loot", "Ambil Loot Gerbong"), L10n.t("Items waiting!", "Ada barang!"), highlight = true) {
                         cb.onOpenLootModal(true, 0)
                     }
                     lowWater && state.boxcarSearchedDay != state.day -> ui.actionTile(
@@ -966,27 +966,27 @@ object LocationScreenBuilder {
             val snareInStash = GameRules.hasToolInStash(state, ItemId.SNARE_TRAP)
             val snareTile = when {
                 state.snareReady -> ui.actionTile(
-                    iconAsset = "runtime/items/item_snare_trap_32.png",
+                    iconAsset = ItemId.SNARE_TRAP.iconAsset,
                     title = L10n.t("Check Snare! ★", "Cek Jerat! ★"),
                     subtitle = L10n.t("Catch + trap ready! 10m", "Hasil & jerat siap! 10m"),
                     highlight = true,
                     onClick = cb.onCheckSnare
                 )
                 state.snareSetDay > 0 -> ui.actionTile(
-                    iconAsset = "runtime/items/item_snare_trap_32.png",
+                    iconAsset = ItemId.SNARE_TRAP.iconAsset,
                     title = L10n.t("Snare Armed", "Jerat Terpasang"),
                     subtitle = L10n.t("Check tomorrow dawn", "Cek besok pagi"),
                     enabled = false
                 ) {}
                 !hasSnare -> ui.actionTile(
-                    iconAsset = "runtime/items/item_snare_trap_32.png",
+                    iconAsset = ItemId.SNARE_TRAP.iconAsset,
                     title = L10n.t("Wire Snare", "Jerat Kawat"),
                     subtitle = if (snareInStash) L10n.t("In Stash! Pack first", "Di Gudang! Bawa dulu") else L10n.t("Need Snare in Pack", "Butuh Jerat di Tas"),
                     enabled = true,
                     onClick = cb.onSetSnare
                 )
                 else -> ui.actionTile(
-                    iconAsset = "runtime/items/item_snare_trap_32.png",
+                    iconAsset = ItemId.SNARE_TRAP.iconAsset,
                     title = L10n.t("Set Snare · 10m", "Pasang Jerat · 10m"),
                     subtitle = L10n.t("3⚡ · Deploys trap", "3⚡ · Pasang jerat"),
                     enabled = state.stamina >= 3,
@@ -1041,7 +1041,7 @@ object LocationScreenBuilder {
 
             root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
                 val salvTile = ui.actionTile(
-                    iconAsset = "runtime/items/item_copper_wire_32.png",
+                    iconAsset = ItemId.COPPER_WIRE.iconAsset,
                     title = L10n.t("Salvage ($salvCount/3)", "Salvage ($salvCount/3)"),
                     subtitle = "20m · $salvCost⚡ · Fuse/Cu/Bat",
                     highlight = salvCount < 3,
@@ -1071,7 +1071,7 @@ object LocationScreenBuilder {
                     addView(ui.iconTextRow("runtime/ui/ic_check_24.png", L10n.t("Old Hydro Dam Powered!", "Listrik Bendungan Hidup!"), ui.recovery, bold = true))
                     addView(ui.smallText(L10n.t("All valley lights are on and Garage builds are 5 min faster permanently.", "Lampu lembah menyala dan bangun garasi permanen lebih cepat 5 menit."), ui.paper))
                 } else {
-                    addView(ui.iconTextRow("runtime/items/item_turbine_fuse_32.png", L10n.t("Restore Old Hydro Dam Power", "Nyalakan Listrik Bendungan"), ui.amber, bold = true))
+                    addView(ui.iconTextRow(ItemId.TURBINE_FUSE.iconAsset, L10n.t("Restore Old Hydro Dam Power", "Nyalakan Listrik Bendungan"), ui.amber, bold = true))
                     addView(ui.smallText(
                         "Fuse ${state.damFuse}/1 · Copper ${state.damCopper}/6 · Battery ${state.damBattery}/4 · Scrap ${state.damScrap}/8 · $${state.damCash}/$40",
                         ui.paper,
@@ -1227,7 +1227,7 @@ object LocationScreenBuilder {
             val talkBtn = if (insight >= 2) {
                 ui.actionTile("runtime/ui/ic_insight_24.png", L10n.t("Talk (Peaceful!)", "Bicara (Damai!)"), "Insight $insight · 0 HP", highlight = true, onClick = cb.onConflictTalk)
             } else if (conflict.rationOfferAvailable) {
-                ui.actionTile("runtime/items/item_ration_32.png", L10n.t("Trade 1 Ration", "Tukar 1 Ransum"), "${L10n.t("Have", "Punya")} $rations · 5m", highlight = rations > 0, enabled = rations > 0, onClick = cb.onConflictTradeRation)
+                ui.actionTile(ItemId.RATION.iconAsset, L10n.t("Trade 1 Ration", "Tukar 1 Ransum"), "${L10n.t("Have", "Punya")} $rations · 5m", highlight = rations > 0, enabled = rations > 0, onClick = cb.onConflictTradeRation)
             } else {
                 ui.actionTile("runtime/ui/ic_trust_24.png", L10n.t("Talk (Negotiate)", "Bicara (Nego)"), "5m", onClick = cb.onConflictTalk)
             }

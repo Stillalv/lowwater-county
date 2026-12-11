@@ -261,48 +261,123 @@
   },
   {
     "path": "runtime/items/item_basic_tools_32.png",
-    "bytes": 1642,
-    "sha256": "fbf8c82637bd01be1383530aff9dd38bbb5d73ec573e4dac50dddf568a2dcdb3"
+    "bytes": 1684,
+    "sha256": "3af8e9b187258d0086b09b65eb8c215922669f1b655ace287aab0283e6801b2c"
+  },
+  {
+    "path": "runtime/items/item_blueprint_32.png",
+    "bytes": 1088,
+    "sha256": "fcd6c628095679cbf85c384544bd4027910c0a4dd7fa92c1880359ee70235ef8"
+  },
+  {
+    "path": "runtime/items/item_brass_oil_lantern_32.png",
+    "bytes": 1614,
+    "sha256": "cb714c824b433bf88916aba472188c3903b6fdf1d57b4404b1311fddf10c829f"
+  },
+  {
+    "path": "runtime/items/item_canned_ration_32.png",
+    "bytes": 2180,
+    "sha256": "18bcff1c1c899ea928ac284935105d40ea6b2506e4b10c47b786bbe8014e3ef0"
+  },
+  {
+    "path": "runtime/items/item_catfish_tomato_stew_32.png",
+    "bytes": 1849,
+    "sha256": "7f27ddc9f7b899b97dd65a67eaa5c72ac43a4beea946b2feeae84cfcdd8747ab"
+  },
+  {
+    "path": "runtime/items/item_ceramic_fuse_32.png",
+    "bytes": 1396,
+    "sha256": "4736381343663ddef85332f5665dca5875a298d9887db693871ff4d6258083a6"
+  },
+  {
+    "path": "runtime/items/item_copper_coil_32.png",
+    "bytes": 1914,
+    "sha256": "9c96b9b3959fc882b49904f6b996e8e1928abe6cf1448237845f62b5ff6cd928"
+  },
+  {
+    "path": "runtime/items/item_dry_cell_battery_32.png",
+    "bytes": 1688,
+    "sha256": "0a93ee37af433bc74db4b10ff5f1c075d75dd4ef40a263b7131033bb7db00005"
+  },
+  {
+    "path": "runtime/items/item_forged_hatchet_32.png",
+    "bytes": 1328,
+    "sha256": "a38f40a7ca6d26a44212dbef8b6ac7809cf4f60f69fb4b8d842255c4dd290db0"
+  },
+  {
+    "path": "runtime/items/item_herbal_gauze_32.png",
+    "bytes": 1911,
+    "sha256": "6002d5962010be37710999c49151502d2edd07c744dcdbb5f15b4ecbf752ff67"
   },
   {
     "path": "runtime/items/item_loose_change_32.png",
-    "bytes": 1917,
-    "sha256": "0bed61b10b92d72ac8e3ecba2a32680994270f2e9331df17ba4896036cb11829"
+    "bytes": 1978,
+    "sha256": "f1c19c08f786a89e1e78956f3aabebb93c840f44b371f5ee746c99d9be93625a"
   },
   {
-    "path": "runtime/items/item_lumber_32.png",
-    "bytes": 1591,
-    "sha256": "004aa07af92b75f2fb849898359157c3beb49df8316b5b0245bde811502809f4"
+    "path": "runtime/items/item_pine_planks_32.png",
+    "bytes": 1664,
+    "sha256": "416f4779c188d4064e068347702ea1bcb0c9ffc47c8951083dbb6f2ca8045d74"
   },
   {
-    "path": "runtime/items/item_produce_32.png",
-    "bytes": 1565,
-    "sha256": "5d3bd40b5d12d5a7de3e0f9b9ecadf9fda1f32b7ae491a37ad935a7adcbdd61a"
+    "path": "runtime/items/item_quarry_slate_32.png",
+    "bytes": 1564,
+    "sha256": "6c838263135897df5f9b303fbd74a0e22d25432f2ff0f56de2d07bb9d95180c4"
   },
   {
-    "path": "runtime/items/item_pump_bearing_32.png",
-    "bytes": 2043,
-    "sha256": "edd1dde6affbe1742230126fe4a3888361e30af6f20237401b4fe61d2c6c3518"
+    "path": "runtime/items/item_river_catfish_32.png",
+    "bytes": 1469,
+    "sha256": "a3e68fc89f22a66e7cd894563eeb09407ede6e14f45a955674755542210c218f"
   },
   {
-    "path": "runtime/items/item_ration_32.png",
-    "bytes": 1997,
-    "sha256": "d6a87ca68e97b99aa124f451651d20ab7280ee0e6b5bfdd18a6253736c99fa68"
+    "path": "runtime/items/item_rusty_scrap_32.png",
+    "bytes": 1639,
+    "sha256": "988fb6056e96334323c5da81673414d6bcee21f24d38efad414fbf85054adb1c"
   },
   {
-    "path": "runtime/items/item_scrap_32.png",
-    "bytes": 1579,
-    "sha256": "c24e426fc6b83a9c59a76bf00743200f4e1956c3a2659a79b8306669e09b794c"
+    "path": "runtime/items/item_smoked_catfish_32.png",
+    "bytes": 1270,
+    "sha256": "5134f164d99fdb2803f02926ebbe92a905f423c2e6e8df720ac90290e8ba440a"
   },
   {
-    "path": "runtime/items/item_seed_packet_32.png",
-    "bytes": 1787,
-    "sha256": "245e59471f4384a776fa1662f758a5402b2c88048776071fdf17d42bf8b43245"
+    "path": "runtime/items/item_steel_bearing_32.png",
+    "bytes": 2076,
+    "sha256": "9f882c70a4ca4853977cc9cc9976ca6fed3dcd57cba97a5b9fe9429e63f082f3"
   },
   {
-    "path": "runtime/items/item_stone_32.png",
-    "bytes": 1541,
-    "sha256": "981b8f53aae0294fa6a41720f478b0d633c393c19da94fdfcd07b7956c97876f"
+    "path": "runtime/items/item_tomato_seeds_32.png",
+    "bytes": 1824,
+    "sha256": "0b25579b14e4d85314168b93401c5336bc14ff364714526fe39b6eb3aacb5955"
+  },
+  {
+    "path": "runtime/items/item_valley_tomato_32.png",
+    "bytes": 1627,
+    "sha256": "4aefab054a977d2550839213504855b252f4135a0318cdbbbad074c93dd19386"
+  },
+  {
+    "path": "runtime/items/item_wild_redberries_32.png",
+    "bytes": 2143,
+    "sha256": "3838aa48a0c4fc075ec661a55724b04ea64baf4a5de375be4024404b47198683"
+  },
+  {
+    "path": "runtime/items/item_wild_yarrow_32.png",
+    "bytes": 1901,
+    "sha256": "2a28dada4bdcee76c765356a1f303908c54ffd86079089f3250fe825fa22de3e"
+  },
+  {
+    "path": "runtime/items/item_willow_fishing_rod_32.png",
+    "bytes": 1101,
+    "sha256": "6a54aec73e60dfd83421cd64b783e67776c644651c18fa2a594dadb77a688e5f"
+  },
+  {
+    "path": "runtime/items/item_wire_snare_trap_32.png",
+    "bytes": 1150,
+    "sha256": "63f464be459d777f07ce40d0c9657ace425cff0470589fff52016d3e6d9924ae"
+  },
+  {
+    "path": "runtime/items/item_yellow_oilskin_coat_32.png",
+    "bytes": 1854,
+    "sha256": "b2fde516acc800658d963a2fbf3887d0e6fc4434fdb3833bafbf28934418efbf"
   },
   {
     "path": "runtime/map/county_terrain_320.png",

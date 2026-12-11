@@ -219,12 +219,12 @@ object MinigameOverlayBuilder {
         is MinigameAction.WoodsChop -> Triple(
             "runtime/ui/ic_chop_24.png",
             L10n.t("Pine Woods · Rhythm Chop", "Tebang Pinus · Ritme Kapak"),
-            L10n.t("Chop right on the center notch for +1 Lumber & saved stamina!", "Tebang tepat di titik tengah untuk +1 Kayu & hemat stamina!")
+            L10n.t("Chop right on the center notch for +1 Planks & saved stamina!", "Tebang tepat di titik tengah untuk +1 Papan & hemat stamina!")
         )
         is MinigameAction.WoodsForage -> Triple(
             "runtime/ui/ic_forage_24.png",
             L10n.t("Forest Forage · Bush Spotter", "Forage Hutan · Cek Semak"),
-            L10n.t("Tap glowing Berries, Herbs & rare Blue Scrolls — dodge thorns!", "Ketuk kilau Beri, Herbal & Blueprint biru — hindari duri!")
+            L10n.t("Tap glowing Redberries, Yarrow & rare Blueprints — dodge thorns!", "Ketuk kilau Beri Merah, Yarrow & Blueprint biru — hindari duri!")
         )
         is MinigameAction.RailLockpick -> Triple(
             "runtime/facilities/prop_crate_closed_32.png",
@@ -232,7 +232,7 @@ object MinigameOverlayBuilder {
             L10n.t("Stop all 3 brass pins on the gold line for stealth bonus +$2!", "Hentikan 3 pin kuningan di garis emas untuk bonus senyap +$2!")
         )
         is MinigameAction.DamVoltage -> Triple(
-            "runtime/items/item_copper_wire_32.png",
+            ItemId.COPPER_WIRE.iconAsset,
             L10n.t("Old Dam · Voltage Breaker", "Bendungan Tua · Panel Voltase"),
             L10n.t("Pull 3 breakers in the GREEN zone — avoid RED short-circuit!", "Cabut 3 sakelar di zona HIJAU — hindari zona MERAH konslet!")
         )

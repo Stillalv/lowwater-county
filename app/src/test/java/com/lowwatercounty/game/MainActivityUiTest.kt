@@ -823,4 +823,30 @@ class MainActivityUiTest {
         assertEquals(5, activity.testGameState().day)
         assertEquals(175, activity.testGameState().cash)
     }
+
+    @Test
+    fun allItemSpritesDecodeAndMatchDisplayNameConvention() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val store = com.lowwatercounty.game.media.PixelAssetStore(ctx)
+        for (item in ItemId.entries) {
+            val expectedAsset = if (item.isBlueprint) {
+                "runtime/items/item_blueprint_32.png"
+            } else {
+                val slug = item.displayName
+                    .lowercase(java.util.Locale.US)
+                    .replace(Regex("[^a-z0-9]+"), "_")
+                    .trim('_')
+                "runtime/items/item_${slug}_32.png"
+            }
+            assertEquals(
+                "Item sprite filename for ${item.name} must stay synced with displayName '${item.displayName}'",
+                expectedAsset,
+                item.iconAsset
+            )
+            val bmp = store.getBitmap(item.iconAsset)
+            assertNotNull("Missing or undecodable sprite ${item.iconAsset} for ${item.name}", bmp)
+            assertEquals("Expected 32px wide item sprite for ${item.name}", 32, bmp!!.width)
+            assertEquals("Expected 32px tall item sprite for ${item.name}", 32, bmp.height)
+        }
+    }
 }
