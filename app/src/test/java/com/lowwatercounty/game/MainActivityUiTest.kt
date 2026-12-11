@@ -747,10 +747,22 @@ class MainActivityUiTest {
         assertEquals(View.VISIBLE, activity.testTitleHost().visibility)
         assertNotNull(findByContentDesc(activity.testTitleHost()) { it == "Lowwater County Logo" })
 
+        // All 4 top corner utility buttons must be identical uniform squares (width == height, matching each other!)
+        val topBtns = listOf("Toggle Music", "Toggle Language", "Title Check Update", "Title Settings").map { desc ->
+            val v = findByContentDesc(activity.testTitleHost()) { it == desc }
+            assertNotNull("Missing Title top button: $desc", v)
+            v!!
+        }
+        val expectedBtnPx = topBtns.first().width
+        assertTrue("Expected positive square width", expectedBtnPx > 0)
+        for (btn in topBtns) {
+            assertEquals("Top button ${btn.contentDescription} must be exact square (w==h)", expectedBtnPx, btn.height)
+            assertEquals("All 4 top buttons must share identical width", expectedBtnPx, btn.width)
+        }
+
         // Toggle Music OFF then back ON right on Title Screen
-        val musicBtn = findByContentDesc(activity.testTitleHost()) { it == "Toggle Music" }
-        assertNotNull(musicBtn)
-        musicBtn!!.performClick()
+        val musicBtn = topBtns.first()
+        musicBtn.performClick()
         assertFalse(UserPrefs(ctx).musicEnabled)
         findByContentDesc(activity.testTitleHost()) { it == "Toggle Music" }!!.performClick()
         assertTrue(UserPrefs(ctx).musicEnabled)

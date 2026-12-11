@@ -652,6 +652,11 @@ class MainActivity : AppCompatActivity() {
                         prefs.musicEnabled = !prefs.musicEnabled
                         sound.playSfx(SfxCue.UI_CONFIRM)
                         sound.syncAudio(isInTitleOrLoading = true, state = gameState, isLoading = false)
+                        showToast(
+                            if (prefs.musicEnabled) L10n.t("Soundtrack: ON", "Musik latar: ON") else L10n.t("Soundtrack: OFF", "Musik latar: OFF"),
+                            null,
+                            isWarning = false
+                        )
                         renderTitleScreen()
                     },
                     onToggleLanguage = { nextLang ->

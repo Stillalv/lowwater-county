@@ -297,7 +297,8 @@ object TitleAndLoadingScreenBuilder {
             )
         }
 
-        // 1. Minimal Pixel-Art Top Corner Controls (no bulky rounded capsules or duplicate version tags!)
+        // 1. Uniform 40x40dp Pixel-Art Square Corner Buttons (100% symmetrical, zero wide/squished mismatch!)
+        val btnPx = ui.dp(40)
         val topRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -306,29 +307,31 @@ object TitleAndLoadingScreenBuilder {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = ui.dp(6) }
 
-            val musicBtn = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
+            val musicBtn = FrameLayout(context).apply {
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Toggle Music"
                 background = ui.pixelButtonDrawable(isPrimary = false, enabled = true)
-                alpha = if (musicEnabled) 0.94f else 0.72f
-                setPadding(ui.dp(8), ui.dp(6), ui.dp(9), ui.dp(6))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ui.dp(36)
-                )
-                addView(ui.pixelIcon("runtime/ui/ic_music_24.png", 16).apply {
-                    alpha = if (musicEnabled) 1f else 0.45f
-                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+                alpha = if (musicEnabled) 0.95f else 0.72f
+                layoutParams = LinearLayout.LayoutParams(btnPx, btnPx)
+                addView(ui.pixelIcon("runtime/ui/ic_music_24.png", 19).apply {
+                    alpha = if (musicEnabled) 1f else 0.35f
+                    layoutParams = FrameLayout.LayoutParams(ui.dp(19), ui.dp(19), Gravity.CENTER)
                 })
-                addView(TextView(context).apply {
-                    text = if (musicEnabled) L10n.t("ON", "ON") else L10n.t("OFF", "OFF")
-                    setTextColor(if (musicEnabled) ui.amber else ui.disabledText)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                    setTypeface(null, Typeface.BOLD)
-                })
+                if (!musicEnabled) {
+                    addView(TextView(context).apply {
+                        text = "×"
+                        setTextColor(ui.alert)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        setTypeface(null, Typeface.BOLD)
+                        setPadding(0, 0, ui.dp(5), ui.dp(2))
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            Gravity.BOTTOM or Gravity.END
+                        )
+                    })
+                }
                 setOnClickListener {
                     ui.haptic(it)
                     cb.onToggleMusic()
@@ -340,20 +343,25 @@ object TitleAndLoadingScreenBuilder {
                 layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
             })
 
-            val langBtn = TextView(context).apply {
-                text = if (L10n.isId()) "ID" else "EN"
-                gravity = Gravity.CENTER
+            val langBtn = FrameLayout(context).apply {
+                isClickable = true
+                isFocusable = true
                 contentDescription = "Toggle Language"
-                setTextColor(ui.paper)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                setTypeface(null, Typeface.BOLD)
                 background = ui.pixelButtonDrawable(isPrimary = false, enabled = true)
-                alpha = 0.94f
-                setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ui.dp(36)
-                ).apply { marginEnd = ui.dp(5) }
+                alpha = 0.95f
+                layoutParams = LinearLayout.LayoutParams(btnPx, btnPx).apply { marginEnd = ui.dp(6) }
+                addView(TextView(context).apply {
+                    text = if (L10n.isId()) "ID" else "EN"
+                    gravity = Gravity.CENTER
+                    setTextColor(ui.paper)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    setTypeface(null, Typeface.BOLD)
+                    layoutParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        Gravity.CENTER
+                    )
+                })
                 setOnClickListener {
                     ui.haptic(it)
                     val next = if (L10n.isId()) AppLang.EN else AppLang.ID
@@ -362,27 +370,28 @@ object TitleAndLoadingScreenBuilder {
             }
             addView(langBtn)
 
-            val updateIconBtn = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
+            val updateIconBtn = FrameLayout(context).apply {
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Title Check Update"
                 background = ui.pixelButtonDrawable(isPrimary = updateAvailable, enabled = true)
                 alpha = 0.95f
-                setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ui.dp(36)
-                ).apply { marginEnd = ui.dp(5) }
-                addView(ui.pixelIcon("runtime/ui/ic_update_24.png", 17))
+                layoutParams = LinearLayout.LayoutParams(btnPx, btnPx).apply { marginEnd = ui.dp(6) }
+                addView(ui.pixelIcon("runtime/ui/ic_update_24.png", 19).apply {
+                    layoutParams = FrameLayout.LayoutParams(ui.dp(19), ui.dp(19), Gravity.CENTER)
+                })
                 if (updateAvailable) {
                     addView(TextView(context).apply {
                         text = "★"
                         setTextColor(ui.riverInk)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
                         setTypeface(null, Typeface.BOLD)
-                        setPadding(ui.dp(3), 0, 0, 0)
+                        setPadding(0, ui.dp(2), ui.dp(4), 0)
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            Gravity.TOP or Gravity.END
+                        )
                     })
                 }
                 setOnClickListener {
@@ -392,20 +401,16 @@ object TitleAndLoadingScreenBuilder {
             }
             addView(updateIconBtn)
 
-            val settingsIconBtn = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
+            val settingsIconBtn = FrameLayout(context).apply {
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Title Settings"
                 background = ui.pixelButtonDrawable(isPrimary = false, enabled = true)
-                alpha = 0.94f
-                setPadding(ui.dp(9), ui.dp(6), ui.dp(9), ui.dp(6))
-                layoutParams = LinearLayout.LayoutParams(
-                    ui.dp(38),
-                    ui.dp(36)
-                )
-                addView(ui.pixelIcon("runtime/ui/ic_settings_24.png", 17))
+                alpha = 0.95f
+                layoutParams = LinearLayout.LayoutParams(btnPx, btnPx)
+                addView(ui.pixelIcon("runtime/ui/ic_settings_24.png", 19).apply {
+                    layoutParams = FrameLayout.LayoutParams(ui.dp(19), ui.dp(19), Gravity.CENTER)
+                })
                 setOnClickListener {
                     ui.haptic(it)
                     cb.onOpenSettings()
