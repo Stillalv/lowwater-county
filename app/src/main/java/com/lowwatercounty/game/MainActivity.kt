@@ -350,7 +350,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         contentScroll = ScrollView(this).apply {
-            isFillViewport = true
+            isFillViewport = false
             isVerticalScrollBarEnabled = false
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -1671,7 +1671,9 @@ class MainActivity : AppCompatActivity() {
         val usedSlots = GameRules.packSlotsUsed(gameState)
         val capSlots = GameRules.packSlotLimit(gameState)
         val packBase = L10n.t("Pack", "Tas")
-        val packLabel = if (usedSlots > 0) "$packBase $usedSlots/$capSlots" else packBase
+        val hasUnlearnedBp = GameRules.hasUnlearnedBlueprintInPack(gameState)
+        val packBaseCount = if (usedSlots > 0) "$packBase $usedSlots/$capSlots" else packBase
+        val packLabel = if (hasUnlearnedBp) "$packBaseCount ★" else packBaseCount
         val heroBase = L10n.t("Goals", "Misi")
         val heroLabel = if (gameState.cp > 0) "$heroBase ★" else heroBase
 
@@ -1684,7 +1686,7 @@ class MainActivity : AppCompatActivity() {
 
         for ((tab, label, icon) in items) {
             val selected = currentOverlay is OverlayScreen.None && currentTab == tab
-            val highlightBadge = tab == MainTab.HERO && gameState.cp > 0
+            val highlightBadge = (tab == MainTab.HERO && gameState.cp > 0) || (tab == MainTab.PACK && hasUnlearnedBp)
             val tabView = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER

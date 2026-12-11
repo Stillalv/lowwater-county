@@ -211,9 +211,10 @@ object AdminBookBuilder {
         for (item in filtered) {
             val packQty = state.pack[item] ?: 0
             val stashQty = state.stash[item] ?: 0
-            val equipped = item in state.craftedTools
+            val toolOwned = item.isEquipTool && GameRules.hasToolAnywhere(state, item)
+            val toolInPack = item.isEquipTool && GameRules.hasTool(state, item)
 
-            root.addView(ui.subCard(ui.deepSlot, if (equipped) ui.recovery else ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+            root.addView(ui.subCard(ui.deepSlot, if (toolOwned) ui.recovery else ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
                 val head = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -242,7 +243,12 @@ object AdminBookBuilder {
                             item.sellPrice?.let { append("Sell $$it ") }
                         }.trim().ifEmpty { "No price" }
                         val ownStr = if (item.isEquipTool) {
-                            if (equipped) "EQUIPPED ✓" else if (GameRules.hasBlueprintLearned(state, item)) "BP LEARNED" else "BP LOCKED"
+                            when {
+                                toolInPack -> "IN PACK ✓ (Pack:$packQty · Stash:$stashQty)"
+                                toolOwned -> "IN STASH (Pack:$packQty · Stash:$stashQty)"
+                                GameRules.hasBlueprintLearned(state, item) -> "BP LEARNED"
+                                else -> "BP LOCKED"
+                            }
                         } else if (item.isBlueprint) {
                             val learnedTag = if (GameRules.hasBlueprintLearned(state, item.blueprintForTool!!)) "LEARNED ✓" else "UNLEARNED"
                             "$learnedTag · Pack:$packQty · Stash:$stashQty"
@@ -273,8 +279,8 @@ object AdminBookBuilder {
                 if (item.isEquipTool) {
                     addView(
                         ui.primaryButton(
-                            if (equipped) L10n.t("Unequip ${L10n.itemShortTag(item)}", "Lepas ${L10n.itemShortTag(item)}")
-                            else L10n.t("Equip ${L10n.itemShortTag(item)} (Free)", "Pasang ${L10n.itemShortTag(item)} (Gratis)"),
+                            if (toolOwned) L10n.t("Remove ${L10n.itemShortTag(item)}", "Hapus ${L10n.itemShortTag(item)}")
+                            else L10n.t("+1 ${L10n.itemShortTag(item)} to Pack (Free)", "+1 ${L10n.itemShortTag(item)} ke Tas (Gratis)"),
                             compact = true
                         ) { cb.onToggleTool(item) }
                     )

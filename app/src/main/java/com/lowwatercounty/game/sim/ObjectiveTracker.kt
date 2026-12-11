@@ -27,8 +27,8 @@ object ObjectiveTracker {
                 "Bekerja & berjalan mengurangi Stamina dan Lapar. Saat lapar, tombol cepat Makan langsung muncul di bar atas — cukup 1 ketuk tanpa perlu scroll!"
             ),
             tip = L10n.t(
-                "Build a Camp Stove at Garage to cook Hot Camp Stew (+75 Hunger) and Smoked Fish.",
-                "Bangun Kompor Kayu di garasi untuk masak Sup Hangat (+75 Lapar) & Ikan Asap."
+                "Build a Camp Stove at Garage to cook Catfish Tomato Stew (+75 Hunger) and Smoked Catfish.",
+                "Bangun Kompor Kayu di garasi untuk masak Sup Lele Tomat (+75 Lapar) & Lele Asap."
             )
         ),
         TutorialPage(
@@ -37,8 +37,8 @@ object ObjectiveTracker {
             iconAsset = "runtime/ui/ic_pack_24.png",
             title = L10n.t("Grid Backpack, Stash & Gear", "Tas Kotak-Kotak, Gudang & Alat"),
             body = L10n.t(
-                "Your Pack holds stackable item boxes with both Weight (lb) and Slot caps. Crafted tools (Fishing Rod, Hatchet, Raincoat, Snare, Lantern) equip in Gear at 0 lb!",
-                "Tas berisi kotak item stackable dengan batas Berat (lb) & Slot. Alat craft (Pancing, Kapak, Jas Hujan, Jerat, Lentera) terpasang otomatis di tab Alat (0 lb)!"
+                "Your Pack holds stackable item boxes with both Weight (lb) and Slot caps. Crafted tools (Willow Rod, Hatchet, Oilskin Coat, Snare, Lantern) are real Pack items — carry them to use their bonuses, or store them in Stash!",
+                "Tas berisi kotak item stackable dengan batas Berat (lb) & Slot. Alat craft (Joran, Kapak, Jas Hujan, Jerat, Lentera) adalah item fisik Tas — bawa di Tas agar aktif dipakai, atau simpan di Gudang!"
             ),
             tip = L10n.t(
                 "Unload materials at Mercer Garage for free — Garage builds pull from your Stash.",
@@ -87,19 +87,19 @@ object ObjectiveTracker {
         ),
         L10n.t("Pack, Gear & Rescue", "Tas, Alat & Rescue") to L10n.t(
             "• Pack limit: 16 lb + 4/Str + 6/Cart; 8 boxes + 2/Str + 4/Cart.\n" +
-                "• Craft 5 Gear tools at Workbench (0 lb): Fishing Rod, Hatchet, Raincoat, Snare, Lantern.\n" +
-                "• Rescue: Safe return home next dawn if 0 HP/stranded. Quest items, Gear & Cash stay safe.",
+                "• Craft 5 physical Gear tools at Workbench (after learning Blueprints): carry in Pack to use, store in Stash when not needed, never break.\n" +
+                "• Rescue: Safe return home next dawn if 0 HP/stranded. Quest items, Gear, Blueprints & Cash stay safe.",
             "• Batas Tas: 16 lb + 4/Str + 6/Gerobak; 8 kotak + 2/Str + 4/Gerobak.\n" +
-                "• Craft 5 Alat di Meja Kerja (0 lb): Pancing, Kapak, Jas Hujan, Jerat, Lentera.\n" +
-                "• Rescue: Pulang aman besok pagi bila 0 HP/kehabisan stamina. Item quest, Alat & Uang aman."
+                "• Craft 5 Alat fisik di Meja Kerja (setelah pelajari Blueprint): bawa di Tas agar aktif dipakai, simpan di Gudang jika tidak dipakai, tidak bisa rusak.\n" +
+                "• Rescue: Pulang aman besok pagi bila 0 HP/kehabisan stamina. Item quest, Alat, Blueprint & Uang aman."
         ),
         L10n.t("Survival & Cooking", "Survival & Masak") to L10n.t(
             "• Hunger ≤30% adds +1 stamina cost. Tap the glowing Eat button on top bar!\n" +
-                "• Camp Stove: Camp Stew (+75 Hunger, +35⚡, +15 HP), Smoked Fish (+45 Hunger).\n" +
-                "• Field Bandage (2 Herbs + 1 Scrap): Heal +30 HP & cure Bruised anywhere!",
+                "• Camp Stove: Catfish Tomato Stew (+75 Hunger, +35⚡, +15 HP), Smoked Catfish (+45 Hunger).\n" +
+                "• Herbal Gauze (2 Wild Yarrow + 1 Rusty Scrap): Heal +30 HP & cure Bruised anywhere!",
             "• Lapar ≤30% menambah +1 biaya stamina. Ketuk tombol cepat Makan di bar atas!\n" +
-                "• Kompor Kayu: Sup Hangat (+75 Lapar, +35⚡, +15 HP), Ikan Asap (+45 Lapar).\n" +
-                "• Perban Lapangan (2 Herbal + 1 Besi): Sembuhkan +30 HP & Memar di mana saja!"
+                "• Kompor Kayu: Sup Lele Tomat (+75 Lapar, +35⚡, +15 HP), Lele Asap (+45 Lapar).\n" +
+                "• Perban Kasa (2 Daun Yarrow + 1 Besi Rongsok): Sembuhkan +30 HP & Memar di mana saja!"
         )
     )
 
@@ -129,7 +129,7 @@ object ObjectiveTracker {
         val bridgeOpen = GameRules.isBridgeOpen(state)
         val cartBuilt = FacilityId.FIELD_CART in state.facilities
         val stoveBuilt = FacilityId.CAMP_STOVE in state.facilities
-        val rodCrafted = GameRules.hasTool(state, ItemId.FISHING_ROD)
+        val rodCrafted = GameRules.hasToolAnywhere(state, ItemId.FISHING_ROD)
         val hasFuse = hasTurbineFuseOwned(state)
         val damPowered = GameRules.isDamPowered(state)
 
@@ -156,7 +156,7 @@ object ObjectiveTracker {
                 id = "garden_bed",
                 title = L10n.t("Build the Garden Bed", "Bangun Kebun Sayur"),
                 summary = L10n.t("Start growing food using your opening stash stock.", "Mulai bertani dengan stok awal di Gudang Garasi."),
-                progressText = if (gardenBuilt) L10n.t("Built", "Terbangun") else "${L10n.itemName(ItemId.LUMBER)} ${minOf(lumOwned, 2)}/2 · ${L10n.itemName(ItemId.SCRAP)} ${minOf(scrOwned, 1)}/1 · $${minOf(state.cash, 5)}/$5",
+                progressText = if (gardenBuilt) L10n.t("Built", "Terbangun") else "${L10n.itemShortTag(ItemId.LUMBER)} ${minOf(lumOwned, 2)}/2 · ${L10n.itemShortTag(ItemId.SCRAP)} ${minOf(scrOwned, 1)}/1 · $${minOf(state.cash, 5)}/$5",
                 locationHint = LocationId.GARAGE,
                 status = if (gardenBuilt) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
                 chapter = 1
@@ -165,8 +165,8 @@ object ObjectiveTracker {
         val cropProgress = when {
             harvested -> L10n.t("Harvested (${state.harvestCount}×)", "Sudah panen (${state.harvestCount}×)")
             !gardenBuilt -> L10n.t("Requires Garden Bed first", "Bangun Kebun Sayur dulu")
-            !state.garden.hasCrop -> L10n.t("Plant 1 Seed Packet (have ${GameRules.totalSeedsAtGarage(state)})", "Tanam 1 Bibit (punya ${GameRules.totalSeedsAtGarage(state)})")
-            state.garden.growthTicks >= 2 -> L10n.t("Ripe! Harvest 3 Produce now", "Siap panen! Ambil 3 Hasil Panen")
+            !state.garden.hasCrop -> L10n.t("Plant 1 Tomato Seeds (have ${GameRules.totalSeedsAtGarage(state)})", "Tanam 1 Bibit Tomat (punya ${GameRules.totalSeedsAtGarage(state)})")
+            state.garden.growthTicks >= 2 -> L10n.t("Ripe! Harvest 3 Valley Tomatoes", "Siap panen! Ambil 3 Tomat")
             state.garden.wateredToday -> L10n.t("Watered (${state.garden.growthTicks}/2) — sleep to dawn", "Sudah disiram (${state.garden.growthTicks}/2) — tidur ke fajar")
             else -> L10n.t("Water plot (${state.garden.growthTicks}/2)", "Siram kebun (${state.garden.growthTicks}/2)")
         }
@@ -207,9 +207,9 @@ object ObjectiveTracker {
         steps.add(
             ObjectiveStep(
                 id = "workbench",
-                title = L10n.t("Build the Workbench", "Bangun Meja Kerja"),
+                title = L10n.t("Build the Workbench", "Meja Kerja"),
                 summary = L10n.t("Unlocks Pump Repair, Field Cart, and all 5 Craftable Gear tools.", "Buka perbaikan Pompa, Gerobak & 5 Alat Crafting."),
-                progressText = if (benchBuilt) L10n.t("Built", "Terbangun") else "${L10n.itemName(ItemId.LUMBER)} ${minOf(lumOwned, 4)}/4 · ${L10n.itemName(ItemId.SCRAP)} ${minOf(scrOwned, 4)}/4 · $${minOf(state.cash, 10)}/$10",
+                progressText = if (benchBuilt) L10n.t("Built", "Terbangun") else "${L10n.itemShortTag(ItemId.LUMBER)} ${minOf(lumOwned, 4)}/4 · ${L10n.itemShortTag(ItemId.SCRAP)} ${minOf(scrOwned, 4)}/4 · $${minOf(state.cash, 10)}/$10",
                 locationHint = if (lumOwned >= 4 && scrOwned >= 4 && state.cash >= 10) LocationId.GARAGE else LocationId.QUARRY,
                 status = if (benchBuilt) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
                 chapter = 1
@@ -260,9 +260,9 @@ object ObjectiveTracker {
         steps.add(
             ObjectiveStep(
                 id = "camp_stove",
-                title = L10n.t("Build Camp Stove & Cook", "Bangun Kompor Kayu & Masak"),
-                summary = L10n.t("Cook Hot Camp Stew (+75 Hunger) & Smoked Fish at Mercer Garage.", "Masak Sup Hangat (+75 Lapar) & Ikan Asap di Mercer Garage."),
-                progressText = if (stoveBuilt) L10n.t("Built", "Terbangun") else "${L10n.itemName(ItemId.STONE)} ${minOf(stnOwned, 2)}/2 · ${L10n.itemName(ItemId.SCRAP)} ${minOf(scrOwned, 3)}/3 · $${minOf(state.cash, 10)}/$10",
+                title = L10n.t("Camp Stove", "Kompor Kayu"),
+                summary = L10n.t("Cook Catfish Tomato Stew (+75 Hunger) & Smoked Catfish at Mercer Garage.", "Masak Sup Lele Tomat (+75 Lapar) & Lele Asap di Mercer Garage."),
+                progressText = if (stoveBuilt) L10n.t("Built", "Terbangun") else "${L10n.itemShortTag(ItemId.STONE)} ${minOf(stnOwned, 2)}/2 · ${L10n.itemShortTag(ItemId.SCRAP)} ${minOf(scrOwned, 3)}/3 · $${minOf(state.cash, 10)}/$10",
                 locationHint = LocationId.GARAGE,
                 status = if (stoveBuilt) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
                 chapter = 2
@@ -271,9 +271,9 @@ object ObjectiveTracker {
         steps.add(
             ObjectiveStep(
                 id = "fishing_rod",
-                title = L10n.t("Craft Fishing Rod & Go Fishing", "Buat Alat Pancing & Memancing"),
-                summary = L10n.t("Craft Fishing Rod at Workbench (2 Lumber, 2 Scrap, $5), then fish at Rail Yard or Old Dam.", "Buat Alat Pancing di Meja Kerja, lalu memancing di Rail Yard / Bendungan Tua."),
-                progressText = if (rodCrafted) L10n.t("Equipped (0 lb)", "Terpasang (0 lb)") else if (!benchBuilt) L10n.t("Needs Workbench", "Butuh Meja Kerja") else "2 Kayu · 2 Besi · $5",
+                title = L10n.t("Craft Fishing Rod", "Buat Joran Pancing"),
+                summary = L10n.t("Learn Blueprint & craft Willow Fishing Rod at Workbench, carry in Pack to catch River Catfish.", "Pelajari Blueprint & buat Joran Pancing di Meja Kerja, bawa di Tas untuk memancing Lele Sungai."),
+                progressText = if (rodCrafted) L10n.t("Owned (carry in Pack)", "Dimiliki (bawa di Tas)") else if (!benchBuilt) L10n.t("Needs Workbench", "Butuh Meja Kerja") else "2 Papan · 2 Rongsok · $5",
                 locationHint = LocationId.GARAGE,
                 status = when {
                     rodCrafted -> ObjectiveStatus.COMPLETED
@@ -287,11 +287,11 @@ object ObjectiveTracker {
             ObjectiveStep(
                 id = "silas_quest",
                 title = L10n.t("Trade with Silas Boone", "Misi Pedagang Silas"),
-                summary = L10n.t("Meet Silas Boone (Woods/Dam/Market) and deliver 2 River Catfish & 2 Herbs for Dam parts.", "Temui Silas Boone (Hutan/Bendungan/Market) & antarkan 2 Ikan + 2 Herbal untuk komponen Bendungan."),
+                summary = L10n.t("Meet Silas Boone (Woods/Dam/Market) and deliver 2 River Catfish & 2 Wild Yarrow for Dam parts.", "Temui Silas Boone (Hutan/Bendungan/Market) & antarkan 2 Lele Sungai + 2 Daun Yarrow untuk komponen Bendungan."),
                 progressText = when (state.silasQuestStage) {
                     0 -> L10n.t("Find Silas at ${L10n.shortLocName(GameRules.npcLocation(state, NpcId.SILAS))}", "Temui Silas di ${L10n.shortLocName(GameRules.npcLocation(state, NpcId.SILAS))}")
-                    1 -> L10n.t("Bring 2 Fish (${state.pack[ItemId.FISH] ?: 0}/2)", "Bawa 2 Ikan Sungai (${state.pack[ItemId.FISH] ?: 0}/2)")
-                    2 -> L10n.t("Bring 2 Herbs (${state.pack[ItemId.HERBS] ?: 0}/2)", "Bawa 2 Herbal Obat (${state.pack[ItemId.HERBS] ?: 0}/2)")
+                    1 -> L10n.t("Bring 2 Catfish (${state.pack[ItemId.FISH] ?: 0}/2)", "Bawa 2 Lele Sungai (${state.pack[ItemId.FISH] ?: 0}/2)")
+                    2 -> L10n.t("Bring 2 Yarrow (${state.pack[ItemId.HERBS] ?: 0}/2)", "Bawa 2 Daun Yarrow (${state.pack[ItemId.HERBS] ?: 0}/2)")
                     else -> L10n.t("Trusted River Partner!", "Rekanan Terpercaya!")
                 },
                 locationHint = GameRules.npcLocation(state, NpcId.SILAS),

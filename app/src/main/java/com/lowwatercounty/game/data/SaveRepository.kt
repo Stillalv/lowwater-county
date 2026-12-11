@@ -5,8 +5,10 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.os.SystemClock
+import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
 import com.lowwatercounty.game.sim.GameStateCodec
+import com.lowwatercounty.game.sim.ItemId
 import java.io.File
 
 sealed class SaveLoadResult {
@@ -62,8 +64,12 @@ class SaveRepository(private val context: Context) {
                     }
                 }
 
-                val decoded = GameStateCodec.decode(savedJson)
+                val rawDecoded = GameStateCodec.decode(savedJson)
+                val decoded = migrateLegacyGearToPhysicalItems(rawDecoded)
                 validateState(decoded)
+                if (decoded !== rawDecoded) {
+                    commitState(decoded, "migrate_physical_gear")
+                }
                 SaveLoadResult.Loaded(decoded, isNewGame = false)
             }
         } catch (e: Exception) {
@@ -147,7 +153,7 @@ class SaveRepository(private val context: Context) {
         if (fromSchema < GameState.CURRENT_SCHEMA_VERSION) {
             state = state.copy(schemaVersion = GameState.CURRENT_SCHEMA_VERSION)
         }
-        return state
+        return migrateLegacyGearToPhysicalItems(state)
     }
 
     private fun validateState(state: GameState) {
@@ -163,6 +169,31 @@ class SaveRepository(private val context: Context) {
 
     fun close() {
         helper.close()
+    }
+
+    companion object {
+        /**
+         * Lossless migration for saves created prior to v2.6.0 where tools lived in craftedTools:
+         * moves each previously crafted tool physically into Pack (if fits) or Stash and keeps its Blueprint unlocked!
+         */
+        internal fun migrateLegacyGearToPhysicalItems(state: GameState): GameState {
+            if (state.craftedTools.isEmpty()) return state
+            val newPack = state.pack.toMutableMap()
+            val newStash = state.stash.toMutableMap()
+            var temp = state.copy(craftedTools = emptySet(), unlockedBlueprints = state.unlockedBlueprints + state.craftedTools)
+            for (tool in state.craftedTools) {
+                if ((newPack[tool] ?: 0) > 0 || (newStash[tool] ?: 0) > 0) continue
+                if (tool == ItemId.SNARE_TRAP && (state.snareSetDay > 0 || state.snareReady)) continue
+                if (GameRules.canFitInPack(temp, tool, 1)) {
+                    newPack[tool] = (newPack[tool] ?: 0) + 1
+                    temp = temp.copy(pack = newPack)
+                } else {
+                    newStash[tool] = (newStash[tool] ?: 0) + 1
+                    temp = temp.copy(stash = newStash)
+                }
+            }
+            return temp.copy(pack = newPack, stash = newStash)
+        }
     }
 
     private class SaveDbHelper(context: Context) :

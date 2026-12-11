@@ -257,7 +257,7 @@ object GuideAndTutorialBuilder {
                         sizeSp = 13.5f
                     ))
                     addView(ui.smallText(
-                        L10n.t("Goals $doneCnt/$totalCnt · Gear ${state.craftedTools.size}/5 · Cash $${state.cash}", "Misi $doneCnt/$totalCnt · Alat ${state.craftedTools.size}/5 · Uang $${state.cash}"),
+                        L10n.t("Goals $doneCnt/$totalCnt · Gear ${GameRules.ownedToolCount(state)}/5 · Cash $${state.cash}", "Misi $doneCnt/$totalCnt · Alat ${GameRules.ownedToolCount(state)}/5 · Uang $${state.cash}"),
                         ui.recovery
                     ))
                 })
@@ -446,15 +446,16 @@ object GuideAndTutorialBuilder {
             }
         })
 
-        // Crafted Gear summary
+        // Crafted Physical Gear summary
         root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
-            addView(ui.sectionHeader(L10n.t("Crafted Gear (0 lb equipped)", "Alat Terpasang (0 lb)")))
-            val ownedTools = CraftToolRecipe.entries.filter { it.tool in state.craftedTools }
+            addView(ui.sectionHeader(L10n.t("Crafted Gear (Carry in Pack to Use)", "Alat Fisik (Bawa di Tas agar Aktif)")))
+            val ownedTools = CraftToolRecipe.entries.filter { GameRules.hasToolAnywhere(state, it.tool) }
             if (ownedTools.isEmpty()) {
-                addView(ui.smallText(L10n.t("Craft Fishing Rod, Hatchet, Raincoat, Snare & Lantern at Mercer Garage Workbench!", "Craft Alat Pancing, Kapak, Jas Hujan, Jerat & Lentera di Meja Kerja Garasi!"), ui.recovery))
+                addView(ui.smallText(L10n.t("Craft Willow Fishing Rod, Forged Hatchet, Yellow Oilskin Coat, Wire Snare Trap & Brass Oil Lantern at Mercer Garage Workbench!", "Craft Joran Pancing, Kapak Tempa, Jas Hujan Kuning, Jerat Kawat & Lentera Minyak di Meja Kerja Garasi!"), ui.recovery))
             } else {
                 for (r in ownedTools) {
-                    addView(ui.iconTextRow(r.tool.iconAsset, "${L10n.itemName(r.tool)} — ${L10n.itemDescription(r.tool)}", ui.recovery))
+                    val locTag = if (GameRules.hasTool(state, r.tool)) L10n.t("[In Pack ✓]", "[Di Tas ✓]") else L10n.t("[In Stash]", "[Di Gudang]")
+                    addView(ui.iconTextRow(r.tool.iconAsset, "${L10n.itemName(r.tool)} $locTag — ${L10n.itemDescription(r.tool)}", if (GameRules.hasTool(state, r.tool)) ui.recovery else ui.amber))
                 }
             }
         })

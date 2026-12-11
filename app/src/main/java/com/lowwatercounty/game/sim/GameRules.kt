@@ -28,10 +28,58 @@ object GameRules {
     fun isDamPowered(state: GameState): Boolean =
         FacilityId.HYDRO_DAM in state.facilities || "hydro_dam_powered" in state.flags
 
-    fun hasTool(state: GameState, tool: ItemId): Boolean = tool in state.craftedTools
+    // Physical backpack gear: tool must be carried in Pack (or legacy craftedTools during migration) to be active!
+    fun hasTool(state: GameState, tool: ItemId): Boolean =
+        (state.pack[tool] ?: 0) > 0 || tool in state.craftedTools
+
+    fun hasToolInStash(state: GameState, tool: ItemId): Boolean =
+        (state.stash[tool] ?: 0) > 0
+
+    fun hasToolAnywhere(state: GameState, tool: ItemId): Boolean =
+        hasTool(state, tool) || hasToolInStash(state, tool)
+
+    fun ownedToolCount(state: GameState): Int =
+        CraftToolRecipe.entries.count { hasToolAnywhere(state, it.tool) }
+
+    fun hasUnlearnedBlueprintInPack(state: GameState): Boolean =
+        state.pack.any { (item, qty) -> qty > 0 && isUnlearnedBlueprint(state, item) }
 
     fun hasBlueprintLearned(state: GameState, tool: ItemId): Boolean =
-        tool in state.unlockedBlueprints || tool in state.craftedTools
+        tool in state.unlockedBlueprints || hasToolAnywhere(state, tool)
+
+    fun missingGearReason(state: GameState, tool: ItemId): String {
+        val name = L10n.itemName(tool)
+        if (hasToolInStash(state, tool)) {
+            return L10n.t(
+                "$name is in your Garage Stash! Pack it into your Backpack first.",
+                "$name ada di Gudang Garasi! Bawa dulu ke dalam Tas sebelum dipakai."
+            )
+        }
+        val bp = ItemId.blueprintFor(tool)
+        if (hasBlueprintLearned(state, tool)) {
+            return L10n.t(
+                "Requires $name in your Pack! Craft it at the Mercer Garage Workbench.",
+                "Butuh $name di dalam Tas! Craft dulu di Meja Kerja Mercer Garage."
+            )
+        }
+        if (bp != null && ownsBlueprintItem(state, bp)) {
+            return L10n.t(
+                "You have ${bp.displayName}! Open Pack → tap 'Learn Blueprint', then craft $name at Workbench.",
+                "Kamu punya ${L10n.itemName(bp)}! Buka Tas → ketuk 'Pelajari Blueprint', lalu craft $name di Meja Kerja."
+            )
+        }
+        val hint = bp?.let { L10n.itemSource(it) } ?: L10n.itemSource(tool)
+        return L10n.t(
+            "Requires $name in your Pack! Blueprint: $hint",
+            "Butuh $name di dalam Tas! Blueprint: $hint"
+        )
+    }
+
+    fun isCatfishPrimeTime(state: GameState): Boolean =
+        state.location == LocationId.DAM ||
+            state.weather == WeatherType.RAIN ||
+            state.minuteOfDay >= 17 * 60 ||
+            state.minuteOfDay < 7 * 60
 
     fun ownsBlueprintItem(state: GameState, bpItem: ItemId): Boolean =
         (state.pack[bpItem] ?: 0) > 0 || (state.stash[bpItem] ?: 0) > 0 || bpItem in state.questStash
@@ -46,7 +94,7 @@ object GameRules {
         return !hasBlueprintLearned(state, target) && !ownsBlueprintItem(state, bpItem)
     }
 
-    fun hasRainProtection(state: GameState): Boolean = ItemId.RAINCOAT in state.craftedTools
+    fun hasRainProtection(state: GameState): Boolean = hasTool(state, ItemId.RAINCOAT)
 
     fun hasPersonalCart(state: GameState): Boolean =
         FacilityId.FIELD_CART in state.facilities
@@ -610,6 +658,8 @@ object GameRules {
                 if (qty > 1) {
                     eligible[item] = qty - 1
                 }
+            } else if (item.isEquipTool) {
+                protectedLabels.add("${L10n.itemName(item)} (${L10n.t("gear", "alat")})")
             } else {
                 eligible[item] = qty
             }
@@ -742,12 +792,12 @@ object GameRules {
 
     fun dailyJobForDay(worldSeed: Long, day: Int): DailyJobData {
         val pool = listOf(
-            DailyJobData(day, ItemId.FISH, 2, 14, "Fresh River Catfish", "Antar 2 Ikan Sungai"),
-            DailyJobData(day, ItemId.BERRIES, 3, 10, "Wild Berry Basket", "Antar 3 Beri Hutan"),
-            DailyJobData(day, ItemId.HERBS, 2, 11, "Clinic Herb Supply", "Antar 2 Herbal Obat"),
-            DailyJobData(day, ItemId.COPPER_WIRE, 2, 16, "Spare Copper Wire", "Antar 2 Kabel Tembaga"),
-            DailyJobData(day, ItemId.SMOKED_FISH, 1, 10, "Smoked Trail Fish", "Antar 1 Ikan Asap"),
-            DailyJobData(day, ItemId.BANDAGE, 1, 12, "Emergency Bandage", "Antar 1 Perban Lapangan")
+            DailyJobData(day, ItemId.FISH, 2, 14, "Fresh River Catfish", "Antar 2 Lele Sungai"),
+            DailyJobData(day, ItemId.BERRIES, 3, 10, "Wild Redberry Basket", "Antar 3 Beri Merah"),
+            DailyJobData(day, ItemId.HERBS, 2, 11, "Clinic Yarrow Supply", "Antar 2 Daun Yarrow"),
+            DailyJobData(day, ItemId.COPPER_WIRE, 2, 16, "Spare Copper Coils", "Antar 2 Gulungan Tembaga"),
+            DailyJobData(day, ItemId.SMOKED_FISH, 1, 10, "Smoked Trail Catfish", "Antar 1 Lele Asap"),
+            DailyJobData(day, ItemId.BANDAGE, 1, 12, "Emergency Herbal Gauze", "Antar 1 Perban Kasa")
         )
         val idx = deterministicRollPercent(worldSeed, day * 419L + 11L) % pool.size
         return pool[idx]
@@ -806,20 +856,20 @@ object GameRules {
                 expression = "neutral",
                 condition = "silas.stage0",
                 line = L10n.t(
-                    "Name's Silas. I run a skiff down from the north spillway. Take my Fishing Rod blueprint, bring me 2 River Catfish, and I'll trade you 2 Copper Wire + $10 + my Wire Snare schematic!",
-                    "Saya Silas, pedagang perahu dari bendungan utara. Ambil Blueprint Alat Pancing ini, bawakan 2 Ikan Sungai, saya tukar 2 Kabel Tembaga + $10 + Blueprint Jerat Kawat!"
+                    "Name's Silas. I run a skiff down from the north spillway. Take my Willow Fishing Rod blueprint, bring me 2 River Catfish, and I'll trade you 2 Copper Coils + $10 + my Wire Snare schematic!",
+                    "Saya Silas, pedagang perahu dari bendungan utara. Ambil Blueprint Joran Pancing ini, bawakan 2 Lele Sungai, saya tukar 2 Gulungan Tembaga + $10 + Blueprint Jerat Kawat!"
                 ),
                 choices = listOf(
                     DialogueChoiceData(
-                        L10n.t("Accept: Get Fishing Rod Blueprint", "Terima Misi: Dapat Blueprint Pancing"),
+                        L10n.t("Accept: Get Fishing Rod Blueprint", "Terima Misi: Dapat Blueprint Joran"),
                         "silas.quest1.accept"
                     ),
                     DialogueChoiceData(
-                        L10n.t("Buy 1 Copper Wire ($6)", "Beli 1 Kabel Tembaga ($6)"),
+                        L10n.t("Buy 1 Copper Coil ($6)", "Beli 1 Gulungan Tembaga ($6)"),
                         "silas.buy.copper"
                     ),
                     DialogueChoiceData(
-                        L10n.t("Buy 1 Battery Cell ($8)", "Beli 1 Sel Baterai ($8)"),
+                        L10n.t("Buy 1 Dry-Cell Battery ($8)", "Beli 1 Baterai 6V ($8)"),
                         "silas.buy.battery"
                     )
                 )
@@ -830,26 +880,26 @@ object GameRules {
                 expression = if (fishQty >= 2) "relieved" else "neutral",
                 condition = "silas.stage1",
                 line = L10n.t(
-                    "Got those 2 River Catfish yet? Learn the Fishing Rod Blueprint in your Pack, craft it at your Workbench, and cast at Rail Yard or Old Dam.",
-                    "Sudah dapat 2 Ikan Sungai? Pelajari Blueprint Pancing di Tas, craft di Meja Kerja, lalu memancing di Rail Yard atau Bendungan Tua."
+                    "Got those 2 River Catfish yet? Learn the Blueprint in Pack, craft a Willow Fishing Rod, carry it in Pack, and fish at dusk or in rain for best catches!",
+                    "Sudah dapat 2 Lele Sungai? Pelajari Blueprint di Tas, craft Joran Pancing, bawa di Tas, lalu memancing — lele paling aktif saat hujan, senja, atau di Bendungan Tua!"
                 ),
                 choices = buildList {
                     if (fishQty >= 2) {
                         add(
                             DialogueChoiceData(
-                                L10n.t("Hand over 2 Fish → 2 Copper + $10 + Snare BP", "Serahkan 2 Ikan → 2 Kabel + $10 + BP Jerat"),
+                                L10n.t("Hand over 2 Catfish → 2 Copper + $10 + Snare BP", "Serahkan 2 Lele → 2 Tembaga + $10 + BP Jerat"),
                                 "silas.quest1.deliver"
                             )
                         )
                     }
                     if (offerRaincoatBp) {
-                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Oilskin Raincoat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
+                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Yellow Oilskin Coat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
                     }
-                    add(DialogueChoiceData(L10n.t("Buy 1 Copper Wire ($6)", "Beli 1 Kabel Tembaga ($6)"), "silas.buy.copper"))
+                    add(DialogueChoiceData(L10n.t("Buy 1 Copper Coil ($6)", "Beli 1 Gulungan Tembaga ($6)"), "silas.buy.copper"))
                     if (!fuseOwned) {
-                        add(DialogueChoiceData(L10n.t("Buy Spare Heavy Fuse ($18)", "Beli Sekring Turbin ($18)"), "silas.buy.fuse"))
+                        add(DialogueChoiceData(L10n.t("Buy Ceramic Fuse ($18)", "Beli Sekring Keramik ($18)"), "silas.buy.fuse"))
                     } else {
-                        add(DialogueChoiceData(L10n.t("Buy 1 Battery Cell ($8)", "Beli 1 Sel Baterai ($8)"), "silas.buy.battery"))
+                        add(DialogueChoiceData(L10n.t("Buy 1 Dry-Cell Battery ($8)", "Beli 1 Baterai 6V ($8)"), "silas.buy.battery"))
                     }
                 }
             )
@@ -859,26 +909,26 @@ object GameRules {
                 expression = if (herbQty >= 2) "relieved" else "neutral",
                 condition = "silas.stage2",
                 line = L10n.t(
-                    "Good haul! One more trade: bring 2 Medicinal Herbs from Pine Ridge Woods and I'll give you 2 Battery Cells, hot Camp Stew, and a Brass Lantern Blueprint.",
-                    "Mantap! Satu misi lagi: bawakan 2 Herbal Obat dari Hutan Pine Ridge, saya kasih 2 Sel Baterai, Sup Hangat, dan Blueprint Lentera."
+                    "Good haul! One more trade: bring 2 Wild Yarrow from Pine Ridge Woods and I'll give you 2 Dry-Cell Batteries, Catfish Tomato Stew, and a Brass Oil Lantern Blueprint.",
+                    "Mantap! Satu misi lagi: bawakan 2 Daun Yarrow dari Hutan Pine Ridge, saya kasih 2 Baterai 6V, Sup Lele Tomat, dan Blueprint Lentera Minyak."
                 ),
                 choices = buildList {
                     if (herbQty >= 2) {
                         add(
                             DialogueChoiceData(
-                                L10n.t("Hand over 2 Herbs → 2 Batteries + Stew + Lantern BP", "Serahkan 2 Herbal → 2 Baterai + Sup + BP Lentera"),
+                                L10n.t("Hand over 2 Yarrow → 2 Batteries + Stew + Lantern BP", "Serahkan 2 Yarrow → 2 Baterai + Sup + BP Lentera"),
                                 "silas.quest2.deliver"
                             )
                         )
                     }
                     if (offerRaincoatBp) {
-                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Oilskin Raincoat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
+                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Yellow Oilskin Coat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
                     }
-                    add(DialogueChoiceData(L10n.t("Buy 1 Battery Cell ($8)", "Beli 1 Sel Baterai ($8)"), "silas.buy.battery"))
+                    add(DialogueChoiceData(L10n.t("Buy 1 Dry-Cell Battery ($8)", "Beli 1 Baterai 6V ($8)"), "silas.buy.battery"))
                     if (!fuseOwned) {
-                        add(DialogueChoiceData(L10n.t("Buy Spare Heavy Fuse ($18)", "Beli Sekring Turbin ($18)"), "silas.buy.fuse"))
+                        add(DialogueChoiceData(L10n.t("Buy Ceramic Fuse ($18)", "Beli Sekring Keramik ($18)"), "silas.buy.fuse"))
                     } else {
-                        add(DialogueChoiceData(L10n.t("Buy 1 Copper Wire ($6)", "Beli 1 Kabel Tembaga ($6)"), "silas.buy.copper"))
+                        add(DialogueChoiceData(L10n.t("Buy 1 Copper Coil ($6)", "Beli 1 Gulungan Tembaga ($6)"), "silas.buy.copper"))
                     }
                 }
             )
@@ -888,19 +938,19 @@ object GameRules {
                 expression = "relieved",
                 condition = "always",
                 line = L10n.t(
-                    "Always good seeing a steady neighbor. Need dam parts or want to trade fish for copper?",
-                    "Senang ketemu lagi! Butuh onderdil bendungan atau mau tukar ikan dengan kabel tembaga?"
+                    "Always good seeing a steady neighbor. Need dam parts or want to trade River Catfish for Copper Coils?",
+                    "Senang ketemu lagi! Butuh onderdil bendungan atau mau tukar Lele Sungai dengan Gulungan Tembaga?"
                 ),
                 choices = buildList {
-                    add(DialogueChoiceData(L10n.t("Trade 2 Fish → 2 Copper Wire", "Tukar 2 Ikan → 2 Kabel Tembaga"), "silas.trade.fish_copper"))
+                    add(DialogueChoiceData(L10n.t("Trade 2 Catfish → 2 Copper Coils", "Tukar 2 Lele → 2 Gulungan Tembaga"), "silas.trade.fish_copper"))
                     if (offerRaincoatBp) {
-                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Oilskin Raincoat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
+                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Yellow Oilskin Coat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
                     }
-                    add(DialogueChoiceData(L10n.t("Buy 1 Battery Cell ($8)", "Beli 1 Sel Baterai ($8)"), "silas.buy.battery"))
+                    add(DialogueChoiceData(L10n.t("Buy 1 Dry-Cell Battery ($8)", "Beli 1 Baterai 6V ($8)"), "silas.buy.battery"))
                     if (!fuseOwned) {
-                        add(DialogueChoiceData(L10n.t("Buy Spare Heavy Fuse ($18)", "Beli Sekring Turbin ($18)"), "silas.buy.fuse"))
+                        add(DialogueChoiceData(L10n.t("Buy Ceramic Fuse ($18)", "Beli Sekring Keramik ($18)"), "silas.buy.fuse"))
                     } else {
-                        add(DialogueChoiceData(L10n.t("Buy 1 Copper Wire ($6)", "Beli 1 Kabel Tembaga ($6)"), "silas.buy.copper"))
+                        add(DialogueChoiceData(L10n.t("Buy 1 Copper Coil ($6)", "Beli 1 Gulungan Tembaga ($6)"), "silas.buy.copper"))
                     }
                 }
             )

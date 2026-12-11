@@ -312,6 +312,7 @@ class InventoryAndObjectivesTest {
             stamina = 40,
             hunger = 25,
             bruised = true,
+            skills = mapOf(SkillId.STRENGTH to 2, SkillId.MECHANICS to 1, SkillId.INSIGHT to 1),
             facilities = setOf(FacilityId.GARDEN_BED, FacilityId.WORKBENCH),
             stash = mapOf(
                 ItemId.LUMBER to 10,
@@ -340,7 +341,7 @@ class InventoryAndObjectivesTest {
         state = GameEngine.buildFacility(state, FacilityId.RAIN_BARREL).also { assertTrue(it.success) }.state
         state = GameEngine.buildFacility(state, FacilityId.SOLAR_LAMP).also { assertTrue(it.success) }.state
 
-        // 3. Equipment Blueprints required before crafting all 5 permanent 0 lb Gear tools
+        // 3. Equipment Blueprints required before crafting all 5 physical Backpack Gear tools
         val blockedBeforeBp = GameEngine.craftTool(state, CraftToolRecipe.FISHING_ROD)
         assertFalse("Crafting gear without learning blueprint must fail", blockedBeforeBp.success)
         for (recipe in CraftToolRecipe.entries) {
@@ -350,11 +351,14 @@ class InventoryAndObjectivesTest {
             state = learned.state
             state = GameEngine.craftTool(state, recipe).also { assertTrue("Failed to craft ${recipe.tool}: ${it.message}", it.success) }.state
         }
-        assertEquals(5, state.craftedTools.size)
+        assertEquals(5, GameRules.ownedToolCount(state))
+        assertTrue("Newly crafted tools live physically in pack/stash, not legacy craftedTools", state.craftedTools.isEmpty())
+        assertEquals(1, state.pack[ItemId.FISHING_ROD])
+        assertEquals(1, state.pack[ItemId.SNARE_TRAP])
         assertEquals(5, state.unlockedBlueprints.size)
         assertTrue(GameRules.hasRainProtection(state))
 
-        // 4. Pine Ridge Woods: Chop (+4 Lumber with Iron Hatchet), Forage, Set Snare -> Sleep -> Check Snare!
+        // 4. Pine Ridge Woods: Chop (+4 Pine Planks with Forged Hatchet), Forage, Set Snare -> Sleep -> Check Snare!
         state = GameEngine.travelTo(state, LocationId.WOODS).also { assertTrue(it.success) }.state
         val preLum = state.pack[ItemId.LUMBER] ?: 0
         state = GameEngine.chopWoodsTimber(state).also { assertTrue(it.success) }.state
@@ -362,10 +366,13 @@ class InventoryAndObjectivesTest {
         state = GameEngine.forageWoods(state).also { assertTrue(it.success) }.state
         state = GameEngine.setWoodsSnare(state).also { assertTrue(it.success) }.state
         assertTrue(state.snareSetDay > 0)
+        assertNull("Wire Snare Trap must physically leave Pack while deployed in Woods", state.pack[ItemId.SNARE_TRAP])
 
-        // Sleep at Garage with Solar Lamp -> +3 Rested charges & snare becomes ready!
+        // Sleep at Garage with Solar Lamp -> unloadAllToStash stores loot while keeping physical tools in Pack!
         state = GameEngine.travelTo(state, LocationId.GARAGE).also { assertTrue(it.success) }.state
         state = GameEngine.unloadAllToStash(state).also { assertTrue(it.success) }.state
+        assertEquals(1, state.pack[ItemId.FISHING_ROD])
+        assertEquals(1, state.pack[ItemId.IRON_AXE])
         state = GameEngine.sleepAtHome(state).also { assertTrue(it.success) }.state
         assertEquals(3, state.restedCharges)
         assertTrue(state.snareReady)
@@ -373,6 +380,7 @@ class InventoryAndObjectivesTest {
         state = GameEngine.travelTo(state, LocationId.WOODS).also { assertTrue(it.success) }.state
         state = GameEngine.checkWoodsSnare(state).also { assertTrue(it.success) }.state
         assertFalse(state.snareReady)
+        assertEquals("Wire Snare Trap must return physically to Pack when checked", 1, state.pack[ItemId.SNARE_TRAP])
 
         // 5. Fish at Old Hydro Dam, Salvage Turbine Fuse, and Cook Smoked Fish + Camp Stew + Bandage!
         state = GameEngine.travelTo(state, LocationId.DAM).also { assertTrue(it.success) }.state
@@ -447,7 +455,8 @@ class InventoryAndObjectivesTest {
         state = GameEngine.adminGrantItem(state, ItemId.COPPER_WIRE, 3).also { assertTrue(it.success) }.state
         assertEquals(3, state.pack[ItemId.COPPER_WIRE])
         state = GameEngine.adminToggleTool(state, ItemId.LANTERN).also { assertTrue(it.success) }.state
-        assertTrue(ItemId.LANTERN in state.craftedTools)
+        assertTrue(GameRules.hasTool(state, ItemId.LANTERN))
+        assertEquals(1, state.pack[ItemId.LANTERN])
         state = GameEngine.adminAddCash(state, 100).also { assertTrue(it.success) }.state
         assertEquals(125, state.cash)
         state = GameEngine.adminRestoreVitals(state.copy(health = 20, stamina = 5, hunger = 10, bruised = true)).state
@@ -571,5 +580,76 @@ class InventoryAndObjectivesTest {
         )
         assertTrue(cooked.success)
         assertEquals(2, cooked.state.pack[ItemId.CAMP_STEW])
+    }
+
+    @Test
+    fun physicalBackpackGearStashNotificationsRescueProtectionCatfishPrimeTimeAndLegacyMigration() {
+        L10n.lang = AppLang.EN
+
+        // 1. Real weights & sell prices on all 5 physical gear tools
+        assertEquals(3, ItemId.FISHING_ROD.weightHalfLb) // 1.5 lb
+        assertEquals(5, ItemId.IRON_AXE.weightHalfLb)    // 2.5 lb
+        assertEquals(2, ItemId.RAINCOAT.weightHalfLb)    // 1.0 lb
+        assertEquals(2, ItemId.SNARE_TRAP.weightHalfLb)  // 1.0 lb
+        assertEquals(3, ItemId.LANTERN.weightHalfLb)     // 1.5 lb
+        assertTrue(CraftToolRecipe.entries.all { (it.tool.sellPrice ?: 0) > 0 })
+
+        // 2. Rod stored in Garage Stash -> missingGearReason explicitly reminds player it's in Stash!
+        val rodInStashAtDam = GameState(
+            location = LocationId.DAM,
+            stash = mapOf(ItemId.FISHING_ROD to 1),
+            unlockedBlueprints = setOf(ItemId.FISHING_ROD)
+        )
+        assertFalse(GameRules.hasTool(rodInStashAtDam, ItemId.FISHING_ROD))
+        assertTrue(GameRules.hasToolInStash(rodInStashAtDam, ItemId.FISHING_ROD))
+        val blockedFish = GameEngine.fishAtWater(rodInStashAtDam)
+        assertFalse(blockedFish.success)
+        assertTrue("Expected Garage Stash reminder, got: ${blockedFish.message}", blockedFish.message.contains("Garage Stash", ignoreCase = true))
+
+        // 3. Unowned Wire Snare Trap -> missingGearReason gives exact Blueprint hint!
+        val noSnareInWoods = GameState(location = LocationId.WOODS, stamina = 40)
+        val blockedSnare = GameEngine.setWoodsSnare(noSnareInWoods)
+        assertFalse(blockedSnare.success)
+        assertTrue("Expected Blueprint hint, got: ${blockedSnare.message}", blockedSnare.message.contains("Blueprint", ignoreCase = true))
+
+        // 4. Physical Gear in Pack is 100% protected on Rescue!
+        val rescueState = GameState(
+            location = LocationId.QUARRY,
+            health = 0,
+            pack = mapOf(ItemId.IRON_AXE to 1, ItemId.FISHING_ROD to 1, ItemId.STONE to 2)
+        )
+        val preview = GameRules.previewRescueLoss(rescueState)
+        assertNull(preview.itemsLost[ItemId.IRON_AXE])
+        assertNull(preview.itemsLost[ItemId.FISHING_ROD])
+        assertEquals(1, preview.itemsLost[ItemId.STONE])
+        val rescued = GameEngine.executeRescue(rescueState).state
+        assertEquals(1, rescued.pack[ItemId.IRON_AXE])
+        assertEquals(1, rescued.pack[ItemId.FISHING_ROD])
+
+        // 5. Catfish Prime Time triggers during Rain, Dusk/Night (>=17:00), or Old Hydro Dam!
+        val noonClearRail = GameState(location = LocationId.RAIL_YARD, minuteOfDay = 12 * 60, weather = WeatherType.CLEAR)
+        assertFalse(GameRules.isCatfishPrimeTime(noonClearRail))
+        val duskClearRail = noonClearRail.copy(minuteOfDay = 18 * 60)
+        assertTrue(GameRules.isCatfishPrimeTime(duskClearRail))
+        val rainNoonRail = noonClearRail.copy(weather = WeatherType.RAIN)
+        assertTrue(GameRules.isCatfishPrimeTime(rainNoonRail))
+        val fishRes = GameEngine.fishAtWater(duskClearRail.copy(pack = mapOf(ItemId.FISHING_ROD to 1)))
+        assertTrue(fishRes.success)
+        assertTrue("Expected Catfish Prime bonus (>=2 Catfish), got ${fishRes.state.pack[ItemId.FISH]}", (fishRes.state.pack[ItemId.FISH] ?: 0) >= 2)
+
+        // 6. Legacy save migration moves craftedTools cleanly into physical Pack/Stash without loss!
+        val legacySave = GameState(
+            pack = mapOf(ItemId.LUMBER to 6), // 12 lb used out of 16 lb (4 lb free!)
+            craftedTools = setOf(ItemId.FISHING_ROD, ItemId.IRON_AXE, ItemId.LANTERN) // 1.5 + 2.5 + 1.5 = 5.5 lb -> 2 fit in Pack, 1 overflows safely to Stash!
+        )
+        val migrated = com.lowwatercounty.game.data.SaveRepository.migrateLegacyGearToPhysicalItems(legacySave)
+        assertTrue(migrated.craftedTools.isEmpty())
+        assertEquals(3, GameRules.ownedToolCount(migrated))
+        assertTrue(GameRules.hasToolAnywhere(migrated, ItemId.FISHING_ROD))
+        assertTrue(GameRules.hasToolAnywhere(migrated, ItemId.IRON_AXE))
+        assertTrue(GameRules.hasToolAnywhere(migrated, ItemId.LANTERN))
+        assertTrue(ItemId.FISHING_ROD in migrated.unlockedBlueprints)
+        assertTrue(ItemId.IRON_AXE in migrated.unlockedBlueprints)
+        assertTrue(ItemId.LANTERN in migrated.unlockedBlueprints)
     }
 }

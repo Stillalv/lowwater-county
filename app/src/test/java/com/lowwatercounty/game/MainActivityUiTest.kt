@@ -210,9 +210,9 @@ class MainActivityUiTest {
             GameState(
                 location = LocationId.GARAGE,
                 flags = setOf("tutorial.guide_seen"),
-                pack = mapOf(ItemId.LUMBER to 6, ItemId.SCRAP to 2),
+                pack = mapOf(ItemId.LUMBER to 6, ItemId.SCRAP to 2, ItemId.FISHING_ROD to 1),
                 stash = mapOf(ItemId.SEED_PACKET to 2),
-                craftedTools = setOf(ItemId.FISHING_ROD)
+                unlockedBlueprints = setOf(ItemId.FISHING_ROD)
             )
         )
 
@@ -223,38 +223,39 @@ class MainActivityUiTest {
         layoutAtDp(activity, 360, 780)
 
         val root = activity.testWindowRoot()
-        val scrapSlot = findByContentDesc(root) { it.startsWith("Scrap, stack of 2 of 8") }
-        assertNotNull("Expected Scrap stack slot in 4-column grid", scrapSlot)
+        val scrapSlot = findByContentDesc(root) { it.startsWith("Rusty Scrap, stack of 2 of 8") }
+        assertNotNull("Expected Rusty Scrap stack slot in 4-column grid", scrapSlot)
         assertTrue("Grid slot cell must have positive dimensions", scrapSlot!!.width > 0 && scrapSlot.height > 0)
 
-        // Tap Scrap slot -> inspect details including sourceHint ("Where:") and max stack ("×8/slot")
+        // Tap Rusty Scrap slot -> inspect details including sourceHint ("Where:") and max stack ("×8/slot")
         scrapSlot.performClick()
         assertNotNull(findTextView(root) { it.contains("×8/slot") })
         assertNotNull(findTextView(root) { it.startsWith("Where:") })
 
-        // Unload entire Scrap stack -> selection must auto-snap to remaining Lumber (NOT Empty Slot!)
+        // Unload entire Rusty Scrap stack -> selection must auto-snap to remaining item (NOT Empty Slot!)
         val unloadStackBtn = findTextView(root) { it.contains("Unload Stack (×2)") }
         assertNotNull(unloadStackBtn)
         unloadStackBtn!!.performClick()
 
-        assertNull("Scrap should be moved out of pack", activity.testGameState().pack[ItemId.SCRAP])
+        assertNull("Rusty Scrap should be moved out of pack", activity.testGameState().pack[ItemId.SCRAP])
         assertNull(
-            "Inspector should snap to remaining Lumber instead of showing Empty Slot",
+            "Inspector should snap to remaining item instead of showing Empty Slot",
             findTextView(root) { it.contains("Empty Slot") }
         )
-        assertNotNull(findTextView(root) { it.startsWith("Lumber (") })
+        assertNotNull(findTextView(root) { it.startsWith("Pine Planks (") })
+
+        // Filter Pack by "Gear" pill -> verify physical Willow Fishing Rod shows Active in Pack!
+        val gearFilterBtn = findTextView(root) { it == "Gear" }
+        assertNotNull("Expected Gear category filter pill inside unified Pack tab", gearFilterBtn)
+        gearFilterBtn!!.performClick()
+        assertNotNull(findTextView(root) { it.startsWith("Willow Fishing Rod (") })
+        assertNotNull(findTextView(root) { it.contains("Active in Pack") })
 
         // Switch to Stash tab -> verify Stash grid & Pack button render cleanly
         val stashTabBtn = findTextView(root) { it.startsWith("Stash (") }
         assertNotNull(stashTabBtn)
         stashTabBtn!!.performClick()
         assertNotNull(findTextView(root) { it.startsWith("Pack 1") })
-
-        // Switch to Gear tab -> verify crafted Fishing Rod shows EQUIPPED
-        val gearTabBtn = findTextView(root) { it.startsWith("Gear (") }
-        assertNotNull(gearTabBtn)
-        gearTabBtn!!.performClick()
-        assertNotNull(findTextView(root) { it.contains("Fishing Rod") && it.contains("EQUIPPED") })
     }
 
     @Test
@@ -279,9 +280,9 @@ class MainActivityUiTest {
         bahanBtn!!.performClick()
         layoutAtDp(activity, 360, 780)
 
-        // Regression test for Screenshot 1 bug: slot height MUST stay compact (~74dp), NEVER vertically stretched!
-        val lumberSlot = findByContentDesc(activity.testWindowRoot()) { it.startsWith("Kayu,") }
-        assertNotNull("Expected Kayu slot in filtered Bahan grid", lumberSlot)
+        // Regression test for Screenshot 1 bug: slot height MUST stay compact (~78dp), NEVER vertically stretched!
+        val lumberSlot = findByContentDesc(activity.testWindowRoot()) { it.startsWith("Papan Pinus,") }
+        assertNotNull("Expected Papan Pinus slot in filtered Bahan grid", lumberSlot)
         val maxAllowedPx = (92f * activity.resources.displayMetrics.density).toInt()
         assertTrue(
             "Filtered backpack slot must stay compact square (<=92dp), was ${lumberSlot!!.height}px",
@@ -437,7 +438,7 @@ class MainActivityUiTest {
         val activity = launchWithLang(AppLang.ID)
         findTextView(activity.testModalBackdrop()) { it.contains("Lewati") }?.performClick()
 
-        // Regression test for Screenshot 3: 1 sellable item in a 3-column Market Sell row MUST NOT collapse to 1px!
+        // Regression test for BOTH bugs: 1-item & 2-item Market Sell rows MUST NEVER collapse to 1px AND NEVER stretch vertically into giant cards!
         activity.testApplyGameState(
             GameState(
                 day = 1,
@@ -452,25 +453,36 @@ class MainActivityUiTest {
         jualTab!!.performClick()
         layoutAtDp(activity, 360, 780)
 
-        val sellLabel = findTextView(activity.testWindowRoot()) { it.contains("Kayu ×2") }
-        assertNotNull("Expected Kayu ×2 sell button in Market Sell tab", sellLabel)
+        val sellLabel = findTextView(activity.testWindowRoot()) { it.contains("Papan ×2") }
+        assertNotNull("Expected Papan ×2 sell tile in Market Sell tab", sellLabel)
         val sellTile = sellLabel!!.parent as View
         val minTilePx = (64f * activity.resources.displayMetrics.density).toInt()
+        val maxTilePx = (120f * activity.resources.displayMetrics.density).toInt()
         assertTrue(
-            "Partial-row Market Sell tile must keep full clickable height (>=64dp), was ${sellTile.height}px",
-            sellTile.height >= minTilePx
+            "1-item Market Sell tile height must stay compact (64dp..120dp), was ${sellTile.height}px",
+            sellTile.height in minTilePx..maxTilePx
         )
 
-        // Also test 2 sellable items in a 3-column row
+        // Also test 2 sellable items in a 3-column row + Sell 1 vs Sell All controls!
         activity.testApplyGameState(
-            activity.testGameState().copy(pack = mapOf(ItemId.LUMBER to 2, ItemId.FISH to 1))
+            activity.testGameState().copy(cash = 10, pack = mapOf(ItemId.LUMBER to 2, ItemId.FISH to 3))
         )
         layoutAtDp(activity, 360, 780)
-        val fishTile = findTextView(activity.testWindowRoot()) { it.contains("Ikan ×1") }!!.parent as View
+        val fishLabel = findTextView(activity.testWindowRoot()) { it.contains("Lele ×3") }
+        assertNotNull("Expected Lele ×3 sell tile in Market Sell tab", fishLabel)
+        val fishTile = fishLabel!!.parent as View
         assertTrue(
-            "2-item Market Sell tile must keep full clickable height (>=64dp), was ${fishTile.height}px",
-            fishTile.height >= minTilePx
+            "2-item Market Sell tile height must stay compact (64dp..120dp — never stretched!), was ${fishTile.height}px",
+            fishTile.height in minTilePx..maxTilePx
         )
+
+        // Tap Lele ×3 tile -> select it -> tap Jual 1 (+$5) -> keeps remaining 2 Lele Sungai!
+        fishTile.performClick()
+        val sellOneBtn = findTextView(activity.testWindowRoot()) { it == "Jual 1 (+$5)" }
+        assertNotNull("Expected 'Jual 1 (+$5)' button for selected Catfish stack", sellOneBtn)
+        sellOneBtn!!.performClick()
+        assertEquals(2, activity.testGameState().pack[ItemId.FISH])
+        assertEquals(15, activity.testGameState().cash)
 
         // Regression test for Screenshot 1: Map preview uses pixel stamina icon (ImageSpan) instead of "Stam" text
         val mapTab = findByContentDesc(activity.testBottomNav()) { it.startsWith("Peta") }!!
@@ -606,7 +618,7 @@ class MainActivityUiTest {
         )
         layoutAtDp(activity, 360, 780)
 
-        val scrapTile = findTextView(activity.testWindowRoot()) { it.contains("Besi ×2") }!!.parent as View
+        val scrapTile = findTextView(activity.testWindowRoot()) { it.contains("Rongsok ×2") }!!.parent as View
         scrapTile.performClick()
 
         val modal = activity.testModalBackdrop()
@@ -620,5 +632,58 @@ class MainActivityUiTest {
         skipBtn!!.performClick()
         assertEquals(View.GONE, modal.visibility)
         assertEquals(2, activity.testGameState().pack[ItemId.SCRAP])
+    }
+
+    @Test
+    fun missingGearActionShowsNotificationToastAndUnlearnedBlueprintBadgesPackNav() {
+        val activity = launchWithLang(AppLang.ID)
+        findTextView(activity.testModalBackdrop()) { it.contains("Lewati") }?.performClick()
+
+        // 1. Holding unlearned Blueprint in Pack -> bottom nav Tas tab shows ★ badge!
+        activity.testApplyGameState(
+            GameState(
+                location = LocationId.DAM,
+                stamina = 50,
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard"),
+                pack = mapOf(ItemId.BP_FISHING_ROD to 1),
+                stash = mapOf(ItemId.FISHING_ROD to 1),
+                unlockedBlueprints = setOf(ItemId.FISHING_ROD)
+            )
+        )
+        layoutAtDp(activity, 360, 780)
+
+        // Unlearned BP_LANTERN triggers ★ badge on Pack nav tab
+        activity.testApplyGameState(
+            activity.testGameState().copy(pack = mapOf(ItemId.BP_LANTERN to 1))
+        )
+        assertNotNull(
+            "Expected ★ badge on Tas bottom nav when carrying an unlearned Blueprint",
+            findTextView(activity.testBottomNav()) { it.contains("Tas") && it.contains("★") }
+        )
+
+        // 2. Tap Fishing tile at Old Dam when Rod is sitting in Garage Stash -> toast notifies player & minigame stays closed!
+        val needRodLabel = findTextView(activity.testWindowRoot()) { it == "Butuh Joran" }
+        assertNotNull("Expected clickable 'Butuh Joran' tile at Old Hydro Dam", needRodLabel)
+        (needRodLabel!!.parent?.parent as? View)?.performClick() ?: needRodLabel.performClick()
+
+        assertEquals(View.GONE, activity.testModalBackdrop().visibility)
+        assertEquals(View.VISIBLE, activity.testToastHost().visibility)
+        val damToast = collectViews(activity.testToastHost()).filterIsInstance<TextView>().joinToString(" ") { it.text?.toString().orEmpty() }
+        assertTrue("Expected Garage Stash notification toast, got: $damToast", damToast.contains("Gudang Garasi", ignoreCase = true))
+
+        // 3. Tap Wire Snare tile in Woods without owning Snare -> toast gives exact Blueprint unlock info!
+        activity.testApplyGameState(
+            GameState(
+                location = LocationId.WOODS,
+                stamina = 50,
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard")
+            )
+        )
+        layoutAtDp(activity, 360, 780)
+        val snareLabel = findTextView(activity.testWindowRoot()) { it == "Jerat Kawat" }
+        assertNotNull("Expected clickable 'Jerat Kawat' tile in Pine Ridge Woods", snareLabel)
+        (snareLabel!!.parent?.parent as? View)?.performClick() ?: snareLabel.performClick()
+        val woodsToast = collectViews(activity.testToastHost()).filterIsInstance<TextView>().joinToString(" ") { it.text?.toString().orEmpty() }
+        assertTrue("Expected missing Wire Snare Blueprint toast, got: $woodsToast", woodsToast.contains("Jerat Kawat", ignoreCase = true) && woodsToast.contains("Blueprint", ignoreCase = true))
     }
 }

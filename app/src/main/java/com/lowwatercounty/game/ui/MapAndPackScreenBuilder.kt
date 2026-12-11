@@ -10,7 +10,6 @@ import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.lowwatercounty.game.sim.CraftToolRecipe
 import com.lowwatercounty.game.sim.GameClock
 import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
@@ -21,7 +20,7 @@ import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.PackSlot
 import com.lowwatercounty.game.sim.SkillId
 
-enum class PackStorageTab { BACKPACK, STASH, GEAR }
+enum class PackStorageTab { BACKPACK, STASH }
 
 data class PackUiState(
     val storageTab: PackStorageTab = PackStorageTab.BACKPACK,
@@ -290,37 +289,25 @@ object MapAndPackScreenBuilder {
             addView(ui.progressBar(weightRatio, weightColor, heightDp = 6))
         })
 
-        // 2. 3-Way Switcher: Backpack | Garage Stash | Gear (0 lb)
+        // 2. 2-Way Switcher: Backpack | Garage Stash (Gear lives physically inside Pack/Stash!)
         val tabIdx = when (packUi.storageTab) {
             PackStorageTab.BACKPACK -> 0
             PackStorageTab.STASH -> 1
-            PackStorageTab.GEAR -> 2
         }
         root.addView(
             ui.segmentedTabs(
                 labels = listOf(
                     "${L10n.t("Pack", "Tas")} ($usedSlots/$capSlots)",
-                    "${L10n.t("Stash", "Gudang")} ($stashCount/$stashCap)",
-                    "${L10n.t("Gear", "Alat")} (${state.craftedTools.size}/5)"
+                    "${L10n.t("Stash", "Gudang")} ($stashCount/$stashCap)"
                 ),
                 selectedIndex = tabIdx
             ) { idx ->
-                val nextTab = when (idx) {
-                    0 -> PackStorageTab.BACKPACK
-                    1 -> PackStorageTab.STASH
-                    else -> PackStorageTab.GEAR
-                }
-                cb.onUpdateUiState(packUi.copy(storageTab = nextTab, selectedSlotIndex = 0, allowEmptySelection = false))
+                val nextTab = if (idx == 0) PackStorageTab.BACKPACK else PackStorageTab.STASH
+                cb.onUpdateUiState(packUi.copy(storageTab = nextTab, categoryFilter = null, selectedSlotIndex = 0, allowEmptySelection = false))
             }
         )
 
-        // If Gear tab is selected -> show equipped 0 lb tools cleanly!
-        if (packUi.storageTab == PackStorageTab.GEAR) {
-            buildGearView(ui, state, root)
-            return root
-        }
-
-        // 3. Compact Category Filter + Sort Bar
+        // 3. Compact Category Filter + Sort Bar (includes Gear / Alat!)
         val filterScroll = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -335,6 +322,7 @@ object MapAndPackScreenBuilder {
                 L10n.t("Material", "Bahan") to ItemCategory.MATERIAL,
                 L10n.t("Supply", "Bekal") to ItemCategory.SUPPLY,
                 L10n.t("Food", "Hasil") to ItemCategory.PRODUCE,
+                L10n.t("Gear", "Alat") to ItemCategory.GEAR,
                 "Quest" to ItemCategory.QUEST
             )
             for ((label, cat) in filters) {
@@ -428,9 +416,10 @@ object MapAndPackScreenBuilder {
         // 5. Pinned Item Inspector Card (Rich stats + instant actions)
         root.addView(buildInspectorCard(context, ui, state, packUi, slots.getOrNull(safeIdx), cb))
 
-        // 6. Quick Bottom Row (Unload All at Garage / Go Home)
-        if (state.location == LocationId.GARAGE && state.pack.isNotEmpty()) {
-            root.addView(ui.primaryButton(L10n.t("Unload All to Garage Stash (Free)", "Simpan Semua ke Gudang (Gratis)"), compact = true) { cb.onUnloadAll() })
+        // 6. Quick Bottom Row (Unload Loot at Garage / Go Home)
+        val packLootUnits = state.pack.entries.filter { !it.key.isEquipTool }.sumOf { it.value }
+        if (state.location == LocationId.GARAGE && packLootUnits > 0) {
+            root.addView(ui.primaryButton(L10n.t("Unload Loot to Stash (Keeps Gear)", "Simpan Loot ke Gudang (Alat tetap di Tas)"), compact = true) { cb.onUnloadAll() })
         } else if (state.location != LocationId.GARAGE) {
             val homePlan = GameRules.walkPlan(state, LocationId.GARAGE)
             root.addView(
@@ -641,6 +630,15 @@ object MapAndPackScreenBuilder {
                             if (learned) ui.recovery else ui.amber
                         )
                     }
+                    if (item.isEquipTool) {
+                        val inPackTab = packUi.storageTab == PackStorageTab.BACKPACK
+                        addChip(
+                            if (inPackTab) L10n.t("✓ Active in Pack", "✓ Aktif di Tas") else L10n.t("Pack to Use", "Bawa utk Pakai"),
+                            if (inPackTab) ui.recovery else ui.amber,
+                            if (inPackTab) ui.recovery else ui.amber
+                        )
+                        addChip(L10n.t("Safe on Rescue", "Aman Rescue"), ui.recovery)
+                    }
                     item.sellPrice?.let { price -> addChip("$$price/ea", ui.amber, ui.amber) }
                     if (item.hungerRestore > 0) addChip("+${item.hungerRestore}% ${L10n.t("Food", "Lapar")}", ui.recovery)
                     if (item.staminaRestore > 0) addChip("+${item.staminaRestore}⚡", ui.amber)
@@ -721,12 +719,19 @@ object MapAndPackScreenBuilder {
                 }
             } else {
                 actions.add(ui.secondaryButton(L10n.t("Drop 1", "Buang 1"), compact = true) {
-                    if (slot.isQuestProtected) {
-                        val dropTitle = if (item.isBlueprint) L10n.t("Drop unlearned blueprint?", "Buang blueprint belum dipelajari?") else L10n.t("Drop quest item?", "Buang item quest?")
-                        val dropMsg = if (item.isBlueprint) {
-                            L10n.t("${item.displayName} has not been learned yet! Tap 'Learn Blueprint' first, or drop anyway?", "${L10n.itemName(item)} belum dipelajari! Ketuk 'Pelajari Blueprint' dulu, atau tetap buang?")
-                        } else {
-                            L10n.t("${item.displayName} is needed for a main objective. Drop anyway?", "${L10n.itemName(item)} dibutuhkan untuk misi utama. Tetap buang?")
+                    if (slot.isQuestProtected || item.isEquipTool) {
+                        val dropTitle = when {
+                            item.isBlueprint -> L10n.t("Drop unlearned blueprint?", "Buang blueprint belum dipelajari?")
+                            item.isEquipTool -> L10n.t("Drop physical gear?", "Buang alat fisik?")
+                            else -> L10n.t("Drop quest item?", "Buang item quest?")
+                        }
+                        val dropMsg = when {
+                            item.isBlueprint ->
+                                L10n.t("${item.displayName} has not been learned yet! Tap 'Learn Blueprint' first, or drop anyway?", "${L10n.itemName(item)} belum dipelajari! Ketuk 'Pelajari Blueprint' dulu, atau tetap buang?")
+                            item.isEquipTool ->
+                                L10n.t("${item.displayName} is crafted gear (protected on Rescue; you can store it in Garage Stash instead). Drop anyway?", "${L10n.itemName(item)} adalah alat fisik (aman saat Rescue & bisa disimpan di Gudang Garasi). Tetap buang?")
+                            else ->
+                                L10n.t("${item.displayName} is needed for a main objective. Drop anyway?", "${L10n.itemName(item)} dibutuhkan untuk misi utama. Tetap buang?")
                         }
                         ui.showAccessibleConfirmDialog(
                             title = dropTitle,
@@ -773,35 +778,5 @@ object MapAndPackScreenBuilder {
                 i += 1
             }
         }
-    }
-
-    private fun buildGearView(ui: UiKit, state: GameState, root: LinearLayout) {
-        root.addView(ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 5).apply {
-            addView(ui.sectionHeader(L10n.t("Equipped Tools (0 lb · Safe on Rescue)", "Alat Terpasang (0 lb · Aman saat Rescue)")))
-            addView(ui.iconTextRow("runtime/items/item_basic_tools_32.png", "${L10n.t("Basic Tools", "Perkakas Dasar")} — ${L10n.t("Always equipped", "Selalu terpasang")}", ui.recovery, bold = true))
-            for (r in CraftToolRecipe.entries) {
-                val owned = r.tool in state.craftedTools
-                val learned = GameRules.hasBlueprintLearned(state, r.tool)
-                val hasScroll = GameRules.ownsBlueprintItem(state, r.blueprintItem)
-                val tag = when {
-                    owned -> L10n.t("EQUIPPED", "TERPASANG")
-                    learned -> L10n.t("BLUEPRINT READY", "BLUEPRINT SIAP")
-                    hasScroll -> L10n.t("LEARN IN PACK!", "PELAJARI DI TAS!")
-                    else -> L10n.t("LOCKED · NEED BLUEPRINT", "TERKUNCI · BUTUH BLUEPRINT")
-                }
-                val strokeColor = when {
-                    owned -> ui.recovery
-                    learned || hasScroll -> ui.amber
-                    else -> ui.borderDim
-                }
-                addView(ui.subCard(if (owned || learned) ui.cardDark else ui.deepSlot, strokeColor, paddingH = 8, paddingV = 6, bottomMarginDp = 4).apply {
-                    addView(ui.iconTextRow(if (owned || learned) r.tool.iconAsset else r.blueprintItem.iconAsset, "${L10n.itemName(r.tool)} [$tag]", if (owned || hasScroll) ui.amber else ui.paper, bold = owned || learned))
-                    addView(ui.smallText(L10n.itemDescription(r.tool), if (owned || learned) ui.recovery else ui.paper))
-                    if (!learned) {
-                        addView(ui.smallText("${L10n.t("Blueprint", "Blueprint")}: ${L10n.itemSource(r.blueprintItem)}", ui.amber))
-                    }
-                })
-            }
-        })
     }
 }

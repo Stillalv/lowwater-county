@@ -34,6 +34,7 @@ object LocationScreenBuilder {
         val garageCookCraftMode: Int = 0, // 0 = Cook, 1 = Craft Gear
         val selectedBuildFacility: FacilityId = FacilityId.GARDEN_BED,
         val marketSubTab: Int = 0, // 0 = Buy & Aid, 1 = Sell, 2 = Jobs & Bridge
+        val selectedSellItem: ItemId? = null,
         val railSubTab: Int = 0, // 0 = Search, 1 = Fish
         val damSubTab: Int = 0 // 0 = Salvage & Fish, 1 = Hydro Power
     )
@@ -381,14 +382,14 @@ object LocationScreenBuilder {
                     )
                     addView(ui.twoColumnRow(restTile, sleepTile, bottomMarginDp = 5))
 
-                    // Row 2: Unload All / Rain Barrel + Garden 1-Tap Control!
-                    val packUnits = state.pack.values.sum()
+                    // Row 2: Unload Loot / Rain Barrel + Garden 1-Tap Control!
+                    val packLootUnits = state.pack.entries.filter { !it.key.isEquipTool }.sumOf { it.value }
                     val barrelReady = FacilityId.RAIN_BARREL in state.facilities && state.rainBarrelFilled && state.rainBarrelUsedDay != state.day
-                    val leftTile = if (packUnits > 0) {
+                    val leftTile = if (packLootUnits > 0) {
                         ui.actionTile(
                             iconAsset = "runtime/ui/ic_stash_24.png",
-                            title = L10n.t("Unload ($packUnits)", "Simpan ($packUnits)"),
-                            subtitle = L10n.t("Move to Stash · Free", "Ke Gudang · Gratis"),
+                            title = L10n.t("Unload ($packLootUnits)", "Simpan ($packLootUnits)"),
+                            subtitle = L10n.t("Loot to Stash · Free", "Loot ke Gudang · Gratis"),
                             highlight = true,
                             onClick = cb.onUnloadAll
                         )
@@ -469,7 +470,7 @@ object LocationScreenBuilder {
                         ui.segmentedTabs(
                             labels = listOf(
                                 L10n.t("Cook & Meds", "Masak & Obat"),
-                                L10n.t("Craft Gear (${state.craftedTools.size}/5)", "Alat (${state.craftedTools.size}/5)")
+                                L10n.t("Craft Gear (${GameRules.ownedToolCount(state)}/5)", "Alat (${GameRules.ownedToolCount(state)}/5)")
                             ),
                             selectedIndex = areaUi.garageCookCraftMode.coerceIn(0, 1)
                         ) { m -> cb.onUpdateAreaUi(areaUi.copy(garageCookCraftMode = m)) }
@@ -478,7 +479,7 @@ object LocationScreenBuilder {
                     if (areaUi.garageCookCraftMode == 0) {
                         val hasStove = FacilityId.CAMP_STOVE in state.facilities
                         if (!hasStove) {
-                            addView(ui.smallText(L10n.t("Build Camp Stove (Build tab) to cook Stew & Smoked Fish!", "Bangun Kompor Kayu (tab Bangun) untuk masak Sup & Ikan Asap!"), ui.amber))
+                            addView(ui.smallText(L10n.t("Build Camp Stove (Build tab) to cook Catfish Stew & Smoked Catfish!", "Bangun Kompor Kayu (tab Bangun) untuk masak Sup Lele & Lele Asap!"), ui.amber))
                         }
                         val tiles = CookRecipeId.entries.map { r ->
                             val reqOk = (!r.requiresStove || hasStove) &&
@@ -498,11 +499,13 @@ object LocationScreenBuilder {
                         val hasBench = FacilityId.WORKBENCH in state.facilities
                         val unlearnedHeld = CraftToolRecipe.entries.any { !GameRules.hasBlueprintLearned(state, it.tool) && GameRules.ownsBlueprintItem(state, it.blueprintItem) }
                         if (!hasBench) {
-                            addView(ui.smallText(L10n.t("Build Workbench first to craft permanent 0 lb Gear!", "Bangun Meja Kerja dulu untuk craft Alat 0 lb!"), ui.amber))
+                            addView(ui.smallText(L10n.t("Build Workbench first to craft physical Gear for your Pack!", "Bangun Meja Kerja dulu untuk craft Alat fisik ke Tas!"), ui.amber))
                         } else if (unlearnedHeld) {
                             addView(ui.smallText(L10n.t("You hold an unlearned Blueprint! Open Pack → tap 'Learn Blueprint'.", "Kamu punya Blueprint belum dipelajari! Buka Tas → ketuk 'Pelajari Blueprint'."), ui.amber, bold = true))
                         } else if (state.unlockedBlueprints.size < CraftToolRecipe.entries.size) {
-                            addView(ui.smallText(L10n.t("Tap any locked 🔒 Gear to see where to find its Blueprint.", "Ketuk Alat terkunci 🔒 untuk melihat info lokasi Blueprint-nya."), ui.recovery))
+                            addView(ui.smallText(L10n.t("Carry Gear in Pack to use its bonuses (tap 🔒 for Blueprint hint).", "Bawa Alat di Tas agar aktif dipakai (ketuk 🔒 untuk lokasi Blueprint)."), ui.recovery))
+                        } else {
+                            addView(ui.smallText(L10n.t("Carry crafted Gear in Pack to use (stored tools stay safe in Garage Stash).", "Bawa Alat di Tas agar aktif dipakai (alat yang disimpan tetap aman di Gudang)."), ui.recovery))
                         }
                         val recipes = CraftToolRecipe.entries
                         val row1 = recipes.take(3).map { r -> buildToolTile(ui, state, r, hasBench, cb) }
@@ -597,29 +600,31 @@ object LocationScreenBuilder {
     }
 
     private fun buildToolTile(ui: UiKit, state: GameState, r: CraftToolRecipe, hasBench: Boolean, cb: Callbacks): View {
-        val owned = r.tool in state.craftedTools
+        val inPack = GameRules.hasTool(state, r.tool)
+        val inStash = GameRules.hasToolInStash(state, r.tool)
         val learned = GameRules.hasBlueprintLearned(state, r.tool)
         val holdsScroll = !learned && GameRules.ownsBlueprintItem(state, r.blueprintItem)
-        val canCraft = !owned && learned && hasBench && state.cash >= r.cashCost &&
+        val hasMats = learned && hasBench && state.cash >= r.cashCost &&
             r.materials.all { (item, qty) -> GameRules.totalOwnedStock(state, item) >= qty }
         val icon = when {
-            owned || learned -> r.tool.iconAsset
+            inPack || inStash || learned -> r.tool.iconAsset
             holdsScroll -> r.blueprintItem.iconAsset
             else -> "runtime/ui/ic_lock_24.png"
         }
         val costLine = when {
-            owned -> L10n.t("Owned ✓", "Punya ✓")
             holdsScroll -> L10n.t("Learn in Pack!", "Pelajari di Tas!")
             !learned -> L10n.t("🔒 Blueprint", "🔒 Blueprint")
+            inPack -> L10n.t("In Pack ✓ · $${r.cashCost}", "Di Tas ✓ · $${r.cashCost}")
+            inStash -> L10n.t("In Stash · $${r.cashCost}", "Di Gudang · $${r.cashCost}")
             else -> r.materials.entries.joinToString("+") { "${it.value}${L10n.itemShortTag(it.key)}" } + " $${r.cashCost}"
         }
-        // Keep locked gear tiles tappable so players immediately get the exact Blueprint hint toast!
-        val clickable = canCraft || (!owned && !learned)
+        // Always keep locked tiles tappable for Blueprint hint, and learned tiles tappable when craftable!
+        val clickable = hasMats || !learned
         return ui.compactGridTile(
             iconAsset = icon,
             title = L10n.itemShortTag(r.tool),
             subtitle = costLine,
-            highlight = canCraft || holdsScroll,
+            highlight = (hasMats && !inPack && !inStash) || holdsScroll,
             enabled = clickable
         ) { cb.onCraftTool(r) }
     }
@@ -674,33 +679,66 @@ object LocationScreenBuilder {
                     )
                     addView(ui.threeColumnRow(buyRow2, bottomMarginDp = 4))
                     if ((state.pack[ItemId.PRODUCE] ?: 0) > 0) {
-                        addView(ui.secondaryButton(L10n.t("Barter: 1 Produce → 1 Ration", "Tukar: 1 Panen → 1 Ransum"), enabled = barterOk, compact = true) { cb.onExchangeProduce() })
+                        addView(ui.secondaryButton(L10n.t("Barter: 1 Valley Tomato → 1 Canned Ration", "Tukar: 1 Tomat Lembah → 1 Ransum Kaleng"), enabled = barterOk, compact = true) { cb.onExchangeProduce() })
                     }
                 })
             }
 
             1 -> {
                 root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
-                    addView(ui.smallText(if (staffed) L10n.t("Sell from Pack (Counter Open)", "Jual dari Tas (Kasir Buka)") else L10n.t("Sell via Drop Box (24/7)", "Jual lewat Kotak Drop (24 Jam)"), ui.recovery))
+                    addView(ui.smallText(if (staffed) L10n.t("Sell from Pack (Counter Open) — tap item to sell 1 or all", "Jual dari Tas (Kasir Buka) — pilih item lalu jual 1 / semua") else L10n.t("Sell via Drop Box (24/7) — tap item to sell 1 or all", "Jual lewat Kotak Drop (24 Jam) — pilih item lalu jual 1 / semua"), ui.recovery))
                     // Exclude unlearned blueprints from quick Market Sell so players never accidentally sell one before learning!
                     val sellables = ItemId.entries.filter {
                         it.sellPrice != null && (state.pack[it] ?: 0) > 0 && !GameRules.isUnlearnedBlueprint(state, it)
                     }
                     if (sellables.isEmpty()) {
-                        addView(ui.bodyText(L10n.t("Carry Lumber, Scrap, Stone, Produce, Fish, Herbs, or Dam parts in your Pack to sell.", "Bawa Kayu, Besi, Batu, Panen, Ikan, Herbal, atau komponen di Tas untuk dijual."), ui.paper, sizeSp = 13f))
+                        addView(ui.bodyText(L10n.t("Carry Pine Planks, Rusty Scrap, Quarry Slate, Valley Tomatoes, River Catfish, Wild Yarrow, Gear, or Dam parts in your Pack to sell.", "Bawa Papan Pinus, Besi Rongsok, Batu Slate, Tomat, Lele Sungai, Yarrow, Alat, atau komponen di Tas untuk dijual."), ui.paper, sizeSp = 13f))
                     } else {
+                        val selectedSell = areaUi.selectedSellItem?.takeIf { it in sellables } ?: sellables.first()
                         var i = 0
                         while (i < sellables.size) {
                             val chunk = sellables.subList(i, minOf(i + 3, sellables.size))
                             val tiles = chunk.map { item ->
                                 val qty = state.pack[item] ?: 0
                                 val p = item.sellPrice ?: 0
-                                ui.compactGridTile(item.iconAsset, "${L10n.itemShortTag(item)} ×$qty", "+$${p * qty}", highlight = true) {
-                                    cb.onSellMarket(item, qty)
+                                val isSel = item == selectedSell
+                                ui.compactGridTile(item.iconAsset, "${L10n.itemShortTag(item)} ×$qty", "$$p/ea", highlight = isSel) {
+                                    cb.onUpdateAreaUi(areaUi.copy(selectedSellItem = item))
                                 }
                             }
                             addView(ui.threeColumnRow(tiles, bottomMarginDp = 4))
                             i += 3
+                        }
+
+                        // Compact Sell 1 / Sell All action bar for selected item (prevents accidental stack dump!)
+                        val selQty = state.pack[selectedSell] ?: 0
+                        val selPrice = selectedSell.sellPrice ?: 0
+                        if (selQty > 0 && selPrice > 0) {
+                            addView(ui.subCard(ui.deepSlot, ui.amber, paddingH = 8, paddingV = 6, bottomMarginDp = 0).apply {
+                                addView(
+                                    ui.iconTextRow(
+                                        selectedSell.iconAsset,
+                                        "${L10n.itemName(selectedSell)} (×$selQty · $$selPrice/ea)",
+                                        ui.amber,
+                                        bold = true,
+                                        iconSizeDp = 20,
+                                        textSizeSp = 13f
+                                    )
+                                )
+                                val sellOneBtn = ui.primaryButton(
+                                    L10n.t("Sell 1 (+$$selPrice)", "Jual 1 (+$$selPrice)"),
+                                    compact = true
+                                ) { cb.onSellMarket(selectedSell, 1) }
+                                if (selQty > 1) {
+                                    val sellAllBtn = ui.secondaryButton(
+                                        L10n.t("Sell All ×$selQty (+$${selPrice * selQty})", "Jual Semua ×$selQty (+$${selPrice * selQty})"),
+                                        compact = true
+                                    ) { cb.onSellMarket(selectedSell, selQty) }
+                                    addView(ui.twoColumnRow(sellOneBtn, sellAllBtn, bottomMarginDp = 0))
+                                } else {
+                                    addView(sellOneBtn)
+                                }
+                            })
                         }
                     }
                 })
@@ -793,18 +831,23 @@ object LocationScreenBuilder {
                 addView(ui.spacer(4))
             }
             addView(ui.iconTextRow("runtime/ui/ic_mine_24.png", L10n.t("Mine / Gather · 30m / $cost⚡", "Tambang · 30m / $cost⚡"), ui.amber, bold = true))
+            val hasHatchet = GameRules.hasTool(state, ItemId.IRON_AXE)
             val tiles = listOf(ItemId.LUMBER, ItemId.SCRAP, ItemId.STONE).map { mat ->
+                val qty = if (mat == ItemId.LUMBER && hasHatchet) 3 else 2
                 val fits = GameRules.canFitInPack(state, mat, 2)
                 val ok = fits && state.stamina >= cost
                 ui.compactGridTile(
                     iconAsset = mat.iconAsset,
-                    title = "${L10n.itemShortTag(mat)} ×2",
-                    subtitle = "+${GameClock.formatWeightHalfLb(mat.weightHalfLb * 2)}lb",
+                    title = "${L10n.itemShortTag(mat)} ×$qty",
+                    subtitle = "+${GameClock.formatWeightHalfLb(mat.weightHalfLb * qty)}lb",
                     highlight = ok,
                     enabled = ok
                 ) { cb.onMineQuarry(mat) }
             }
             addView(ui.threeColumnRow(tiles, bottomMarginDp = 4))
+            if (!hasHatchet && GameRules.hasToolInStash(state, ItemId.IRON_AXE)) {
+                addView(ui.smallText(L10n.t("Tip: Forged Hatchet is in Garage Stash — pack it for -2⚡ & +1 Pine Planks!", "Info: Kapak Tempa ada di Gudang — bawa di Tas untuk hemat -2⚡ & +1 Papan!"), ui.amber))
+            }
             addView(ui.smallText("${L10n.t("Pack", "Tas")}: ${GameClock.formatWeightHalfLb(curW)}/${GameClock.formatWeightHalfLb(capW)} lb · ${L10n.t("Slots", "Kotak")} ${GameRules.packSlotsUsed(state)}/${GameRules.packSlotLimit(state)}", ui.recovery))
         })
     }
@@ -902,7 +945,7 @@ object LocationScreenBuilder {
         root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
             val chopTile = ui.actionTile(
                 iconAsset = "runtime/ui/ic_chop_24.png",
-                title = L10n.t("Chop +$yieldLumber Lumber", "Tebang +$yieldLumber Kayu"),
+                title = L10n.t("Chop +$yieldLumber Planks", "Tebang +$yieldLumber Papan"),
                 subtitle = "30m · $chopCost⚡",
                 highlight = true,
                 enabled = state.stamina >= chopCost && GameRules.canFitInPack(state, ItemId.LUMBER, 1),
@@ -911,24 +954,21 @@ object LocationScreenBuilder {
             val forageTile = ui.actionTile(
                 iconAsset = "runtime/ui/ic_forage_24.png",
                 title = L10n.t("Forage ($foragedToday/3)", "Cari Bahan ($foragedToday/3)"),
-                subtitle = L10n.t("15m · $forageCost⚡ · Berries/Herbs", "15m · $forageCost⚡ · Beri/Herbal"),
+                subtitle = L10n.t("15m · $forageCost⚡ · Berries/Yarrow", "15m · $forageCost⚡ · Beri/Yarrow"),
                 highlight = foragedToday < 3,
                 enabled = foragedToday < 3 && state.stamina >= forageCost,
                 onClick = cb.onForageWoods
             )
             addView(ui.twoColumnRow(chopTile, forageTile, bottomMarginDp = 5))
 
+            // IMPORTANT: Check snareReady and snareSetDay BEFORE !hasSnare because Wire Snare Trap
+            // leaves Pack while deployed in the Woods and returns when collected!
+            val snareInStash = GameRules.hasToolInStash(state, ItemId.SNARE_TRAP)
             val snareTile = when {
-                !hasSnare -> ui.actionTile(
-                    iconAsset = "runtime/items/item_snare_trap_32.png",
-                    title = L10n.t("Wire Snare", "Jerat Kawat"),
-                    subtitle = L10n.t("Craft at Workbench", "Craft di Meja Kerja"),
-                    enabled = false
-                ) {}
                 state.snareReady -> ui.actionTile(
                     iconAsset = "runtime/items/item_snare_trap_32.png",
                     title = L10n.t("Check Snare! ★", "Cek Jerat! ★"),
-                    subtitle = L10n.t("Catch ready! 10m", "Ada hasil! 10m"),
+                    subtitle = L10n.t("Catch + trap ready! 10m", "Hasil & jerat siap! 10m"),
                     highlight = true,
                     onClick = cb.onCheckSnare
                 )
@@ -938,18 +978,29 @@ object LocationScreenBuilder {
                     subtitle = L10n.t("Check tomorrow dawn", "Cek besok pagi"),
                     enabled = false
                 ) {}
+                !hasSnare -> ui.actionTile(
+                    iconAsset = "runtime/items/item_snare_trap_32.png",
+                    title = L10n.t("Wire Snare", "Jerat Kawat"),
+                    subtitle = if (snareInStash) L10n.t("In Stash! Pack first", "Di Gudang! Bawa dulu") else L10n.t("Need Snare in Pack", "Butuh Jerat di Tas"),
+                    enabled = true,
+                    onClick = cb.onSetSnare
+                )
                 else -> ui.actionTile(
                     iconAsset = "runtime/items/item_snare_trap_32.png",
                     title = L10n.t("Set Snare · 10m", "Pasang Jerat · 10m"),
-                    subtitle = L10n.t("3⚡ · Catch next dawn", "3⚡ · Panen besok"),
+                    subtitle = L10n.t("3⚡ · Deploys trap", "3⚡ · Pasang jerat"),
                     enabled = state.stamina >= 3,
                     onClick = cb.onSetSnare
                 )
             }
-            val rainInfo = if (state.weather == com.lowwatercounty.game.sim.WeatherType.RAIN && !GameRules.hasRainProtection(state)) {
-                L10n.t("Rain: craft Raincoat!", "Hujan: buat Jas Hujan!")
-            } else {
-                L10n.t("Berries, Herbs & Timber", "Beri, Herbal & Kayu")
+            val rainInfo = when {
+                state.weather == com.lowwatercounty.game.sim.WeatherType.RAIN && !GameRules.hasRainProtection(state) && GameRules.hasToolInStash(state, ItemId.RAINCOAT) ->
+                    L10n.t("Coat in Stash! Pack it", "Jas Hujan di Gudang!")
+                state.weather == com.lowwatercounty.game.sim.WeatherType.RAIN && !GameRules.hasRainProtection(state) ->
+                    L10n.t("Rain: carry Oilskin Coat!", "Hujan: bawa Jas Hujan!")
+                !GameRules.hasTool(state, ItemId.IRON_AXE) && GameRules.hasToolInStash(state, ItemId.IRON_AXE) ->
+                    L10n.t("Hatchet is in Stash!", "Kapak Tempa di Gudang!")
+                else -> L10n.t("Redberries, Yarrow & Pine", "Beri Merah, Yarrow & Pinus")
             }
             val infoTile = ui.actionTile(
                 iconAsset = state.weather.iconAsset,
@@ -984,6 +1035,7 @@ object LocationScreenBuilder {
             val salvCount = if (state.damSalvagedDay == state.day) state.damSalvageCount else 0
             val salvCost = GameRules.salvageDamStaminaCost(state)
             val hasRod = GameRules.hasTool(state, ItemId.FISHING_ROD)
+            val rodInStash = GameRules.hasToolInStash(state, ItemId.FISHING_ROD)
             val fishCount = if (state.fishedDay == state.day) state.fishCountToday else 0
             val fishCost = GameRules.fishStaminaCost(state)
 
@@ -998,13 +1050,20 @@ object LocationScreenBuilder {
                 )
                 val fishTile = ui.actionTile(
                     iconAsset = "runtime/ui/ic_fish_24.png",
-                    title = if (hasRod) L10n.t("Deep Fish ($fishCount/4)", "Pancing ($fishCount/4)") else L10n.t("Need Rod", "Butuh Pancing"),
-                    subtitle = if (hasRod) "20m · $fishCost⚡ · +1 Fish" else L10n.t("Craft at Workbench", "Craft di Garasi"),
+                    title = if (hasRod) L10n.t("Catfish ($fishCount/4)", "Pancing ($fishCount/4)") else L10n.t("Need Rod", "Butuh Joran"),
+                    subtitle = when {
+                        hasRod -> L10n.t("20m · $fishCost⚡ · +1 Catfish", "20m · $fishCost⚡ · +1 Lele")
+                        rodInStash -> L10n.t("In Stash! Pack first", "Di Gudang! Bawa dulu")
+                        else -> L10n.t("Need Rod in Pack", "Butuh Joran di Tas")
+                    },
                     highlight = hasRod && fishCount < 4,
-                    enabled = hasRod && fishCount < 4 && state.stamina >= fishCost,
+                    enabled = !hasRod || (fishCount < 4 && state.stamina >= fishCost),
                     onClick = cb.onFishAtWater
                 )
-                addView(ui.twoColumnRow(salvTile, fishTile, bottomMarginDp = 0))
+                addView(ui.twoColumnRow(salvTile, fishTile, bottomMarginDp = if (!GameRules.hasTool(state, ItemId.LANTERN) && GameRules.hasToolInStash(state, ItemId.LANTERN)) 4 else 0))
+                if (!GameRules.hasTool(state, ItemId.LANTERN) && GameRules.hasToolInStash(state, ItemId.LANTERN)) {
+                    addView(ui.smallText(L10n.t("Tip: Brass Oil Lantern is in Garage Stash — pack it for +1 Dam Salvage!", "Info: Lentera Minyak ada di Gudang — bawa di Tas untuk +1 Salvage Bendungan!"), ui.amber))
+                }
             })
         } else {
             root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 4).apply {
@@ -1030,14 +1089,29 @@ object LocationScreenBuilder {
 
     private fun buildFishingPanel(ui: UiKit, state: GameState, cb: Callbacks, root: LinearLayout) {
         val hasRod = GameRules.hasTool(state, ItemId.FISHING_ROD)
+        val rodInStash = GameRules.hasToolInStash(state, ItemId.FISHING_ROD)
+        val prime = GameRules.isCatfishPrimeTime(state)
         val count = if (state.fishedDay == state.day) state.fishCountToday else 0
         val cost = GameRules.fishStaminaCost(state)
         root.addView(ui.panel(paddingH = 9, paddingV = 8, bottomMarginDp = 4).apply {
-            addView(ui.iconTextRow("runtime/ui/ic_fish_24.png", L10n.t("Reservoir Fishing ($count/4 today)", "Memancing di Waduk ($count/4 hari ini)"), ui.amber, bold = true))
+            val primeBadge = if (prime) L10n.t(" · ★ Catfish Prime!", " · ★ Jam Aktif Lele!") else ""
+            addView(ui.iconTextRow("runtime/ui/ic_fish_24.png", L10n.t("Catfish Pier ($count/4 today)$primeBadge", "Dermaga Lele ($count/4 hari ini)$primeBadge"), ui.amber, bold = true))
             if (!hasRod) {
-                addView(ui.smallText(L10n.t("Craft a Fishing Rod at Mercer Garage Workbench (2 Lumber, 2 Scrap, $5) to fish here!", "Buat Alat Pancing di Meja Kerja garasi (2 Kayu, 2 Besi, $5) untuk memancing!"), ui.paper))
+                addView(
+                    ui.smallText(
+                        if (rodInStash) L10n.t("Your Willow Fishing Rod is in Garage Stash! Pack it into your Backpack to cast.", "Joran Pancingmu ada di Gudang Garasi! Bawa ke dalam Tas dulu untuk memancing.")
+                        else L10n.t("Requires Willow Fishing Rod in your Pack (tap below for full unlock instructions).", "Butuh Joran Pancing di dalam Tas (ketuk tombol di bawah untuk info cara dapat)."),
+                        ui.amber
+                    )
+                )
+                addView(
+                    ui.secondaryButton(
+                        if (rodInStash) L10n.t("Rod in Garage Stash (Info)", "Joran di Gudang (Info)") else L10n.t("Need Willow Fishing Rod (Info)", "Butuh Joran Pancing (Info)"),
+                        compact = true
+                    ) { cb.onFishAtWater() }
+                )
             } else {
-                addView(ui.smallText(L10n.t("Catch River Catfish (cook into Stew/Smoked Fish, trade Silas, or sell $5) + sunken salvage.", "Tangkap Ikan Sungai (masak Sup/Ikan Asap, misi Silas, atau jual $5) + salvage."), ui.recovery))
+                addView(ui.smallText(L10n.t("Catch River Catfish (+1 bonus in Rain, Dusk/Night, or Old Dam) + sunken salvage.", "Tangkap Lele Sungai (+1 bonus saat Hujan, Sore/Malam, atau Bendungan) + salvage."), ui.recovery))
                 addView(
                     ui.primaryButton(
                         L10n.t("Cast Line · 20m / $cost⚡", "Lempar Kail · 20m / $cost⚡"),

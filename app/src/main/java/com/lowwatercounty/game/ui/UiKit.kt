@@ -30,6 +30,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Space
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
@@ -640,8 +641,9 @@ class UiKit(
             }
             addView(right)
         } else {
-            addView(View(context).apply {
-                visibility = View.INVISIBLE
+            // Space returns 0 under AT_MOST/UNSPECIFIED (unlike View.getDefaultSize which stretches to viewport height!)
+            // while keeping MATCH_PARENT so allFillParent stays true and sibling buttons never collapse to 1px.
+            addView(Space(context).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     marginStart = dp(4)
                 }
@@ -660,7 +662,9 @@ class UiKit(
         if (views.isEmpty()) return@apply
         for (i in 0 until 3) {
             val isReal = i < views.size
-            val child = views.getOrNull(i) ?: View(context).apply { visibility = View.INVISIBLE }
+            // Use Space for trailing empty columns so partial rows NEVER stretch vertically under AT_MOST
+            // and NEVER collapse to 1px (allFillParent remains true).
+            val child = views.getOrNull(i) ?: Space(context)
             child.layoutParams = LinearLayout.LayoutParams(
                 0,
                 LinearLayout.LayoutParams.MATCH_PARENT,
