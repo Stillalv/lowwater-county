@@ -1,0 +1,518 @@
+package com.lowwatercounty.game.ui
+
+import android.content.Context
+import android.graphics.Typeface
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.lowwatercounty.game.sim.CookRecipeId
+import com.lowwatercounty.game.sim.CountyGraph
+import com.lowwatercounty.game.sim.CraftToolRecipe
+import com.lowwatercounty.game.sim.EventId
+import com.lowwatercounty.game.sim.FacilityId
+import com.lowwatercounty.game.sim.GameClock
+import com.lowwatercounty.game.sim.GameRules
+import com.lowwatercounty.game.sim.GameState
+import com.lowwatercounty.game.sim.ItemCategory
+import com.lowwatercounty.game.sim.ItemId
+import com.lowwatercounty.game.sim.L10n
+import com.lowwatercounty.game.sim.LocationId
+import com.lowwatercounty.game.sim.NpcId
+import com.lowwatercounty.game.sim.WeatherType
+
+/**
+ * Secret Admin Compendium ("Book List"):
+ * Complete encyclopedia + instant debug/test controls for all Items (21), Maps (6), NPCs (4),
+ * Facilities (10), Events (6), Recipes (8), Weather, and Live Clock.
+ * Only reachable through hidden gesture triggers (never shown as a normal button).
+ */
+object AdminBookBuilder {
+
+    data class Callbacks(
+        val onSelectTab: (Int) -> Unit,
+        val onSelectItemFilter: (ItemCategory?) -> Unit,
+        val onToggleClockPause: () -> Unit,
+        val onGrantItem: (ItemId, Int) -> Unit,
+        val onToggleTool: (ItemId) -> Unit,
+        val onAddCash: (Int) -> Unit,
+        val onRestoreVitals: () -> Unit,
+        val onAddCp: () -> Unit,
+        val onClearPack: () -> Unit,
+        val onTeleport: (LocationId) -> Unit,
+        val onSetWeather: (WeatherType) -> Unit,
+        val onSetTimeOfDay: (Int) -> Unit,
+        val onAdvanceMinutes: (Int) -> Unit,
+        val onAdjustTrust: (NpcId, Int) -> Unit,
+        val onTalkToNpc: (NpcId) -> Unit,
+        val onUnlockFacility: (FacilityId) -> Unit,
+        val onJumpToEvent: (EventId) -> Unit,
+        val onClose: () -> Unit
+    )
+
+    fun build(
+        context: Context,
+        ui: UiKit,
+        state: GameState,
+        selectedTab: Int,
+        itemFilter: ItemCategory?,
+        clockPaused: Boolean,
+        cb: Callbacks
+    ): View {
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        // Header Banner
+        root.addView(ui.subCard(ui.deepSlot, ui.amber, paddingH = 10, paddingV = 8, bottomMarginDp = 6).apply {
+            val headRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = ui.dp(4) }
+                addView(ui.pixelIcon("runtime/ui/ic_objective_24.png", 20).apply {
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(6)
+                })
+                addView(TextView(context).apply {
+                    text = L10n.t("Admin Book · Compendium", "Buku Admin · Ensiklopedia")
+                    setTextColor(ui.amber)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                    setTypeface(null, Typeface.BOLD)
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                addView(TextView(context).apply {
+                    text = if (clockPaused) L10n.t("⏸ Paused", "⏸ Jeda") else L10n.t("▶ 30m/Day", "▶ 30m/Hari")
+                    setTextColor(if (clockPaused) ui.alert else ui.riverInk)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    setTypeface(null, Typeface.BOLD)
+                    background = ui.rippleBox(
+                        if (clockPaused) ui.cardDark else ui.recovery,
+                        if (clockPaused) ui.alert else ui.recovery,
+                        radiusDp = 6,
+                        strokeWidthDp = 1
+                    )
+                    setPadding(ui.dp(7), ui.dp(4), ui.dp(7), ui.dp(4))
+                    setOnClickListener {
+                        ui.haptic(it)
+                        cb.onToggleClockPause()
+                    }
+                })
+            }
+            addView(headRow)
+            addView(
+                ui.smallText(
+                    "D${state.day} ${GameClock.formatTime12h(state.minuteOfDay)} · ${L10n.weatherName(state.weather)} · ${L10n.shortLocName(state.location)} · $${state.cash} · HP ${state.health} · ${state.stamina}⚡ · ${state.hunger}%",
+                    ui.recovery,
+                    bold = true
+                )
+            )
+        })
+
+        // 4-Tab Compendium Switcher
+        root.addView(
+            ui.segmentedTabs(
+                labels = listOf(
+                    "Items (${ItemId.entries.size})",
+                    "Maps (${LocationId.entries.size})",
+                    "NPCs (${NpcId.entries.size})",
+                    L10n.t("World", "Dunia")
+                ),
+                selectedIndex = selectedTab.coerceIn(0, 3)
+            ) { idx -> cb.onSelectTab(idx) }
+        )
+
+        when (selectedTab.coerceIn(0, 3)) {
+            0 -> buildItemsTab(context, ui, state, itemFilter, cb, root)
+            1 -> buildMapsTab(context, ui, state, cb, root)
+            2 -> buildNpcsTab(context, ui, state, cb, root)
+            else -> buildWorldTab(ui, state, cb, root)
+        }
+
+        root.addView(ui.spacer(4))
+        root.addView(ui.secondaryButton(L10n.t("Close Admin Book", "Tutup Buku Admin"), compact = true) { cb.onClose() })
+        return root
+    }
+
+    // ==================== TAB 0: ALL 21 ITEMS ====================
+    private fun buildItemsTab(
+        context: Context,
+        ui: UiKit,
+        state: GameState,
+        filter: ItemCategory?,
+        cb: Callbacks,
+        root: LinearLayout
+    ) {
+        // Quick Player Stat & Supply Strip
+        root.addView(ui.subCard(ui.cardDark, ui.borderDim, paddingH = 8, paddingV = 7, bottomMarginDp = 6).apply {
+            addView(ui.sectionHeader(L10n.t("Quick Admin Controls", "Kontrol Cepat Admin")))
+            addView(
+                ui.twoColumnRow(
+                    ui.primaryButton("+$100", compact = true) { cb.onAddCash(100) },
+                    ui.primaryButton(L10n.t("Full Vitals", "Pulihkan Semua"), compact = true) { cb.onRestoreVitals() },
+                    bottomMarginDp = 4
+                )
+            )
+            addView(
+                ui.twoColumnRow(
+                    ui.secondaryButton("+1 CP (Now ${state.cp})", compact = true) { cb.onAddCp() },
+                    ui.secondaryButton(L10n.t("Clear Pack", "Kosongkan Tas"), compact = true) { cb.onClearPack() },
+                    bottomMarginDp = 0
+                )
+            )
+        })
+
+        // Category Filter Pills
+        val filterScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = ui.dp(6) }
+        }
+        val filterRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val opts = listOf<Pair<String, ItemCategory?>>(
+                L10n.t("All (${ItemId.entries.size})", "Semua (${ItemId.entries.size})") to null,
+                "Material" to ItemCategory.MATERIAL,
+                "Supply" to ItemCategory.SUPPLY,
+                "Produce" to ItemCategory.PRODUCE,
+                "Quest" to ItemCategory.QUEST,
+                "Gear" to ItemCategory.GEAR
+            )
+            for ((lbl, cat) in opts) {
+                val active = filter == cat
+                addView(miniPill(context, ui, lbl, active) { cb.onSelectItemFilter(cat) })
+            }
+        }
+        filterScroll.addView(filterRow)
+        root.addView(filterScroll)
+
+        // Complete Item Book List
+        val filtered = ItemId.entries.filter { filter == null || it.category == filter }
+        for (item in filtered) {
+            val packQty = state.pack[item] ?: 0
+            val stashQty = state.stash[item] ?: 0
+            val equipped = item in state.craftedTools
+
+            root.addView(ui.subCard(ui.deepSlot, if (equipped) ui.recovery else ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+                val head = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = ui.dp(4) }
+                    addView(ui.pixelIcon(item.iconAsset, 28).apply {
+                        (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(8)
+                    })
+                    addView(LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        addView(TextView(context).apply {
+                            val localized = L10n.itemName(item)
+                            val nameStr = if (localized == item.displayName) localized else "$localized / ${item.displayName}"
+                            text = nameStr
+                            setTextColor(ui.amber)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                            setTypeface(null, Typeface.BOLD)
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                        })
+                        val priceStr = buildString {
+                            item.buyPrice?.let { append("Buy $$it ") }
+                            item.sellPrice?.let { append("Sell $$it ") }
+                        }.trim().ifEmpty { "No price" }
+                        val ownStr = if (item.isEquipTool) {
+                            if (equipped) "EQUIPPED ✓" else "Not owned"
+                        } else {
+                            "Pack:$packQty · Stash:$stashQty"
+                        }
+                        addView(TextView(context).apply {
+                            text = "[${item.id}] · ${item.category.label} · ${GameClock.formatWeightHalfLb(item.weightHalfLb)}lb · max×${item.maxStack} · $priceStr · $ownStr"
+                            setTextColor(ui.recovery)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                        })
+                    })
+                }
+                addView(head)
+
+                val effects = buildList {
+                    if (item.hungerRestore > 0) add("+${item.hungerRestore}% Hunger")
+                    if (item.staminaRestore > 0) add("+${item.staminaRestore}⚡")
+                    if (item.healthRestore > 0) add("+${item.healthRestore} HP")
+                    if (item.wellFedMinutes > 0) add("WellFed ${item.wellFedMinutes}m")
+                    if (item.curesBruised) add("Cures Bruised")
+                }
+                if (effects.isNotEmpty()) {
+                    addView(ui.smallText(effects.joinToString(" · "), ui.amber, bold = true))
+                }
+                addView(ui.smallText(L10n.itemSource(item), ui.paper))
+
+                if (item.isEquipTool) {
+                    addView(
+                        ui.primaryButton(
+                            if (equipped) L10n.t("Unequip ${L10n.itemShortTag(item)}", "Lepas ${L10n.itemShortTag(item)}")
+                            else L10n.t("Equip ${L10n.itemShortTag(item)} (Free)", "Pasang ${L10n.itemShortTag(item)} (Gratis)"),
+                            compact = true
+                        ) { cb.onToggleTool(item) }
+                    )
+                } else {
+                    addView(
+                        ui.twoColumnRow(
+                            ui.primaryButton("+1 ${L10n.itemShortTag(item)}", compact = true) { cb.onGrantItem(item, 1) },
+                            ui.secondaryButton("+5 ${L10n.itemShortTag(item)}", compact = true) { cb.onGrantItem(item, 5) },
+                            bottomMarginDp = 0
+                        )
+                    )
+                }
+            })
+        }
+    }
+
+    // ==================== TAB 1: ALL 6 MAPS + TIME/WEATHER ====================
+    private fun buildMapsTab(
+        context: Context,
+        ui: UiKit,
+        state: GameState,
+        cb: Callbacks,
+        root: LinearLayout
+    ) {
+        // Weather & Time Controls
+        root.addView(ui.subCard(ui.cardDark, ui.borderDim, paddingH = 8, paddingV = 7, bottomMarginDp = 6).apply {
+            addView(ui.sectionHeader(L10n.t("Weather & Time Control", "Kontrol Cuaca & Waktu")))
+            val weatherBtns = WeatherType.entries.map { w ->
+                val cur = state.weather == w
+                ui.actionTile(
+                    iconAsset = w.iconAsset,
+                    title = L10n.weatherName(w),
+                    subtitle = if (cur) "Active" else "Set",
+                    highlight = cur,
+                    onClick = { cb.onSetWeather(w) }
+                )
+            }
+            addView(ui.threeColumnRow(weatherBtns, bottomMarginDp = 5))
+
+            addView(
+                ui.threeColumnRow(
+                    listOf(
+                        ui.secondaryButton("07:00", compact = true) { cb.onSetTimeOfDay(7 * 60) },
+                        ui.secondaryButton("12:00", compact = true) { cb.onSetTimeOfDay(12 * 60) },
+                        ui.secondaryButton("18:00", compact = true) { cb.onSetTimeOfDay(18 * 60) }
+                    ),
+                    bottomMarginDp = 4
+                )
+            )
+            addView(
+                ui.threeColumnRow(
+                    listOf(
+                        ui.secondaryButton("21:00", compact = true) { cb.onSetTimeOfDay(21 * 60) },
+                        ui.primaryButton("+1 Hour", compact = true) { cb.onAdvanceMinutes(60) },
+                        ui.primaryButton("+1 Day", compact = true) { cb.onAdvanceMinutes(GameClock.MINUTES_PER_DAY) }
+                    ),
+                    bottomMarginDp = 0
+                )
+            )
+        })
+
+        // All 6 Valley Maps
+        for (loc in LocationId.entries) {
+            val isHere = state.location == loc
+            val npcsHere = GameRules.residentsAt(state, loc)
+            val locEvents = EventId.entries.filter { it.location == loc }
+            val activeLocEvents = locEvents.filter { it.isActive(state.day, state.minuteOfDay) }
+            val routes = CountyGraph.allEdges.filter { it.from == loc || it.to == loc }.joinToString(" · ") { e ->
+                val other = L10n.shortLocName(e.other(loc))
+                val tag = if (e.requiresBridge) " [Bridge]" else ""
+                "$other ${e.minutes}m$tag"
+            }
+
+            root.addView(ui.subCard(ui.deepSlot, if (isHere) ui.amber else ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+                addView(
+                    ui.iconTextRow(
+                        loc.pinAsset,
+                        "${L10n.locationName(loc)} [${loc.id}]" + if (isHere) " ★" else "",
+                        if (isHere) ui.amber else ui.paper,
+                        bold = true
+                    )
+                )
+                addView(ui.smallText("Routes: $routes", ui.recovery))
+                val npcList = if (npcsHere.isEmpty()) L10n.t("None now", "Kosong sekarang")
+                else npcsHere.joinToString(", ") { it.displayName }
+                addView(ui.smallText("NPCs now: $npcList", ui.paper))
+                if (locEvents.isNotEmpty()) {
+                    val evDesc = locEvents.joinToString(" | ") { ev ->
+                        val activeTag = if (ev in activeLocEvents) " [ACTIVE]" else ""
+                        "${ev.title} (D${ev.startDay}+${ev.repeatDays}d ${GameClock.formatTime12h(ev.openMinute)}–${GameClock.formatTime12h(ev.closeMinute)})$activeTag"
+                    }
+                    addView(ui.smallText("Events: $evDesc", if (activeLocEvents.isNotEmpty()) ui.amber else ui.moss))
+                }
+                addView(
+                    ui.primaryButton(
+                        if (isHere) L10n.t("Current Location", "Lokasi Saat Ini") else L10n.t("Teleport to ${L10n.shortLocName(loc)}", "Teleport ke ${L10n.shortLocName(loc)}"),
+                        enabled = !isHere,
+                        compact = true
+                    ) { cb.onTeleport(loc) }
+                )
+            })
+        }
+    }
+
+    // ==================== TAB 2: ALL 4 NPCS ====================
+    private fun buildNpcsTab(
+        context: Context,
+        ui: UiKit,
+        state: GameState,
+        cb: Callbacks,
+        root: LinearLayout
+    ) {
+        for (npc in NpcId.entries) {
+            val loc = GameRules.npcLocation(state, npc)
+            val trust = state.npcTrust[npc] ?: 0
+            val expr = when {
+                trust >= 1 -> "relieved"
+                trust <= -1 -> "guarded"
+                else -> "neutral"
+            }
+            val qInd = GameRules.npcQuestIndicator(state, npc)
+            val scheduleSummary = when (npc) {
+                NpcId.JUNE -> "07–12 Garage · 12–18 Rail Yard · 18+ Garage · Event: Low Water @ Rail Yard"
+                NpcId.ELI -> "07–17 Quarry · 17–19 Market · 19+ Garage"
+                NpcId.MAE -> "08–18 Market · 18+ Garage · Event: Quarry Call @ Quarry"
+                NpcId.SILAS -> "07–12 Woods · 12–17 Old Dam · 17+ Market · Events: Trader/Dam/Storm"
+            }
+
+            root.addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 9, paddingV = 8, bottomMarginDp = 6).apply {
+                val head = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = ui.dp(5) }
+                    addView(ui.portraitImage(npc.portraitAsset(expr), 50, 58, npc.displayName))
+                    addView(LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        addView(TextView(context).apply {
+                            text = "${npc.displayName} [${npc.id}]"
+                            setTextColor(ui.amber)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                            setTypeface(null, Typeface.BOLD)
+                        })
+                        addView(ui.smallText("${L10n.npcRole(npc)} · Trust: ${if (trust > 0) "+$trust" else "$trust"} · ${L10n.questBadgeLabel(qInd)}", ui.recovery, bold = true))
+                        addView(ui.smallText("${L10n.t("Now at", "Sekarang di")}: ${L10n.locationName(loc)}", ui.paper))
+                    })
+                }
+                addView(head)
+                addView(ui.smallText("Schedule: $scheduleSummary", ui.moss))
+
+                addView(
+                    ui.twoColumnRow(
+                        ui.secondaryButton("Trust -1", enabled = trust > GameState.MIN_TRUST, compact = true) { cb.onAdjustTrust(npc, -1) },
+                        ui.secondaryButton("Trust +1", enabled = trust < GameState.MAX_TRUST, compact = true) { cb.onAdjustTrust(npc, +1) },
+                        bottomMarginDp = 4
+                    )
+                )
+                addView(
+                    ui.twoColumnRow(
+                        ui.secondaryButton("Go to ${L10n.shortLocName(loc)}", compact = true) { cb.onTeleport(loc) },
+                        ui.primaryButton(L10n.t("Talk Now", "Ngobrol Langsung"), compact = true) { cb.onTalkToNpc(npc) },
+                        bottomMarginDp = 0
+                    )
+                )
+            })
+        }
+    }
+
+    // ==================== TAB 3: FACILITIES (10), EVENTS (6), RECIPES (8) ====================
+    private fun buildWorldTab(
+        ui: UiKit,
+        state: GameState,
+        cb: Callbacks,
+        root: LinearLayout
+    ) {
+        // 1. All 10 Facilities
+        root.addView(ui.sectionHeader("${L10n.t("Facilities", "Fasilitas")} (${state.facilities.size}/${FacilityId.entries.size})"))
+        for (fac in FacilityId.entries) {
+            val built = fac in state.facilities
+            val costStr = fac.materials.entries.joinToString(", ") { "${it.value}× ${L10n.itemShortTag(it.key)}" } + " + $${fac.cashCost}"
+            root.addView(ui.subCard(ui.deepSlot, if (built) ui.recovery else ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 4).apply {
+                addView(ui.iconTextRow(fac.propAsset, "${L10n.facilityName(fac)} [${fac.id}]" + if (built) " ✓" else "", if (built) ui.recovery else ui.amber, bold = true))
+                addView(ui.smallText("$costStr · ${fac.baseMinutes}m", ui.recovery))
+                addView(ui.smallText(L10n.facilityEffect(fac), ui.paper))
+                if (!built) {
+                    addView(ui.primaryButton(L10n.t("Build Free (Admin)", "Bangun Gratis (Admin)"), compact = true) { cb.onUnlockFacility(fac) })
+                }
+            })
+        }
+
+        // 2. All 6 Events
+        root.addView(ui.spacer(4))
+        root.addView(ui.sectionHeader("${L10n.t("County Events", "Event Lembah")} (${EventId.entries.size})"))
+        for (ev in EventId.entries) {
+            val active = ev.isActive(state.day, state.minuteOfDay)
+            root.addView(ui.subCard(ui.deepSlot, if (active) ui.amber else ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 4).apply {
+                addView(ui.iconTextRow(ev.markerAsset, "${ev.title} [${ev.id}]" + if (active) " ★ ACTIVE" else "", if (active) ui.amber else ui.paper, bold = true))
+                addView(
+                    ui.smallText(
+                        "${L10n.locationName(ev.location)} · Start Day ${ev.startDay}, every ${ev.repeatDays}d · ${GameClock.formatTime12h(ev.openMinute)}–${GameClock.formatTime12h(ev.closeMinute)}",
+                        ui.recovery
+                    )
+                )
+                addView(ui.smallText(ev.announcement, ui.paper))
+                addView(ui.secondaryButton(L10n.t("Jump to ${ev.title}", "Lompat ke ${ev.title}"), compact = true) { cb.onJumpToEvent(ev) })
+            })
+        }
+
+        // 3. All 8 Recipes (Cook + Craft Gear)
+        root.addView(ui.spacer(4))
+        root.addView(ui.sectionHeader("${L10n.t("Cook & Craft Recipes", "Resep Masak & Craft")} (${CookRecipeId.entries.size + CraftToolRecipe.entries.size})"))
+        root.addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 4).apply {
+            for (r in CookRecipeId.entries) {
+                val ing = r.ingredients.entries.joinToString(" + ") { "${it.value} ${L10n.itemShortTag(it.key)}" }
+                addView(ui.iconTextRow(r.outputItem.iconAsset, "${r.outputQty}× ${L10n.itemName(r.outputItem)} ← $ing (${r.minutes}m)", ui.paper, iconSizeDp = 18, textSizeSp = 12f))
+            }
+            for (t in CraftToolRecipe.entries) {
+                val ing = t.materials.entries.joinToString(" + ") { "${it.value} ${L10n.itemShortTag(it.key)}" }
+                addView(ui.iconTextRow(t.tool.iconAsset, "${L10n.itemName(t.tool)} ← $ing + $${t.cashCost} (${t.minutes}m)", ui.recovery, iconSizeDp = 18, textSizeSp = 12f))
+            }
+        })
+    }
+
+    private fun miniPill(
+        context: Context,
+        ui: UiKit,
+        label: String,
+        active: Boolean,
+        onClick: () -> Unit
+    ): TextView = TextView(context).apply {
+        text = label
+        setTextColor(if (active) ui.riverInk else ui.paper)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        setTypeface(null, Typeface.BOLD)
+        background = ui.rippleBox(
+            if (active) ui.amber else ui.cardDark,
+            if (active) ui.amber else ui.borderDim,
+            radiusDp = 6,
+            strokeWidthDp = 1
+        )
+        setPadding(ui.dp(8), ui.dp(5), ui.dp(8), ui.dp(5))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = ui.dp(4) }
+        setOnClickListener {
+            ui.haptic(it)
+            onClick()
+        }
+    }
+}

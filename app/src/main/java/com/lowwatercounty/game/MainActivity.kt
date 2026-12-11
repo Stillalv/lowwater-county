@@ -36,12 +36,14 @@ import com.lowwatercounty.game.sim.GameEngine
 import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
 import com.lowwatercounty.game.sim.HintId
+import com.lowwatercounty.game.sim.ItemCategory
 import com.lowwatercounty.game.sim.ItemId
 import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.NpcId
 import com.lowwatercounty.game.sim.ObjectiveTracker
 import com.lowwatercounty.game.sim.SfxCue
+import com.lowwatercounty.game.ui.AdminBookBuilder
 import com.lowwatercounty.game.ui.CountyMapCanvasView
 import com.lowwatercounty.game.ui.GuideAndTutorialBuilder
 import com.lowwatercounty.game.ui.LocationScreenBuilder
@@ -55,6 +57,11 @@ import com.lowwatercounty.game.updater.UpdateUiState
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        // 1 in-game day (1,440 game min) = 30 real minutes (1,800,000 ms) => 1,250 ms per game minute
+        internal const val PASSIVE_MINUTE_INTERVAL_MS = 1250L
+    }
+
     private enum class MainTab { AREA, MAP, PACK, HERO }
 
     private sealed class OverlayScreen {
@@ -64,6 +71,7 @@ class MainActivity : AppCompatActivity() {
         data class Dialogue(val npc: NpcId) : OverlayScreen()
         data class Loot(val fromBoxcar: Boolean, val spotIndex: Int) : OverlayScreen()
         data object Settings : OverlayScreen()
+        data class AdminBook(val tab: Int = 0, val itemFilter: ItemCategory? = null) : OverlayScreen()
     }
 
     private lateinit var prefs: UserPrefs
@@ -95,6 +103,25 @@ class MainActivity : AppCompatActivity() {
         toastMessage = null
         toastSubtitle = null
         renderFloatingToast()
+    }
+
+    // Live passive clock state (1 in-game day = 30 real minutes) + secret Admin Book tap detector
+    private var isActivityResumed: Boolean = false
+    private var clockPausedByAdmin: Boolean = false
+    private var totalPassiveTicks: Int = 0
+    private var passiveTicksSinceSave: Int = 0
+    private var clockTextView: TextView? = null
+    private var secretTapCount: Int = 0
+    private var secretLastTapMs: Long = 0L
+
+    private val passiveClockTick = object : Runnable {
+        override fun run() {
+            if (!shouldRunPassiveClock()) return
+            onPassiveClockMinute()
+            if (shouldRunPassiveClock()) {
+                mainHandler.postDelayed(this, PASSIVE_MINUTE_INTERVAL_MS)
+            }
+        }
     }
 
     // Persistent layered shell views
@@ -165,15 +192,23 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        isActivityResumed = true
         persistentSceneView.setPaused(currentTab != MainTab.AREA || isModalVisible())
         updater.onActivityResumed(this)
         if (migrationError == null) {
             sound.onResume(gameState.location)
         }
+        syncPassiveClockLoop()
     }
 
     override fun onPause() {
         super.onPause()
+        isActivityResumed = false
+        mainHandler.removeCallbacks(passiveClockTick)
+        if (migrationError == null && passiveTicksSinceSave > 0) {
+            saveRepo.commitState(gameState, "passive_clock_pause")
+            passiveTicksSinceSave = 0
+        }
         persistentSceneView.setPaused(true)
         updater.onActivityPaused()
         sound.onPause()
@@ -188,10 +223,99 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(autoDismissToast)
+        mainHandler.removeCallbacks(passiveClockTick)
         updater.destroy()
         sound.release()
         saveRepo.close()
         super.onDestroy()
+    }
+
+    private fun shouldRunPassiveClock(): Boolean =
+        isActivityResumed &&
+            migrationError == null &&
+            !isModalVisible() &&
+            !clockPausedByAdmin &&
+            gameState.health > 0
+
+    private fun syncPassiveClockLoop() {
+        mainHandler.removeCallbacks(passiveClockTick)
+        if (shouldRunPassiveClock()) {
+            mainHandler.postDelayed(passiveClockTick, PASSIVE_MINUTE_INTERVAL_MS)
+        }
+    }
+
+    private fun formatClockText(): String =
+        "D${gameState.day} · ${GameClock.formatTime12h(gameState.minuteOfDay)}" +
+            if (clockPausedByAdmin) " ⏸" else ""
+
+    private fun onPassiveClockMinute() {
+        val prev = gameState
+        val prevEvents = GameRules.allActiveEvents(prev)
+        val prevResidents = GameRules.residentsAt(prev, prev.location)
+        val prevStaffed = GameRules.isMarketStaffed(prev)
+        val prevSoaked = GameRules.isSoaked(prev)
+        val prevWellFed = GameRules.isWellFed(prev)
+
+        totalPassiveTicks++
+        val next = GameEngine.advancePassiveMinute(prev, totalPassiveTicks)
+        if (next === prev) return
+        gameState = next
+        passiveTicksSinceSave++
+        if (passiveTicksSinceSave >= 5) {
+            saveRepo.commitState(gameState, "passive_clock")
+            passiveTicksSinceSave = 0
+        }
+
+        val structuralChange =
+            next.day != prev.day ||
+                next.weather != prev.weather ||
+                next.hunger != prev.hunger ||
+                next.activePromises != prev.activePromises ||
+                next.cartLoanActiveDay != prev.cartLoanActiveDay ||
+                next.quarryCallPromisedDay != prev.quarryCallPromisedDay ||
+                next.marketRunAcceptedDay != prev.marketRunAcceptedDay ||
+                GameRules.allActiveEvents(next) != prevEvents ||
+                GameRules.residentsAt(next, next.location) != prevResidents ||
+                GameRules.isMarketStaffed(next) != prevStaffed ||
+                GameRules.isSoaked(next) != prevSoaked ||
+                GameRules.isWellFed(next) != prevWellFed ||
+                (currentTab == MainTab.MAP && next.minuteOfDay % 5 == 0)
+
+        if (structuralChange) {
+            renderScreen(preserveScroll = true)
+        } else {
+            // Smooth zero-flicker update: update clock label & live dusk/night scene in place!
+            clockTextView?.text = formatClockText()
+            if (currentTab == MainTab.AREA) {
+                persistentSceneView.bind(gameState, prefs.reduceMotion)
+            }
+        }
+    }
+
+    private fun handleSecretAdminTap() {
+        if (migrationError != null) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - secretLastTapMs > 3500L) {
+            secretTapCount = 0
+        }
+        secretLastTapMs = now
+        secretTapCount++
+        when {
+            secretTapCount >= 7 -> {
+                secretTapCount = 0
+                sound.playSfx(SfxCue.BUILD_COMPLETE)
+                currentOverlay = OverlayScreen.AdminBook(tab = 0, itemFilter = null)
+                updateModalOnly()
+            }
+            secretTapCount >= 5 -> {
+                val left = 7 - secretTapCount
+                showToast(
+                    L10n.t("Admin Book: $left more taps…", "Buku Admin: $left tap lagi…"),
+                    null,
+                    isWarning = false
+                )
+            }
+        }
     }
 
     private fun buildShellLayout() {
@@ -235,7 +359,7 @@ class MainActivity : AppCompatActivity() {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP
+                Gravity.BOTTOM
             )
             elevation = ui.dp(16).toFloat()
             visibility = View.GONE
@@ -315,9 +439,9 @@ class MainActivity : AppCompatActivity() {
         )
         toastHost.setPadding(
             insetLeftPx + ui.dp(10),
-            insetTopPx + ui.dp(8),
+            0,
             insetRightPx + ui.dp(10),
-            0
+            insetBottomPx + ui.dp(60)
         )
     }
 
@@ -407,6 +531,7 @@ class MainActivity : AppCompatActivity() {
         renderModalOverlay()
         renderBottomNav()
         persistentSceneView.setPaused(currentTab != MainTab.AREA || isModalVisible())
+        syncPassiveClockLoop()
     }
 
     private fun showToast(message: String?, subtitle: String?, isWarning: Boolean) {
@@ -485,6 +610,7 @@ class MainActivity : AppCompatActivity() {
         renderModalOverlay()
 
         persistentSceneView.setPaused(currentTab != MainTab.AREA || isModalVisible())
+        syncPassiveClockLoop()
 
         if (!preserveScroll) {
             contentScroll.post { contentScroll.scrollTo(0, 0) }
@@ -515,10 +641,19 @@ class MainActivity : AppCompatActivity() {
         }
         row1.addView(locTitle)
 
-        // Compact Weather + Day/Time Pill
+        // Compact Weather + Day/Time Pill (7 rapid taps silently unlocks Admin Book!)
+        val clockLabel = TextView(this@MainActivity).apply {
+            text = formatClockText()
+            setTextColor(ui.recovery)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTypeface(null, Typeface.BOLD)
+            maxLines = 1
+        }
+        clockTextView = clockLabel
         val clockPill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            contentDescription = "Day and Time"
             background = ui.roundedBox(ui.deepSlot, ui.borderDim, radiusDp = 10, strokeWidthDp = 1)
             setPadding(ui.dp(6), ui.dp(3), ui.dp(7), ui.dp(3))
             layoutParams = LinearLayout.LayoutParams(
@@ -528,13 +663,8 @@ class MainActivity : AppCompatActivity() {
             addView(ui.pixelIcon(gameState.weather.iconAsset, 15).apply {
                 (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
             })
-            addView(TextView(this@MainActivity).apply {
-                text = "D${gameState.day} · ${GameClock.formatTime12h(gameState.minuteOfDay)}"
-                setTextColor(ui.recovery)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setTypeface(null, Typeface.BOLD)
-                maxLines = 1
-            })
+            addView(clockLabel)
+            setOnClickListener { handleSecretAdminTap() }
         }
         row1.addView(clockPill)
 
@@ -927,10 +1057,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (msg != null) {
                     addView(TextView(this@MainActivity).apply {
-                        text = msg
+                        text = ui.withStaminaIcons(msg, iconSizeDp = 12)
                         setTextColor(ui.paper)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                        maxLines = 4
+                        maxLines = 3
                         ellipsize = TextUtils.TruncateAt.END
                     })
                 }
@@ -1183,6 +1313,7 @@ class MainActivity : AppCompatActivity() {
             migrationError == null && gameState.pendingShareDecision -> "mandatory_share"
             migrationError == null && gameState.pendingConflict != null -> "mandatory_conflict"
             currentOverlay is OverlayScreen.None -> null
+            currentOverlay is OverlayScreen.AdminBook -> "AdminBook_${(currentOverlay as OverlayScreen.AdminBook).tab}"
             else -> currentOverlay::class.simpleName
         }
         val prevModalScrollY = if (modalKey != null && modalKey == lastRenderedModalKey) {
@@ -1356,6 +1487,87 @@ class MainActivity : AppCompatActivity() {
                                 null,
                                 isWarning = false
                             )
+                        },
+                        onSecretVersionTap = { handleSecretAdminTap() }
+                    )
+                )
+                is OverlayScreen.AdminBook -> AdminBookBuilder.build(
+                    context = this,
+                    ui = ui,
+                    state = gameState,
+                    selectedTab = ov.tab,
+                    itemFilter = ov.itemFilter,
+                    clockPaused = clockPausedByAdmin,
+                    cb = AdminBookBuilder.Callbacks(
+                        onSelectTab = { nextTab ->
+                            sound.playSfx(SfxCue.UI_CONFIRM)
+                            currentOverlay = ov.copy(tab = nextTab)
+                            renderModalOverlay()
+                        },
+                        onSelectItemFilter = { nextFilter ->
+                            sound.playSfx(SfxCue.UI_CONFIRM)
+                            currentOverlay = ov.copy(itemFilter = nextFilter)
+                            renderModalOverlay()
+                        },
+                        onToggleClockPause = {
+                            clockPausedByAdmin = !clockPausedByAdmin
+                            sound.playSfx(SfxCue.UI_CONFIRM)
+                            renderTopBar()
+                            renderModalOverlay()
+                            syncPassiveClockLoop()
+                        },
+                        onGrantItem = { item, qty ->
+                            applyOutcome(GameEngine.adminGrantItem(gameState, item, qty), "admin_item_${item.id}")
+                        },
+                        onToggleTool = { tool ->
+                            applyOutcome(GameEngine.adminToggleTool(gameState, tool), "admin_tool_${tool.id}")
+                        },
+                        onAddCash = { amount ->
+                            applyOutcome(GameEngine.adminAddCash(gameState, amount), "admin_cash")
+                        },
+                        onRestoreVitals = {
+                            applyOutcome(GameEngine.adminRestoreVitals(gameState), "admin_vitals")
+                        },
+                        onAddCp = {
+                            applyOutcome(GameEngine.adminAddCp(gameState, 1), "admin_cp")
+                        },
+                        onClearPack = {
+                            applyOutcome(GameEngine.adminClearPack(gameState), "admin_clear_pack")
+                        },
+                        onTeleport = { dest ->
+                            currentOverlay = OverlayScreen.None
+                            currentTab = MainTab.AREA
+                            applyOutcome(GameEngine.adminTeleport(gameState, dest), "admin_tp_${dest.id}")
+                        },
+                        onSetWeather = { w ->
+                            applyOutcome(GameEngine.adminSetWeather(gameState, w), "admin_weather_${w.id}")
+                        },
+                        onSetTimeOfDay = { minOfDay ->
+                            applyOutcome(GameEngine.adminSetTimeOfDay(gameState, minOfDay), "admin_time_$minOfDay")
+                        },
+                        onAdvanceMinutes = { mins ->
+                            applyOutcome(GameEngine.adminAdvanceMinutes(gameState, mins), "admin_adv_$mins")
+                        },
+                        onAdjustTrust = { npc, delta ->
+                            applyOutcome(GameEngine.adminAdjustNpcTrust(gameState, npc, delta), "admin_trust_${npc.id}")
+                        },
+                        onTalkToNpc = { npc ->
+                            sound.playSfx(SfxCue.UI_CONFIRM)
+                            currentOverlay = OverlayScreen.Dialogue(npc)
+                            updateModalOnly()
+                        },
+                        onUnlockFacility = { fac ->
+                            applyOutcome(GameEngine.adminUnlockFacility(gameState, fac), "admin_fac_${fac.id}")
+                        },
+                        onJumpToEvent = { ev ->
+                            currentOverlay = OverlayScreen.None
+                            currentTab = MainTab.AREA
+                            applyOutcome(GameEngine.adminJumpToEvent(gameState, ev), "admin_ev_${ev.id}")
+                        },
+                        onClose = {
+                            sound.playSfx(SfxCue.UI_BACK)
+                            currentOverlay = OverlayScreen.None
+                            updateModalOnly()
                         }
                     )
                 )

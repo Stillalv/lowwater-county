@@ -27,7 +27,8 @@ object SettingsScreenBuilder {
         val onContinueInstall: () -> Unit,
         val onLanguageChanged: (AppLang) -> Unit,
         val onPrefsChanged: () -> Unit,
-        val onExportPerfLog: () -> Unit
+        val onExportPerfLog: () -> Unit,
+        val onSecretVersionTap: () -> Unit = {}
     )
 
     fun build(
@@ -53,7 +54,9 @@ object SettingsScreenBuilder {
                 ui.smallText(
                     "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Save schema v${state.schemaVersion}",
                     ui.recovery
-                )
+                ).apply {
+                    setOnClickListener { cb.onSecretVersionTap() }
+                }
             )
         })
 

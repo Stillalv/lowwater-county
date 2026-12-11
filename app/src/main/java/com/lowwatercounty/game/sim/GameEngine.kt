@@ -2658,6 +2658,260 @@ object GameEngine {
     fun markAppVersionSeen(state: GameState, versionCode: Int): GameState =
         state.copy(lastSeenAppVersionCode = versionCode)
 
+    /**
+     * Passive real-time clock tick (1 in-game day = 30 real minutes => 1,250 ms per in-game minute).
+     * Advances 1 in-game minute, runs all scheduled deadlines & new-day dawn rollovers cleanly,
+     * and applies gentle passive metabolism (-1 Hunger every 30 passive minutes, never dropping HP).
+     */
+    fun advancePassiveMinute(state: GameState, passiveTickIndex: Int): GameState {
+        if (state.health <= 0 || state.pendingConflict != null || state.pendingShareDecision) {
+            return state
+        }
+        var next = advanceTime(state, 1, drainHunger = false)
+        if (passiveTickIndex > 0 && passiveTickIndex % 30 == 0 && next.hunger > 0) {
+            next = next.copy(hunger = (next.hunger - 1).coerceAtLeast(0))
+        }
+        return next
+    }
+
+    // --- Secret Admin Compendium Helpers (never exposed in normal player UI) ---
+
+    fun adminGrantItem(state: GameState, item: ItemId, qty: Int): ActionOutcome {
+        if (item.isEquipTool) {
+            return adminToggleTool(state, item)
+        }
+        val safeQty = qty.coerceIn(1, 50)
+        val packFit = GameRules.maxQuantityFitInPack(state, item, safeQty)
+        val toPack = packFit.coerceAtMost(safeQty)
+        val toStash = safeQty - toPack
+
+        val newPack = state.pack.toMutableMap()
+        val newStash = state.stash.toMutableMap()
+        if (toPack > 0) addToMap(newPack, item, toPack)
+        if (toStash > 0) addToMap(newStash, item, toStash)
+
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            pack = newPack,
+            stash = newStash,
+            flags = if (item == ItemId.PUMP_BEARING) state.flags + "pump_bearing_obtained" else state.flags
+        )
+        val destNote = when {
+            toPack > 0 && toStash > 0 -> L10n.t("+$toPack Pack, +$toStash Stash", "+$toPack Tas, +$toStash Gudang")
+            toPack > 0 -> L10n.t("+$toPack Pack", "+$toPack Tas")
+            else -> L10n.t("+$toStash Stash (Pack full)", "+$toStash Gudang (Tas penuh)")
+        }
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] ${L10n.itemName(item)}: $destNote.",
+            sfxCue = SfxCue.LOOT_PICKUP
+        )
+    }
+
+    fun adminToggleTool(state: GameState, tool: ItemId): ActionOutcome {
+        if (!tool.isEquipTool) {
+            return fail(state, "${tool.displayName} is not an equippable tool.")
+        }
+        val equipped = tool in state.craftedTools
+        val nextTools = if (equipped) state.craftedTools - tool else state.craftedTools + tool
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            craftedTools = nextTools
+        )
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] ${L10n.itemName(tool)}: ${if (equipped) L10n.t("Removed", "Dilepas") else L10n.t("Equipped", "Dipasang")}.",
+            sfxCue = SfxCue.BUILD_COMPLETE
+        )
+    }
+
+    fun adminAddCash(state: GameState, amount: Int): ActionOutcome {
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            cash = (state.cash + amount).coerceAtLeast(0)
+        )
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] Cash ${if (amount >= 0) "+$$amount" else "-$${-amount}"} (Total: $${next.cash}).",
+            sfxCue = SfxCue.LOOT_PICKUP
+        )
+    }
+
+    fun adminRestoreVitals(state: GameState): ActionOutcome {
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            health = GameState.MAX_HEALTH,
+            stamina = GameState.MAX_STAMINA,
+            hunger = GameState.MAX_HUNGER,
+            bruised = false,
+            soakedUntilAbsMin = 0,
+            restedCharges = maxOf(state.restedCharges, 3)
+        )
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] HP 100, 60⚡, Hunger 100%, Rested×${next.restedCharges}.",
+            sfxCue = SfxCue.BUILD_COMPLETE
+        )
+    }
+
+    fun adminAddCp(state: GameState, delta: Int = 1): ActionOutcome {
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            cp = (state.cp + delta).coerceAtLeast(0)
+        )
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] Character Points: ${next.cp} CP.",
+            sfxCue = SfxCue.BUILD_COMPLETE
+        )
+    }
+
+    fun adminClearPack(state: GameState): ActionOutcome {
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            pack = emptyMap()
+        )
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] ${L10n.t("Cleared backpack.", "Tas dikosongkan.")}",
+            sfxCue = SfxCue.UI_CONFIRM
+        )
+    }
+
+    fun adminTeleport(state: GameState, destination: LocationId): ActionOutcome {
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            location = destination,
+            visitedLocations = state.visitedLocations + destination,
+            pendingConflict = null,
+            pendingShareDecision = false,
+            pendingShareItem = null
+        )
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] ${L10n.t("Teleported to", "Teleport ke")} ${L10n.locationName(destination)}.",
+            sfxCue = SfxCue.TRAVEL_STEP
+        )
+    }
+
+    fun adminSetWeather(state: GameState, weather: WeatherType): ActionOutcome {
+        val barrelFilled = state.rainBarrelFilled || (weather == WeatherType.RAIN && FacilityId.RAIN_BARREL in state.facilities)
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            weather = weather,
+            rainBarrelFilled = barrelFilled
+        )
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] ${L10n.t("Weather set to", "Cuaca diubah ke")} ${L10n.weatherName(weather)}.",
+            sfxCue = SfxCue.UI_CONFIRM
+        )
+    }
+
+    fun adminSetTimeOfDay(state: GameState, targetMinuteOfDay: Int): ActionOutcome {
+        val clamped = targetMinuteOfDay.coerceIn(0, GameClock.MINUTES_PER_DAY - 1)
+        val delta = if (clamped >= state.minuteOfDay) {
+            clamped - state.minuteOfDay
+        } else {
+            (GameClock.MINUTES_PER_DAY - state.minuteOfDay) + clamped
+        }
+        val next = if (delta == 0) state else advanceTime(state.copy(lastActionId = state.lastActionId + 1), delta, drainHunger = false)
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] ${L10n.t("Clock set to", "Waktu diatur ke")} ${GameClock.formatDayTime(next.day, next.minuteOfDay)}.",
+            sfxCue = SfxCue.UI_CONFIRM
+        )
+    }
+
+    fun adminAdvanceMinutes(state: GameState, minutes: Int): ActionOutcome {
+        val next = advanceTime(state.copy(lastActionId = state.lastActionId + 1), minutes.coerceAtLeast(1), drainHunger = false)
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] ${GameClock.formatDayTime(next.day, next.minuteOfDay)}.",
+            sfxCue = SfxCue.UI_CONFIRM
+        )
+    }
+
+    fun adminAdjustNpcTrust(state: GameState, npc: NpcId, delta: Int): ActionOutcome {
+        val cur = state.npcTrust[npc] ?: 0
+        val nextVal = (cur + delta).coerceIn(GameState.MIN_TRUST, GameState.MAX_TRUST)
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            npcTrust = state.npcTrust + (npc to nextVal)
+        )
+        val sign = if (nextVal > 0) "+$nextVal" else "$nextVal"
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] ${npc.displayName} Trust: $sign.",
+            sfxCue = SfxCue.UI_CONFIRM
+        )
+    }
+
+    fun adminUnlockFacility(state: GameState, facility: FacilityId): ActionOutcome {
+        val already = facility in state.facilities
+        var flags = state.flags
+        if (facility == FacilityId.COUNTY_FOOTBRIDGE) flags = flags + "footbridge_complete"
+        if (facility == FacilityId.HYDRO_DAM) flags = flags + "hydro_dam_powered"
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            facilities = state.facilities + facility,
+            flags = flags,
+            rainBarrelFilled = state.rainBarrelFilled || (facility == FacilityId.RAIN_BARREL && state.weather == WeatherType.RAIN)
+        )
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = if (already) {
+                "[Admin] ${L10n.facilityName(facility)} ${L10n.t("already built.", "sudah terbangun.")}"
+            } else {
+                "[Admin] ${L10n.t("Unlocked", "Dibangun gratis")}: ${L10n.facilityName(facility)}."
+            },
+            sfxCue = SfxCue.BUILD_COMPLETE
+        )
+    }
+
+    fun adminJumpToEvent(state: GameState, event: EventId): ActionOutcome {
+        var targetDay = state.day
+        while (!event.isScheduledDay(targetDay)) {
+            targetDay++
+        }
+        val targetMin = event.openMinute
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            location = event.location,
+            visitedLocations = state.visitedLocations + event.location,
+            pendingConflict = null,
+            pendingShareDecision = false,
+            pendingShareItem = null
+        )
+        if (targetDay > state.day) {
+            val minsToTarget = (targetDay - state.day) * GameClock.MINUTES_PER_DAY - state.minuteOfDay + targetMin
+            next = advanceTime(next, minsToTarget.coerceAtLeast(1), drainHunger = false)
+        } else {
+            next = next.copy(minuteOfDay = targetMin)
+        }
+        if (event == EventId.STORM_SURGE) {
+            next = next.copy(weather = WeatherType.RAIN)
+        }
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] ${event.title} @ ${L10n.locationName(event.location)} (${GameClock.formatDayTime(next.day, next.minuteOfDay)}).",
+            sfxCue = SfxCue.RADIO_ALERT
+        )
+    }
+
     // --- Internal Helpers ---
 
     private fun completeYardSpotRoll(

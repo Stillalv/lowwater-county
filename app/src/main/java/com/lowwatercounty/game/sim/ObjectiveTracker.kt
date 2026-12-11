@@ -95,10 +95,10 @@ object ObjectiveTracker {
         ),
         L10n.t("Survival & Cooking", "Survival & Masak") to L10n.t(
             "• Hunger ≤30% adds +1 stamina cost. Tap the glowing Eat button on top bar!\n" +
-                "• Camp Stove: Camp Stew (+75 Hunger, +35 Stam, +15 HP), Smoked Fish (+45 Hunger).\n" +
+                "• Camp Stove: Camp Stew (+75 Hunger, +35⚡, +15 HP), Smoked Fish (+45 Hunger).\n" +
                 "• Field Bandage (2 Herbs + 1 Scrap): Heal +30 HP & cure Bruised anywhere!",
             "• Lapar ≤30% menambah +1 biaya stamina. Ketuk tombol cepat Makan di bar atas!\n" +
-                "• Kompor Kayu: Sup Hangat (+75 Lapar, +35 Stam, +15 HP), Ikan Asap (+45 Lapar).\n" +
+                "• Kompor Kayu: Sup Hangat (+75 Lapar, +35⚡, +15 HP), Ikan Asap (+45 Lapar).\n" +
                 "• Perban Lapangan (2 Herbal + 1 Besi): Sembuhkan +30 HP & Memar di mana saja!"
         )
     )

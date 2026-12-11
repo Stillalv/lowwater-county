@@ -1,7 +1,11 @@
 package com.lowwatercounty.game
 
+import android.text.Spanned
+import android.text.style.ImageSpan
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -20,7 +24,9 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xxhdpi")
@@ -393,7 +399,12 @@ class MainActivityUiTest {
 
         assertTrue("Top HUD must clear status bar + cutout", activity.testTopBar().paddingTop >= 96)
         assertTrue("Bottom nav must clear gesture bar", activity.testBottomNav().paddingBottom >= 48)
-        assertTrue("Toast host must clear status bar + cutout", activity.testToastHost().paddingTop >= 96)
+        val toastLp = activity.testToastHost().layoutParams as FrameLayout.LayoutParams
+        assertEquals("Toast host must anchor to BOTTOM above bottom nav (never cover Top HUD)", Gravity.BOTTOM, toastLp.gravity)
+        assertTrue(
+            "Toast host must clear gesture bar + bottom nav",
+            activity.testToastHost().paddingBottom >= 48 + (52 * activity.resources.displayMetrics.density).toInt()
+        )
 
         // Render and measure all 6 locations at 320dp + 200% font scale
         for (loc in LocationId.entries) {
@@ -419,5 +430,111 @@ class MainActivityUiTest {
             tab!!.performClick()
             layoutAtDp(activity, 320, 640)
         }
+    }
+
+    @Test
+    fun marketSellPartialRowButtonsAreNeverCrushedAndMapUsesPixelStaminaIcon() {
+        val activity = launchWithLang(AppLang.ID)
+        findTextView(activity.testModalBackdrop()) { it.contains("Lewati") }?.performClick()
+
+        // Regression test for Screenshot 3: 1 sellable item in a 3-column Market Sell row MUST NOT collapse to 1px!
+        activity.testApplyGameState(
+            GameState(
+                day = 1,
+                minuteOfDay = 5 * 60 + 35,
+                location = LocationId.MARKET,
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard"),
+                pack = mapOf(ItemId.LUMBER to 2)
+            )
+        )
+        val jualTab = findTextView(activity.testWindowRoot()) { it == "Jual" }
+        assertNotNull("Expected Jual tab at Bell's Market", jualTab)
+        jualTab!!.performClick()
+        layoutAtDp(activity, 360, 780)
+
+        val sellLabel = findTextView(activity.testWindowRoot()) { it.contains("Kayu ×2") }
+        assertNotNull("Expected Kayu ×2 sell button in Market Sell tab", sellLabel)
+        val sellTile = sellLabel!!.parent as View
+        val minTilePx = (64f * activity.resources.displayMetrics.density).toInt()
+        assertTrue(
+            "Partial-row Market Sell tile must keep full clickable height (>=64dp), was ${sellTile.height}px",
+            sellTile.height >= minTilePx
+        )
+
+        // Also test 2 sellable items in a 3-column row
+        activity.testApplyGameState(
+            activity.testGameState().copy(pack = mapOf(ItemId.LUMBER to 2, ItemId.FISH to 1))
+        )
+        layoutAtDp(activity, 360, 780)
+        val fishTile = findTextView(activity.testWindowRoot()) { it.contains("Ikan ×1") }!!.parent as View
+        assertTrue(
+            "2-item Market Sell tile must keep full clickable height (>=64dp), was ${fishTile.height}px",
+            fishTile.height >= minTilePx
+        )
+
+        // Regression test for Screenshot 1: Map preview uses pixel stamina icon (ImageSpan) instead of "Stam" text
+        val mapTab = findByContentDesc(activity.testBottomNav()) { it.startsWith("Peta") }!!
+        mapTab.performClick()
+        layoutAtDp(activity, 360, 780)
+        val allMapTexts = collectViews(activity.testWindowRoot()).filterIsInstance<TextView>()
+        assertTrue(
+            "Map screen should not display raw 'Stam' word",
+            allMapTexts.none { it.text?.toString().orEmpty().contains(" Stam", ignoreCase = true) }
+        )
+        val spanCount = allMapTexts.sumOf { tv ->
+            val sp = tv.text as? Spanned
+            sp?.getSpans(0, sp.length, ImageSpan::class.java)?.size ?: 0
+        }
+        assertTrue("Expected crisp pixel stamina ImageSpans on Map screen, got $spanCount", spanCount >= 2)
+    }
+
+    @Test
+    fun secretAdminBookUnlocksAfterSevenClockTapsAndLivePassiveClockAdvances() {
+        val activity = launchWithLang(AppLang.EN)
+        findTextView(activity.testModalBackdrop()) { it.contains("Skip") }?.performClick()
+
+        activity.testApplyGameState(
+            GameState(
+                day = 1,
+                minuteOfDay = 8 * 60,
+                location = LocationId.GARAGE,
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard")
+            )
+        )
+
+        // No visible Admin label on normal player screen
+        assertNull(findTextView(activity.testWindowRoot()) { it.contains("Admin Book", ignoreCase = true) })
+
+        // Tap clock pill 7 times -> unlocks secret Admin Compendium modal
+        val clockPill = findByContentDesc(activity.testTopBar()) { it == "Day and Time" }
+        assertNotNull("Expected Day and Time pill in top HUD", clockPill)
+        repeat(7) { clockPill!!.performClick() }
+
+        val modal = activity.testModalBackdrop()
+        assertEquals(View.VISIBLE, modal.visibility)
+        assertNotNull(findTextView(modal) { it.contains("Admin Book") })
+        assertNotNull(findTextView(modal) { it == "Items (21)" })
+        assertNotNull(findTextView(modal) { it == "Maps (6)" })
+        assertNotNull(findTextView(modal) { it == "NPCs (4)" })
+
+        // Spawn +$100 via Admin Book
+        val beforeCash = activity.testGameState().cash
+        findTextView(modal) { it == "+$100" }!!.performClick()
+        assertEquals(beforeCash + 100, activity.testGameState().cash)
+
+        // Close Admin Book -> verify live passive clock advances 1 game minute per 1,250 ms (30 min = 1 game day)
+        findTextView(modal) { it.contains("Close Admin Book") }!!.performClick()
+        assertEquals(View.GONE, modal.visibility)
+
+        val beforeMin = activity.testGameState().minuteOfDay
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(
+            MainActivity.PASSIVE_MINUTE_INTERVAL_MS * 3 + 50L,
+            TimeUnit.MILLISECONDS
+        )
+        assertEquals(
+            "Passive real-time clock must advance 3 game minutes after 3,750 ms",
+            beforeMin + 3,
+            activity.testGameState().minuteOfDay
+        )
     }
 }

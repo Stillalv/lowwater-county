@@ -8,6 +8,8 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
@@ -15,7 +17,10 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.SystemClock
+import android.text.Spannable
+import android.text.SpannableStringBuilder
 import android.text.TextUtils
+import android.text.style.ImageSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -235,9 +240,60 @@ class UiKit(
         }
     }
 
+    /**
+     * API 24-safe vertically centered ImageSpan so inline pixel icons align cleanly with text across all Android versions.
+     */
+    private class CenteredImageSpan(drawable: Drawable) : ImageSpan(drawable, ALIGN_BOTTOM) {
+        override fun draw(
+            canvas: Canvas,
+            text: CharSequence,
+            start: Int,
+            end: Int,
+            x: Float,
+            top: Int,
+            y: Int,
+            bottom: Int,
+            paint: Paint
+        ) {
+            val d = drawable
+            val fm = paint.fontMetricsInt
+            val transY = y + (fm.descent + fm.ascent) / 2 - d.bounds.height() / 2
+            canvas.save()
+            canvas.translate(x, transY.toFloat())
+            d.draw(canvas)
+            canvas.restore()
+        }
+    }
+
+    /**
+     * Replaces any '⚡' or "[STAM]" token with crisp nearest-neighbor pixel art ic_stamina_24.png.
+     * Pass tintColor = riverInk on amber highlight surfaces so the pixel bolt remains razor-sharp on yellow!
+     */
+    fun withStaminaIcons(raw: String, iconSizeDp: Int = 13, tintColor: Int? = null): CharSequence {
+        if (!raw.contains("⚡") && !raw.contains("[STAM]")) return raw
+        val bmp = assets.getBitmap("runtime/ui/ic_stamina_24.png") ?: return raw.replace("[STAM]", "⚡")
+        val normalized = raw.replace("[STAM]", "⚡")
+        val ssb = SpannableStringBuilder(normalized)
+        val px = dp(iconSizeDp).coerceAtLeast(1)
+        var idx = normalized.indexOf('⚡')
+        while (idx >= 0) {
+            val drawable = BitmapDrawable(context.resources, bmp).apply {
+                setFilterBitmap(false)
+                setAntiAlias(false)
+                if (tintColor != null) {
+                    colorFilter = PorterDuffColorFilter(tintColor, PorterDuff.Mode.SRC_IN)
+                }
+                setBounds(0, 0, px, px)
+            }
+            ssb.setSpan(CenteredImageSpan(drawable), idx, idx + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            idx = normalized.indexOf('⚡', idx + 1)
+        }
+        return ssb
+    }
+
     fun bodyText(text: String, color: Int = paper, bold: Boolean = false, sizeSp: Float = 14.5f): TextView =
         TextView(context).apply {
-            this.text = text
+            this.text = withStaminaIcons(text, iconSizeDp = (sizeSp - 1f).toInt().coerceIn(11, 16))
             setTextColor(color)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
             if (bold) setTypeface(null, Typeface.BOLD)
@@ -298,8 +354,9 @@ class UiKit(
     }
 
     fun primaryButton(label: String, enabled: Boolean = true, compact: Boolean = false, onClick: () -> Unit): Button {
+        val iconTint = if (enabled) riverInk else disabledText
         return Button(context).apply {
-            text = label
+            text = withStaminaIcons(label, iconSizeDp = if (compact) 13 else 14, tintColor = iconTint)
             background = pixelButtonDrawable(isPrimary = true, enabled = enabled)
             setTextColor(if (enabled) riverInk else disabledText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 13.5f else 14.5f)
@@ -320,8 +377,9 @@ class UiKit(
     }
 
     fun secondaryButton(label: String, enabled: Boolean = true, compact: Boolean = false, onClick: () -> Unit): Button {
+        val iconTint = if (enabled) null else disabledText
         return Button(context).apply {
-            text = label
+            text = withStaminaIcons(label, iconSizeDp = if (compact) 13 else 14, tintColor = iconTint)
             background = pixelButtonDrawable(isPrimary = false, enabled = enabled)
             setTextColor(if (enabled) paper else disabledText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 13f else 14f)
@@ -382,6 +440,11 @@ class UiKit(
             background = pixelButtonDrawable(isPrimary = highlight, enabled = enabled)
             setPadding(dp(10), dp(8), dp(10), dp(8))
 
+            val staminaTint = when {
+                !enabled -> disabledText
+                highlight -> riverInk
+                else -> null
+            }
             val header = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -392,7 +455,7 @@ class UiKit(
                     })
                 }
                 addView(TextView(context).apply {
-                    text = title
+                    text = withStaminaIcons(title, iconSizeDp = 13, tintColor = staminaTint)
                     setTextColor(titleColor)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                     setTypeface(null, Typeface.BOLD)
@@ -405,7 +468,7 @@ class UiKit(
 
             if (subtitle.isNotBlank()) {
                 addView(TextView(context).apply {
-                    text = subtitle
+                    text = withStaminaIcons(subtitle, iconSizeDp = 12, tintColor = staminaTint)
                     setTextColor(subColor)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                     maxLines = 2
@@ -469,8 +532,13 @@ class UiKit(
                     bottomMargin = dp(3)
                 }
             })
+            val staminaTint = when {
+                !enabled -> disabledText
+                highlight -> riverInk
+                else -> null
+            }
             addView(TextView(context).apply {
-                text = title
+                text = withStaminaIcons(title, iconSizeDp = 12, tintColor = staminaTint)
                 gravity = Gravity.CENTER
                 setTextColor(titleColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
@@ -484,7 +552,7 @@ class UiKit(
             })
             if (subtitle.isNotBlank()) {
                 addView(TextView(context).apply {
-                    text = subtitle
+                    text = withStaminaIcons(subtitle, iconSizeDp = 11, tintColor = staminaTint)
                     gravity = Gravity.CENTER
                     setTextColor(subColor)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
@@ -553,11 +621,14 @@ class UiKit(
 
     fun twoColumnRow(left: View, right: View?, bottomMarginDp: Int = 6): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
+        isBaselineAligned = false
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(bottomMarginDp) }
 
+        // IMPORTANT: Every child MUST share MATCH_PARENT height (never mix MATCH_PARENT with a 1px spacer!),
+        // otherwise Android LinearLayout(WRAP_CONTENT) sets allFillParent=false and crushes real buttons to 1px!
         left.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
             marginEnd = dp(4)
         }
@@ -570,7 +641,8 @@ class UiKit(
             addView(right)
         } else {
             addView(View(context).apply {
-                layoutParams = LinearLayout.LayoutParams(0, 1, 1f).apply {
+                visibility = View.INVISIBLE
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     marginStart = dp(4)
                 }
             })
@@ -579,20 +651,26 @@ class UiKit(
 
     fun threeColumnRow(views: List<View>, bottomMarginDp: Int = 6): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
+        isBaselineAligned = false
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(bottomMarginDp) }
 
+        if (views.isEmpty()) return@apply
         for (i in 0 until 3) {
-            val child = views.getOrNull(i) ?: View(context)
+            val isReal = i < views.size
+            val child = views.getOrNull(i) ?: View(context).apply { visibility = View.INVISIBLE }
             child.layoutParams = LinearLayout.LayoutParams(
                 0,
-                if (i < views.size) LinearLayout.LayoutParams.MATCH_PARENT else 1,
+                LinearLayout.LayoutParams.MATCH_PARENT,
                 1f
             ).apply {
                 if (i > 0) marginStart = dp(3)
                 if (i < 2) marginEnd = dp(3)
+            }
+            if (!isReal) {
+                child.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             addView(child)
         }
@@ -659,7 +737,7 @@ class UiKit(
             (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(7)
         })
         addView(TextView(context).apply {
-            this.text = text
+            this.text = withStaminaIcons(text, iconSizeDp = (textSizeSp - 1f).toInt().coerceIn(11, 16))
             setTextColor(color)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
             if (bold) setTypeface(null, Typeface.BOLD)

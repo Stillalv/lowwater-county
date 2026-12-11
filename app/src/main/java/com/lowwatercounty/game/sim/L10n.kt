@@ -180,7 +180,7 @@ object L10n {
         FacilityId.STASH_SHELVES -> "Tambah +40 kapasitas gudang garasi."
         FacilityId.FIELD_CART -> "Tambah +6 lb beban & +4 slot kotak tas permanen."
         FacilityId.CAMP_STOVE -> "Buka menu Masak (Sup Hangat, Ikan Asap, Perban)."
-        FacilityId.RAIN_BARREL -> "Tampung air hujan: siram otomatis & minum gratis (+15 Lapar, +10 Stam)."
+        FacilityId.RAIN_BARREL -> "Tampung air hujan: siram otomatis & minum gratis (+15 Lapar, +10⚡)."
         FacilityId.SOLAR_LAMP -> "Terangi garasi: tidur beri +3 charge Rested & +30 HP."
         FacilityId.COUNTY_FOOTBRIDGE -> "Buka jalan pintas permanen Market ↔ Rail Yard (15 mnt)."
         FacilityId.HYDRO_DAM -> "Nyalakan listrik seluruh lembah! Lampu bendungan hidup & waktu bangun garasi lebih cepat 5 menit."

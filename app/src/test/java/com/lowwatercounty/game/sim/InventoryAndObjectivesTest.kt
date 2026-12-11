@@ -421,4 +421,45 @@ class InventoryAndObjectivesTest {
         val rt = GameStateCodec.decode(GameStateCodec.encode(state))
         assertEquals(state, rt)
     }
+
+    @Test
+    fun passiveRealTimeClockFullDayAndAdminCompendiumHelpersWorkCleanly() {
+        // 1,440 game minutes * 1,250 ms = 1,800,000 ms = 30.0 real minutes per in-game day
+        assertEquals(30L * 60L * 1000L, GameClock.MINUTES_PER_DAY * 1250L)
+
+        var state = GameState(day = 1, minuteOfDay = 7 * 60, health = 100, hunger = 100)
+        for (tick in 1..GameClock.MINUTES_PER_DAY) {
+            state = GameEngine.advancePassiveMinute(state, tick)
+        }
+        assertEquals(2, state.day)
+        assertEquals(7 * 60, state.minuteOfDay)
+        assertEquals(100, state.health) // Passive time never kills player
+        assertEquals(52, state.hunger)  // 1440 / 30 = 48 gentle hunger drain over 24 in-game hours
+
+        // Admin helpers: grant items, toggle gear, cash, vitals, teleport, weather, time, trust, facility, event
+        state = GameEngine.adminGrantItem(state, ItemId.COPPER_WIRE, 3).also { assertTrue(it.success) }.state
+        assertEquals(3, state.pack[ItemId.COPPER_WIRE])
+        state = GameEngine.adminToggleTool(state, ItemId.LANTERN).also { assertTrue(it.success) }.state
+        assertTrue(ItemId.LANTERN in state.craftedTools)
+        state = GameEngine.adminAddCash(state, 100).also { assertTrue(it.success) }.state
+        assertEquals(125, state.cash)
+        state = GameEngine.adminRestoreVitals(state.copy(health = 20, stamina = 5, hunger = 10, bruised = true)).state
+        assertEquals(100, state.health)
+        assertEquals(60, state.stamina)
+        assertEquals(100, state.hunger)
+        assertFalse(state.bruised)
+        state = GameEngine.adminTeleport(state, LocationId.DAM).state
+        assertEquals(LocationId.DAM, state.location)
+        state = GameEngine.adminSetWeather(state, WeatherType.RAIN).state
+        assertEquals(WeatherType.RAIN, state.weather)
+        state = GameEngine.adminSetTimeOfDay(state, 20 * 60).state
+        assertEquals(20 * 60, state.minuteOfDay)
+        state = GameEngine.adminAdjustNpcTrust(state, NpcId.SILAS, 1).state
+        assertEquals(1, state.npcTrust[NpcId.SILAS])
+        state = GameEngine.adminUnlockFacility(state, FacilityId.COUNTY_FOOTBRIDGE).state
+        assertTrue(GameRules.isBridgeOpen(state))
+        state = GameEngine.adminJumpToEvent(state, EventId.LOW_WATER).state
+        assertEquals(LocationId.RAIL_YARD, state.location)
+        assertTrue(GameRules.isLowWaterOpen(state))
+    }
 }

@@ -514,7 +514,7 @@ enum class FacilityId(
         materials = mapOf(ItemId.LUMBER to 3, ItemId.SCRAP to 2),
         cashCost = 8,
         baseMinutes = 25,
-        effectSummary = "Collects rainwater on Rain days for free hydration (+15 Hunger, +10 Stam).",
+        effectSummary = "Collects rainwater on Rain days for free hydration (+15 Hunger, +10⚡).",
         propAsset = "runtime/facilities/prop_rain_barrel_64x48.png"
     ),
     SOLAR_LAMP(

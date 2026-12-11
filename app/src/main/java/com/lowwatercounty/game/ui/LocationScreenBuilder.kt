@@ -324,7 +324,7 @@ object LocationScreenBuilder {
             val safeText = "${L10n.t("Protected", "Aman")}:\n" + preview.protectedItems.joinToString("\n") { "• $it" }
             ui.showAccessibleConfirmDialog(
                 title = L10n.t("Confirm Rescue", "Konfirmasi Rescue"),
-                message = "${L10n.t("Wake at Mercer Garage tomorrow 7:00 AM (40 HP, 60 Stam).", "Bangun di Mercer Garage besok jam 7:00 pagi (40 HP, 60 Stam).")}\n\n$lostText\n\n$safeText",
+                message = "${L10n.t("Wake at Mercer Garage tomorrow 7:00 AM (40 HP, 60⚡).", "Bangun di Mercer Garage besok jam 7:00 pagi (40 HP, 60⚡).")}\n\n$lostText\n\n$safeText",
                 confirmLabel = L10n.t("Confirm Rescue", "Ya, Rescue"),
                 cancelLabel = L10n.t("Cancel", "Batal")
             ) { cb.onRescue() }
@@ -365,16 +365,16 @@ object LocationScreenBuilder {
                     val restTile = ui.actionTile(
                         iconAsset = "runtime/ui/ic_rested_24.png",
                         title = L10n.t("Rest · 30m", "Istirahat · 30m"),
-                        subtitle = L10n.t("+20 Stam · dry off", "+20 Stam · kering"),
+                        subtitle = L10n.t("+20⚡ · dry off", "+20⚡ · kering"),
                         onClick = cb.onRest
                     )
                     val sleepTile = ui.actionTile(
                         iconAsset = "runtime/ui/ic_sleep_24.png",
                         title = L10n.t("Sleep · 7 AM", "Tidur · 07:00"),
                         subtitle = if (FacilityId.SOLAR_LAMP in state.facilities) {
-                            L10n.t("Full Stam · +30HP · Rest×3", "Penuh · +30HP · Rest×3")
+                            L10n.t("Full⚡ · +30HP · Rest×3", "Penuh⚡ · +30HP · Rest×3")
                         } else {
-                            L10n.t("Full Stam · +20HP · Rest×2", "Penuh · +20HP · Rest×2")
+                            L10n.t("Full⚡ · +20HP · Rest×2", "Penuh⚡ · +20HP · Rest×2")
                         },
                         highlight = state.stamina <= 14 || state.health <= 60,
                         onClick = cb.onSleep
@@ -396,7 +396,7 @@ object LocationScreenBuilder {
                         ui.actionTile(
                             iconAsset = "runtime/ui/ic_water_can_24.png",
                             title = L10n.t("Rain Barrel", "Minum Air"),
-                            subtitle = L10n.t("+15 Hunger · +10 Stam", "+15 Lapar · +10 Stam"),
+                            subtitle = L10n.t("+15 Hunger · +10⚡", "+15 Lapar · +10⚡"),
                             highlight = true,
                             onClick = cb.onDrinkRainBarrel
                         )

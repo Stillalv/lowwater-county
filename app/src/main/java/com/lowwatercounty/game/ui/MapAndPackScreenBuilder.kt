@@ -124,7 +124,7 @@ object MapAndPackScreenBuilder {
                 val itinerary = plan.nodes.joinToString(" → ") { L10n.shortLocName(it) }
                 addView(ui.iconTextRow(selectedDest.pinAsset, "${L10n.locationName(selectedDest)} · $itinerary", ui.amber, bold = true))
                 val stamOk = state.stamina >= plan.totalStamina
-                val statsLine = "${plan.totalMinutes}m (${GameClock.formatTime12h(etaMod)}) · ${plan.totalStamina} ${L10n.t("Stam", "Stam")} (${L10n.t("have", "punya")} ${state.stamina})"
+                val statsLine = "${plan.totalMinutes}m (${GameClock.formatTime12h(etaMod)}) · ${plan.totalStamina}⚡ (${L10n.t("have", "punya")} ${state.stamina}⚡)"
                 addView(ui.smallText(statsLine, if (stamOk) ui.recovery else ui.alert, bold = true))
 
                 if (plan.alternateNote != null) {
@@ -145,7 +145,7 @@ object MapAndPackScreenBuilder {
                 val btnLabel = if (canWalk) {
                     L10n.t("Travel to ${L10n.shortLocName(selectedDest)} · ${plan.totalMinutes} min", "Jalan ke ${L10n.shortLocName(selectedDest)} · ${plan.totalMinutes} mnt")
                 } else if (!stamOk) {
-                    L10n.t("Need ${plan.totalStamina} stamina (have ${state.stamina})", "Butuh ${plan.totalStamina} stamina (punya ${state.stamina})")
+                    L10n.t("Need ${plan.totalStamina}⚡ (have ${state.stamina}⚡)", "Butuh ${plan.totalStamina}⚡ (punya ${state.stamina}⚡)")
                 } else {
                     L10n.t("Finish active encounter first", "Selesaikan encounter aktif dulu")
                 }
@@ -211,7 +211,7 @@ object MapAndPackScreenBuilder {
             }
             addView(top)
             addView(TextView(context).apply {
-                text = sub
+                text = ui.withStaminaIcons(sub, iconSizeDp = 11, tintColor = if (isSelected) ui.riverInk else null)
                 gravity = Gravity.CENTER
                 setTextColor(subColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
@@ -388,8 +388,8 @@ object MapAndPackScreenBuilder {
         }
 
         // Fixed square-tile height prevents ScrollView(fillViewport=true) from stretching single-row filtered grids!
-        val slotH = ui.dp(74)
-        root.addView(ui.panel(paddingH = 7, paddingV = 7, bottomMarginDp = 5).apply {
+        val slotH = ui.dp(78)
+        root.addView(ui.panel(paddingH = 9, paddingV = 9, bottomMarginDp = 6).apply {
             val cols = 4
             var idx = 0
             while (idx < slots.size) {
@@ -458,7 +458,7 @@ object MapAndPackScreenBuilder {
             isClickable = true
             isFocusable = true
             background = ui.pixelSlotDrawable(isEmpty = item == null, isSelected = isSelected, isQuest = slot.isQuestProtected)
-            setPadding(ui.dp(5), ui.dp(4), ui.dp(5), ui.dp(4))
+            setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(5))
             contentDescription = if (item == null) {
                 L10n.t("Empty slot", "Kotak kosong")
             } else {
@@ -543,37 +543,136 @@ object MapAndPackScreenBuilder {
         packUi: PackUiState,
         slot: PackSlot?,
         cb: PackCallbacks
-    ): View = ui.panel(paddingH = 10, paddingV = 8, bottomMarginDp = 5).apply {
+    ): View = ui.panel(paddingH = 14, paddingV = 12, bottomMarginDp = 6).apply {
         val item = slot?.item
         if (item == null) {
-            addView(ui.bodyText(L10n.t("Empty Slot — Tap any item box to inspect or use.", "Kotak Kosong — Ketuk kotak item untuk melihat info & aksi."), ui.recovery, sizeSp = 13f))
+            addView(
+                ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 10, paddingV = 10, bottomMarginDp = 0).apply {
+                    addView(
+                        ui.bodyText(
+                            L10n.t("Empty Slot — Tap any item box to inspect or use.", "Kotak Kosong — Ketuk kotak item untuk melihat info & aksi."),
+                            ui.recovery,
+                            sizeSp = 13f
+                        )
+                    )
+                }
+            )
             return@apply
         }
         val qty = slot.quantity
         val unitW = GameClock.formatWeightHalfLb(item.weightHalfLb)
         val stackW = GameClock.formatWeightHalfLb(slot.weightHalfLb)
 
+        // Header: Framed Pixel Icon Badge + Item Name + Crisp Stat Pills
         val head = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = ui.dp(4)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = ui.dp(8)
             }
-            addView(ui.pixelIcon(item.iconAsset, 32).apply {
-                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(8)
-            })
+
+            // 48x48dp framed item showcase box
+            val iconFrame = LinearLayout(context).apply {
+                gravity = Gravity.CENTER
+                background = ui.pixelSlotDrawable(isEmpty = false, isSelected = false, isQuest = slot.isQuestProtected)
+                setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
+                layoutParams = LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply {
+                    marginEnd = ui.dp(10)
+                }
+                addView(ui.pixelIcon(item.iconAsset, 32))
+            }
+            addView(iconFrame)
+
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                addView(ui.bodyText("${L10n.itemName(item)} (×$qty / ×${item.maxStack}/slot)", ui.amber, bold = true, sizeSp = 14.5f))
-                val sellTag = item.sellPrice?.let { " · $$it/ea" } ?: ""
-                addView(ui.smallText("$stackW lb ($unitW lb/ea)$sellTag", ui.recovery))
+                addView(TextView(context).apply {
+                    text = "${L10n.itemName(item)} (×$qty)"
+                    setTextColor(ui.amber)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                    setTypeface(null, Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = ui.dp(4) }
+                })
+
+                // Horizontal scrollable stat chips (stack cap, weight, price, heal/food stats)
+                val pillScroll = HorizontalScrollView(context).apply {
+                    isHorizontalScrollBarEnabled = false
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                }
+                val pillRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+
+                    fun addChip(label: String, textColor: Int, stroke: Int = ui.borderDim) {
+                        addView(TextView(context).apply {
+                            text = ui.withStaminaIcons(label, iconSizeDp = 11)
+                            setTextColor(textColor)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                            setTypeface(null, Typeface.BOLD)
+                            maxLines = 1
+                            background = ui.roundedBox(ui.deepSlot, stroke, radiusDp = 6, strokeWidthDp = 1)
+                            setPadding(ui.dp(6), ui.dp(2), ui.dp(6), ui.dp(2))
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT
+                            ).apply { marginEnd = ui.dp(4) }
+                        })
+                    }
+
+                    addChip("×$qty / ×${item.maxStack}/slot", ui.paper)
+                    addChip(if (qty > 1) "$stackW lb ($unitW/ea)" else "$stackW lb", ui.recovery)
+                    item.sellPrice?.let { price -> addChip("$$price/ea", ui.amber, ui.amber) }
+                    if (item.hungerRestore > 0) addChip("+${item.hungerRestore}% ${L10n.t("Food", "Lapar")}", ui.recovery)
+                    if (item.staminaRestore > 0) addChip("+${item.staminaRestore}⚡", ui.amber)
+                    if (item.healthRestore > 0) addChip("+${item.healthRestore} HP", ui.recovery)
+                }
+                pillScroll.addView(pillRow)
+                addView(pillScroll)
             })
         }
         addView(head)
 
-        addView(ui.smallText(L10n.itemDescription(item), ui.paper))
-        addView(ui.smallText("${L10n.t("Where", "Sumber")}: ${L10n.itemSource(item)}", ui.moss))
+        // Inset Description & Source Details Card (crisp contrast + neat divider!)
+        addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 10, paddingV = 8, bottomMarginDp = 8).apply {
+            addView(TextView(context).apply {
+                text = ui.withStaminaIcons(L10n.itemDescription(item), iconSizeDp = 12)
+                setTextColor(ui.paper)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setLineSpacing(ui.dp(2).toFloat(), 1.05f)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = ui.dp(6) }
+            })
+            addView(View(context).apply {
+                setBackgroundColor(ui.borderDim)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    1
+                ).apply { bottomMargin = ui.dp(6) }
+            })
+            addView(TextView(context).apply {
+                text = "${L10n.t("Where", "Sumber")}: ${L10n.itemSource(item)}"
+                setTextColor(ui.recovery)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setLineSpacing(ui.dp(1).toFloat(), 1.05f)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            })
+        })
 
         // Action Buttons for selected item
         val actions = mutableListOf<View>()
@@ -635,10 +734,15 @@ object MapAndPackScreenBuilder {
         var i = 0
         while (i < actions.size) {
             if (i + 1 < actions.size) {
-                addView(ui.twoColumnRow(actions[i], actions[i + 1], bottomMarginDp = 4))
+                addView(ui.twoColumnRow(actions[i], actions[i + 1], bottomMarginDp = if (i + 2 < actions.size) 5 else 0))
                 i += 2
             } else {
-                addView(actions[i])
+                val btn = actions[i]
+                (btn.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                    topMargin = ui.dp(2)
+                    bottomMargin = 0
+                }
+                addView(btn)
                 i += 1
             }
         }
