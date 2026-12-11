@@ -34,6 +34,14 @@ class UserPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_AMBIENT, true)
         set(value) = prefs.edit().putBoolean(KEY_AMBIENT, value).apply()
 
+    var musicEnabled: Boolean
+        get() = prefs.getBoolean(KEY_MUSIC, true)
+        set(value) = prefs.edit().putBoolean(KEY_MUSIC, value).apply()
+
+    var lastPlayedSlot: Int
+        get() = prefs.getInt(KEY_LAST_SLOT, 1).coerceIn(1, 3)
+        set(value) = prefs.edit().putInt(KEY_LAST_SLOT, value.coerceIn(1, 3)).apply()
+
     var perfLoggingEnabled: Boolean
         get() = prefs.getBoolean(KEY_PERF_LOG, false)
         set(value) = prefs.edit().putBoolean(KEY_PERF_LOG, value).apply()
@@ -69,6 +77,8 @@ class UserPrefs(context: Context) {
         private const val KEY_REDUCE_MOTION = "reduce_motion"
         private const val KEY_SFX = "sfx_enabled"
         private const val KEY_AMBIENT = "ambient_enabled"
+        private const val KEY_MUSIC = "music_enabled"
+        private const val KEY_LAST_SLOT = "last_played_slot"
         private const val KEY_PERF_LOG = "perf_logging_enabled"
         private const val KEY_RETRY_AFTER = "rate_limit_retry_after_ms"
         private const val KEY_PENDING_VER = "pending_install_version_code"

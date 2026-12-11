@@ -28,6 +28,7 @@ object SettingsScreenBuilder {
         val onLanguageChanged: (AppLang) -> Unit,
         val onPrefsChanged: () -> Unit,
         val onExportPerfLog: () -> Unit,
+        val onExitToTitle: (() -> Unit)? = null,
         val onSecretVersionTap: () -> Unit = {}
     )
 
@@ -224,11 +225,15 @@ object SettingsScreenBuilder {
                 prefs.quickMinigames = it
                 cb.onPrefsChanged()
             })
+            addView(toggleRow(context, ui, L10n.t("Soundtrack (Music)", "Musik latar (Soundtrack)"), L10n.t("Title screen & valley acoustic BGM.", "Soundtrack menu utama & eksplorasi lembah."), prefs.musicEnabled) {
+                prefs.musicEnabled = it
+                cb.onPrefsChanged()
+            })
             addView(toggleRow(context, ui, L10n.t("Sound effects", "Efek suara (SFX)"), L10n.t("Button, radio, build & loot cues.", "Suara tombol, radio, bangun & loot."), prefs.sfxEnabled) {
                 prefs.sfxEnabled = it
                 cb.onPrefsChanged()
             })
-            addView(toggleRow(context, ui, L10n.t("Ambient sound", "Suara latar"), L10n.t("Location ambience loops.", "Suara suasana tiap lokasi."), prefs.ambientEnabled) {
+            addView(toggleRow(context, ui, L10n.t("Ambient sound", "Suara alam"), L10n.t("Location ambience loops.", "Suara suasana tiap lokasi."), prefs.ambientEnabled) {
                 prefs.ambientEnabled = it
                 cb.onPrefsChanged()
             })
@@ -241,7 +246,19 @@ object SettingsScreenBuilder {
             }
         })
 
-        root.addView(ui.secondaryButton(L10n.t("Close", "Tutup"), compact = true) { cb.onBack() })
+        if (cb.onExitToTitle != null) {
+            root.addView(
+                ui.twoColumnRow(
+                    ui.secondaryButton(L10n.t("Save & Title Menu", "Ke Menu Utama"), compact = true) {
+                        cb.onExitToTitle.invoke()
+                    },
+                    ui.primaryButton(L10n.t("Close", "Tutup"), compact = true) { cb.onBack() },
+                    bottomMarginDp = 0
+                )
+            )
+        } else {
+            root.addView(ui.secondaryButton(L10n.t("Close", "Tutup"), compact = true) { cb.onBack() })
+        }
         return root
     }
 

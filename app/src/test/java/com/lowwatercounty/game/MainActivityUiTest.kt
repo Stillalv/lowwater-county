@@ -112,6 +112,16 @@ class MainActivityUiTest {
     @Test
     fun tutorialWalkthroughCompletesSupportsLanguageToggleAndPersistsSeenFlag() {
         val activity = launchWithLang(AppLang.ID)
+        assertEquals("TITLE", activity.testAppModeName())
+
+        // Enter New Game from Title Screen -> Loading Screen -> Gameplay with Tutorial modal
+        val newGameBtn = findByContentDesc(activity.testTitleHost()) { it == "New Game" }
+        assertNotNull("Expected New Game button on fresh Title Screen", newGameBtn)
+        newGameBtn!!.performClick()
+        assertEquals("LOADING", activity.testAppModeName())
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(1400L, TimeUnit.MILLISECONDS)
+        assertEquals("PLAYING", activity.testAppModeName())
+
         val modal = activity.testModalBackdrop()
         assertEquals(View.VISIBLE, modal.visibility)
         assertNotNull(findTextView(modal) { it.contains("Panduan") && it.contains("1/4") })
@@ -685,5 +695,115 @@ class MainActivityUiTest {
         (snareLabel!!.parent?.parent as? View)?.performClick() ?: snareLabel.performClick()
         val woodsToast = collectViews(activity.testToastHost()).filterIsInstance<TextView>().joinToString(" ") { it.text?.toString().orEmpty() }
         assertTrue("Expected missing Wire Snare Blueprint toast, got: $woodsToast", woodsToast.contains("Jerat Kawat", ignoreCase = true) && woodsToast.contains("Blueprint", ignoreCase = true))
+    }
+
+    @Test
+    fun titleScreenLoadingScreenThreeSaveSlotsAndSoundtrackAssetsAllWorkEndToEnd() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val store = com.lowwatercounty.game.media.PixelAssetStore(ctx)
+
+        // 1. Verify all Title Screen, Loading Screen & Menu Icon bitmaps decode cleanly
+        for (path in listOf(
+            "runtime/title/title_bg_360x640.png",
+            "runtime/title/title_logo_320x120.png",
+            "runtime/title/loading_emblem_4f.png",
+            "runtime/ui/ic_play_24.png",
+            "runtime/ui/ic_save_slot_24.png",
+            "runtime/ui/ic_music_24.png"
+        )) {
+            assertNotNull("Missing Title/Loading PNG asset: $path", store.getBitmap(path))
+        }
+
+        // 2. Verify all 3 BGM soundtrack OGGs + sfx_game_start.ogg exist and are non-empty
+        for (track in com.lowwatercounty.game.sim.BgmTrack.entries) {
+            ctx.assets.open(track.asset).use { assertTrue("Empty BGM asset ${track.asset}", it.available() > 10_000) }
+        }
+        ctx.assets.open(com.lowwatercounty.game.sim.SfxCue.GAME_START.asset).use { assertTrue(it.available() > 1000) }
+
+        // 3. Verify BGM dynamic track selection (Day vs Night / Rain)
+        assertEquals(
+            com.lowwatercounty.game.sim.BgmTrack.VALLEY_DAY,
+            com.lowwatercounty.game.media.SoundController.bgmTrackForState(
+                GameState(minuteOfDay = 10 * 60, weather = com.lowwatercounty.game.sim.WeatherType.CLEAR)
+            )
+        )
+        assertEquals(
+            com.lowwatercounty.game.sim.BgmTrack.VALLEY_NIGHT,
+            com.lowwatercounty.game.media.SoundController.bgmTrackForState(
+                GameState(minuteOfDay = 19 * 60, weather = com.lowwatercounty.game.sim.WeatherType.CLEAR)
+            )
+        )
+        assertEquals(
+            com.lowwatercounty.game.sim.BgmTrack.VALLEY_NIGHT,
+            com.lowwatercounty.game.media.SoundController.bgmTrackForState(
+                GameState(minuteOfDay = 11 * 60, weather = com.lowwatercounty.game.sim.WeatherType.RAIN)
+            )
+        )
+
+        // 4. Cold launch starts on Title Screen with Logo, Music toggle, Language toggle & New Game
+        val activity = launchWithLang(AppLang.ID)
+        layoutAtDp(activity, 360, 780)
+        assertEquals("TITLE", activity.testAppModeName())
+        assertEquals(View.VISIBLE, activity.testTitleHost().visibility)
+        assertNotNull(findByContentDesc(activity.testTitleHost()) { it == "Lowwater County Logo" })
+
+        // Toggle Music OFF then back ON right on Title Screen
+        val musicBtn = findByContentDesc(activity.testTitleHost()) { it == "Toggle Music" }
+        assertNotNull(musicBtn)
+        musicBtn!!.performClick()
+        assertFalse(UserPrefs(ctx).musicEnabled)
+        findByContentDesc(activity.testTitleHost()) { it == "Toggle Music" }!!.performClick()
+        assertTrue(UserPrefs(ctx).musicEnabled)
+
+        // Start New Game in Slot #1 -> passes through Loading Screen (animated lantern) -> enters Gameplay
+        findByContentDesc(activity.testTitleHost()) { it == "New Game" }!!.performClick()
+        assertEquals("LOADING", activity.testAppModeName())
+        assertNotNull(findByContentDesc(activity.testTitleHost()) { it == "Loading Lantern Animation" })
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(1400L, TimeUnit.MILLISECONDS)
+        assertEquals("PLAYING", activity.testAppModeName())
+        assertEquals(1, activity.testActiveSlotId())
+
+        // Dismiss Tutorial, modify Slot #1 state (Day 5, $175), save & return to Title Menu via Settings
+        findTextView(activity.testModalBackdrop()) { it.contains("Lewati") }?.performClick()
+        val slot1State = activity.testGameState().copy(day = 5, cash = 175, flags = setOf("tutorial.guide_seen", "tutorial.radio_heard"))
+        activity.testApplyGameState(slot1State)
+        val settingsBtn = findByContentDesc(activity.testTopBar()) { it.contains("Settings", ignoreCase = true) || it.contains("Pengaturan", ignoreCase = true) }
+        assertNotNull("Expected Settings button in top bar", settingsBtn)
+        settingsBtn!!.performClick()
+        val exitTitleBtn = findTextView(activity.testModalBackdrop()) { it == "Ke Menu Utama" }
+        assertNotNull("Expected 'Ke Menu Utama' button inside in-game Settings", exitTitleBtn)
+        exitTitleBtn!!.performClick()
+
+        // Back on Title Screen: Continue button displays Slot #1 progress (Hari 5, $175)
+        assertEquals("TITLE", activity.testAppModeName())
+        assertNotNull(findTextView(activity.testTitleHost()) { it.contains("Lanjutkan") && it.contains("Slot #1") })
+        assertNotNull(findTextView(activity.testTitleHost()) { it.contains("Hari 5") && it.contains("$175") })
+
+        // Create a second independent save in Slot #2 via New Game 3-Slot Picker!
+        findByContentDesc(activity.testTitleHost()) { it == "New Game" }!!.performClick()
+        val slot2StartBtn = findTextView(activity.testModalBackdrop()) { it == "Mulai Baru di Slot #2" }
+        assertNotNull("Expected 'Mulai Baru di Slot #2' in New Game 3-slot modal", slot2StartBtn)
+        slot2StartBtn!!.performClick()
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(1400L, TimeUnit.MILLISECONDS)
+        assertEquals("PLAYING", activity.testAppModeName())
+        assertEquals(2, activity.testActiveSlotId())
+        assertEquals(1, activity.testGameState().day)
+        assertEquals(25, activity.testGameState().cash)
+
+        // Exit to Title -> open Load Game -> switch back to Slot #1 and verify Day 5 / $175 is completely intact!
+        findTextView(activity.testModalBackdrop()) { it.contains("Lewati") }?.performClick()
+        findByContentDesc(activity.testTopBar()) { it.contains("Settings", ignoreCase = true) || it.contains("Pengaturan", ignoreCase = true) }!!.performClick()
+        findTextView(activity.testModalBackdrop()) { it == "Ke Menu Utama" }!!.performClick()
+        assertEquals("TITLE", activity.testAppModeName())
+
+        findByContentDesc(activity.testTitleHost()) { it == "Load Game" }!!.performClick()
+        val loadSlot1Btn = findTextView(activity.testModalBackdrop()) { it == "Muat Slot #1" }
+        assertNotNull("Expected 'Muat Slot #1' inside Load Game modal", loadSlot1Btn)
+        loadSlot1Btn!!.performClick()
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(1400L, TimeUnit.MILLISECONDS)
+        assertEquals("PLAYING", activity.testAppModeName())
+        assertEquals(1, activity.testActiveSlotId())
+        assertEquals(5, activity.testGameState().day)
+        assertEquals(175, activity.testGameState().cash)
     }
 }

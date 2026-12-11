@@ -52,8 +52,10 @@ import com.lowwatercounty.game.ui.LocationScreenBuilder
 import com.lowwatercounty.game.ui.MapAndPackScreenBuilder
 import com.lowwatercounty.game.ui.MinigameOverlayBuilder
 import com.lowwatercounty.game.ui.PackUiState
+import com.lowwatercounty.game.ui.SaveSlotModalMode
 import com.lowwatercounty.game.ui.SceneCanvasView
 import com.lowwatercounty.game.ui.SettingsScreenBuilder
+import com.lowwatercounty.game.ui.TitleAndLoadingScreenBuilder
 import com.lowwatercounty.game.ui.UiKit
 import com.lowwatercounty.game.updater.GitHubApkUpdater
 import com.lowwatercounty.game.updater.UpdateUiState
@@ -65,10 +67,13 @@ class MainActivity : AppCompatActivity() {
         internal const val PASSIVE_MINUTE_INTERVAL_MS = 1250L
     }
 
+    private enum class AppMode { TITLE, LOADING, PLAYING }
+
     private enum class MainTab { AREA, MAP, PACK, HERO }
 
     private sealed class OverlayScreen {
         data object None : OverlayScreen()
+        data class SaveSlots(val mode: SaveSlotModalMode) : OverlayScreen()
         data class Tutorial(val step: Int = 0) : OverlayScreen()
         data class QuickHint(val refIdx: Int = 0) : OverlayScreen()
         data class Dialogue(val npc: NpcId) : OverlayScreen()
@@ -84,6 +89,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sound: SoundController
     private lateinit var ui: UiKit
     private lateinit var updater: GitHubApkUpdater
+
+    private var appMode: AppMode = AppMode.TITLE
+    private var activeSlotId: Int = 1
+    private var loadingToken: Int = 0
+    private var loadingTipCounter: Int = 0
 
     private var gameState: GameState = GameState()
     private var migrationError: SaveLoadResult.MigrationFailed? = null
@@ -131,6 +141,7 @@ class MainActivity : AppCompatActivity() {
     // Persistent layered shell views
     private lateinit var windowRoot: FrameLayout
     private lateinit var mainShell: LinearLayout
+    private lateinit var titleAndLoadingHost: FrameLayout
     private lateinit var topBarContainer: LinearLayout
     private lateinit var bodyHost: FrameLayout
     private lateinit var contentScroll: ScrollView
@@ -170,20 +181,20 @@ class MainActivity : AppCompatActivity() {
         }
         updater = GitHubApkUpdater(this, prefs) { newState ->
             updateUiState = newState
-            renderTopBar()
+            if (appMode == AppMode.TITLE) {
+                renderTitleScreen()
+            } else if (appMode == AppMode.PLAYING) {
+                renderTopBar()
+            }
             if (currentOverlay is OverlayScreen.Settings) {
                 renderModalOverlay()
             }
         }
 
+        activeSlotId = prefs.lastPlayedSlot
+        appMode = AppMode.TITLE
         buildShellLayout()
-        loadInitialSave()
         setupBackNavigation()
-
-        // Auto-show Quick-Start Tutorial once for players who haven't seen the walkthrough yet
-        if (migrationError == null && "tutorial.guide_seen" !in gameState.flags) {
-            currentOverlay = OverlayScreen.Tutorial(step = 0)
-        }
 
         val coldStartMs = SystemClock.elapsedRealtime() - launchStartMs
         saveRepo.recordPerfSample("cold_start_ms=$coldStartMs")
@@ -191,16 +202,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isModalVisible(): Boolean =
-        (migrationError == null && (gameState.pendingShareDecision || gameState.pendingConflict != null)) ||
+        (appMode == AppMode.PLAYING && migrationError == null && (gameState.pendingShareDecision || gameState.pendingConflict != null)) ||
             currentOverlay !is OverlayScreen.None
 
     override fun onResume() {
         super.onResume()
         isActivityResumed = true
-        persistentSceneView.setPaused(currentTab != MainTab.AREA || isModalVisible())
+        persistentSceneView.setPaused(appMode != AppMode.PLAYING || currentTab != MainTab.AREA || isModalVisible())
         updater.onActivityResumed(this)
-        if (migrationError == null) {
-            sound.onResume(gameState.location)
+        when (appMode) {
+            AppMode.TITLE -> sound.onResumeTitle()
+            AppMode.LOADING -> sound.onPause()
+            AppMode.PLAYING -> if (migrationError == null) sound.onResumeGameplay(gameState)
         }
         syncPassiveClockLoop()
     }
@@ -209,8 +222,8 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         isActivityResumed = false
         mainHandler.removeCallbacks(passiveClockTick)
-        if (migrationError == null && passiveTicksSinceSave > 0) {
-            saveRepo.commitState(gameState, "passive_clock_pause")
+        if (appMode == AppMode.PLAYING && migrationError == null && passiveTicksSinceSave > 0) {
+            saveRepo.commitState(gameState, "passive_clock_pause", activeSlotId)
             passiveTicksSinceSave = 0
         }
         persistentSceneView.setPaused(true)
@@ -226,8 +239,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        mainHandler.removeCallbacks(autoDismissToast)
-        mainHandler.removeCallbacks(passiveClockTick)
+        loadingToken++
+        mainHandler.removeCallbacksAndMessages(null)
         updater.destroy()
         sound.release()
         saveRepo.close()
@@ -236,6 +249,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun shouldRunPassiveClock(): Boolean =
         isActivityResumed &&
+            appMode == AppMode.PLAYING &&
             migrationError == null &&
             !isModalVisible() &&
             !clockPausedByAdmin &&
@@ -266,8 +280,11 @@ class MainActivity : AppCompatActivity() {
         gameState = next
         passiveTicksSinceSave++
         if (passiveTicksSinceSave >= 5) {
-            saveRepo.commitState(gameState, "passive_clock")
+            saveRepo.commitState(gameState, "passive_clock", activeSlotId)
             passiveTicksSinceSave = 0
+        }
+        if (SoundController.bgmTrackForState(next) != SoundController.bgmTrackForState(prev)) {
+            sound.syncAudio(isInTitleOrLoading = false, state = next)
         }
 
         val structuralChange =
@@ -387,7 +404,16 @@ class MainActivity : AppCompatActivity() {
         mainShell.addView(bodyHost)
         mainShell.addView(bottomNavContainer)
 
-        // Full-screen dimmed modal backdrop for Dialogue, Tutorial, Smart Hints, Loot, Conflicts & Settings
+        titleAndLoadingHost = FrameLayout(this).apply {
+            setBackgroundColor(ui.riverInk)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            visibility = View.GONE
+        }
+
+        // Full-screen dimmed modal backdrop for Save Slots, Dialogue, Tutorial, Smart Hints, Loot, Conflicts & Settings
         modalBackdrop = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#CC0E1720"))
             visibility = View.GONE
@@ -400,6 +426,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         windowRoot.addView(mainShell)
+        windowRoot.addView(titleAndLoadingHost)
         windowRoot.addView(modalBackdrop)
         // Toast sits ABOVE modalBackdrop so Loot, Conflict, Dialogue & Settings feedback is NEVER hidden behind a dialog!
         windowRoot.addView(toastHost)
@@ -447,20 +474,195 @@ class MainActivity : AppCompatActivity() {
             insetRightPx + ui.dp(10),
             insetBottomPx + ui.dp(60)
         )
+        if (appMode == AppMode.TITLE) {
+            renderTitleScreen()
+        }
     }
 
-    private fun loadInitialSave() {
-        when (val res = saveRepo.loadState()) {
+    private fun loadSlotState(slotId: Int, createFresh: Boolean) {
+        activeSlotId = slotId.coerceIn(1, SaveRepository.MAX_SLOTS)
+        prefs.lastPlayedSlot = activeSlotId
+        if (createFresh) {
+            migrationError = null
+            gameState = saveRepo.createNewGame(activeSlotId, skipTutorial = false)
+            selectedMapDest = LocationId.RAIL_YARD
+            currentTab = MainTab.AREA
+            areaUiState = LocationScreenBuilder.AreaUiState()
+            packUiState = PackUiState()
+            activeHint = null
+            checkPostUpdateReleaseNotes()
+            return
+        }
+        when (val res = saveRepo.loadState(activeSlotId)) {
             is SaveLoadResult.Loaded -> {
                 migrationError = null
                 gameState = res.state
                 selectedMapDest = if (gameState.location == LocationId.RAIL_YARD) LocationId.GARAGE else LocationId.RAIL_YARD
+                currentTab = MainTab.AREA
+                areaUiState = LocationScreenBuilder.AreaUiState()
+                packUiState = PackUiState()
+                activeHint = null
                 checkPostUpdateReleaseNotes()
             }
             is SaveLoadResult.MigrationFailed -> {
                 migrationError = res
             }
         }
+    }
+
+    private fun beginEnterSlot(slotId: Int, createFresh: Boolean) {
+        val token = ++loadingToken
+        currentOverlay = OverlayScreen.None
+        mainHandler.removeCallbacks(passiveClockTick)
+        sound.playSfx(SfxCue.GAME_START)
+
+        loadSlotState(slotId, createFresh)
+        appMode = AppMode.LOADING
+        sound.syncAudio(isInTitleOrLoading = true, state = gameState, isLoading = true)
+
+        mainShell.visibility = View.GONE
+        titleAndLoadingHost.visibility = View.VISIBLE
+        titleAndLoadingHost.removeAllViews()
+        renderModalOverlay()
+        renderFloatingToast()
+
+        val handle = TitleAndLoadingScreenBuilder.buildLoadingScreen(
+            context = this,
+            ui = ui,
+            assets = assetsStore,
+            destination = gameState.location,
+            day = gameState.day,
+            minuteOfDay = gameState.minuteOfDay,
+            slotId = activeSlotId,
+            isNewGame = createFresh,
+            reduceMotion = prefs.reduceMotion,
+            tipIndex = loadingTipCounter++
+        )
+        titleAndLoadingHost.addView(handle.root)
+
+        val step1Ms = if (prefs.reduceMotion) 80L else 180L
+        val step2Ms = if (prefs.reduceMotion) 200L else 520L
+        val step3Ms = if (prefs.reduceMotion) 320L else 900L
+        val doneMs = if (prefs.reduceMotion) 420L else 1200L
+
+        mainHandler.postDelayed({
+            if (token != loadingToken || isFinishing || isDestroyed) return@postDelayed
+            assetsStore.getBitmap(gameState.location.sceneAsset)
+            assetsStore.getBitmap("runtime/map/county_terrain_v2_320.png")
+            handle.updateProgress(
+                42,
+                L10n.t("Warming valley scenery & weather…", "Memuat pemandangan & cuaca lembah…")
+            )
+        }, step1Ms)
+
+        mainHandler.postDelayed({
+            if (token != loadingToken || isFinishing || isDestroyed) return@postDelayed
+            for (layer in assetsStore.garageLayers) {
+                assetsStore.getBitmap(layer.assetPath)
+            }
+            handle.updateProgress(
+                78,
+                L10n.t("Packing tools & valley map…", "Menyiapkan tas, alat & peta…")
+            )
+        }, step2Ms)
+
+        mainHandler.postDelayed({
+            if (token != loadingToken || isFinishing || isDestroyed) return@postDelayed
+            handle.updateProgress(
+                100,
+                L10n.t("Welcome back to Lowwater County!", "Selamat datang di Lowwater County!")
+            )
+        }, step3Ms)
+
+        mainHandler.postDelayed({
+            if (token != loadingToken || isFinishing || isDestroyed) return@postDelayed
+            finishLoadingIntoGameplay()
+        }, doneMs)
+    }
+
+    private fun finishLoadingIntoGameplay() {
+        appMode = AppMode.PLAYING
+        if (migrationError == null && "tutorial.guide_seen" !in gameState.flags) {
+            currentOverlay = OverlayScreen.Tutorial(step = 0)
+        } else {
+            currentOverlay = OverlayScreen.None
+        }
+        sound.syncAudio(isInTitleOrLoading = false, state = gameState, isLoading = false)
+        renderScreen(preserveScroll = false)
+    }
+
+    private fun exitToTitleMenu() {
+        loadingToken++
+        if (appMode == AppMode.PLAYING && migrationError == null) {
+            saveRepo.commitState(gameState, "exit_to_title", activeSlotId)
+            passiveTicksSinceSave = 0
+        }
+        currentOverlay = OverlayScreen.None
+        appMode = AppMode.TITLE
+        persistentSceneView.setPaused(true)
+        syncPassiveClockLoop()
+        sound.syncAudio(isInTitleOrLoading = true, state = gameState, isLoading = false)
+        renderScreen(preserveScroll = false)
+    }
+
+    private fun renderTitleScreen() {
+        titleAndLoadingHost.removeAllViews()
+        val slots = saveRepo.listSaveSlots()
+        val continueSlot = saveRepo.findMostRecentSlot(prefs.lastPlayedSlot)
+        val updateAvail = updateUiState is UpdateUiState.Available || updateUiState is UpdateUiState.ReadyToInstall
+        titleAndLoadingHost.addView(
+            TitleAndLoadingScreenBuilder.buildTitleScreen(
+                context = this,
+                ui = ui,
+                assets = assetsStore,
+                slots = slots,
+                continueSlot = continueSlot,
+                musicEnabled = prefs.musicEnabled,
+                reduceMotion = prefs.reduceMotion,
+                updateAvailable = updateAvail,
+                insetLeft = insetLeftPx,
+                insetTop = insetTopPx,
+                insetRight = insetRightPx,
+                insetBottom = insetBottomPx,
+                cb = TitleAndLoadingScreenBuilder.TitleCallbacks(
+                    onContinue = { slotId -> beginEnterSlot(slotId, createFresh = false) },
+                    onOpenLoadSlots = {
+                        sound.playSfx(SfxCue.UI_CONFIRM)
+                        currentOverlay = OverlayScreen.SaveSlots(SaveSlotModalMode.LOAD)
+                        updateModalOnly()
+                    },
+                    onOpenNewGameSlots = {
+                        sound.playSfx(SfxCue.UI_CONFIRM)
+                        currentOverlay = OverlayScreen.SaveSlots(SaveSlotModalMode.NEW_GAME)
+                        updateModalOnly()
+                    },
+                    onQuickStartNewGame = { slotId -> beginEnterSlot(slotId, createFresh = true) },
+                    onOpenSettings = {
+                        sound.playSfx(SfxCue.UI_CONFIRM)
+                        currentOverlay = OverlayScreen.Settings
+                        updateModalOnly()
+                    },
+                    onCheckUpdates = {
+                        sound.playSfx(SfxCue.UI_CONFIRM)
+                        currentOverlay = OverlayScreen.Settings
+                        updateModalOnly()
+                        updater.checkForUpdates()
+                    },
+                    onToggleMusic = {
+                        prefs.musicEnabled = !prefs.musicEnabled
+                        sound.playSfx(SfxCue.UI_CONFIRM)
+                        sound.syncAudio(isInTitleOrLoading = true, state = gameState, isLoading = false)
+                        renderTitleScreen()
+                    },
+                    onToggleLanguage = { nextLang ->
+                        prefs.language = nextLang
+                        L10n.lang = nextLang
+                        sound.playSfx(SfxCue.UI_CONFIRM)
+                        renderTitleScreen()
+                    }
+                )
+            )
+        )
     }
 
     private fun checkPostUpdateReleaseNotes() {
@@ -481,10 +683,10 @@ class MainActivity : AppCompatActivity() {
             )
             prefs.lastShownReleaseNotesVersionCode = currentVc
             gameState = GameEngine.markAppVersionSeen(gameState, currentVc)
-            saveRepo.commitState(gameState, "mark_version_$currentVc")
+            saveRepo.commitState(gameState, "mark_version_$currentVc", activeSlotId)
         } else if (lastSeen == 0) {
             gameState = GameEngine.markAppVersionSeen(gameState, currentVc)
-            saveRepo.commitState(gameState, "init_version_$currentVc")
+            saveRepo.commitState(gameState, "init_version_$currentVc", activeSlotId)
         }
     }
 
@@ -492,6 +694,16 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    appMode == AppMode.LOADING -> return
+                    appMode == AppMode.TITLE && currentOverlay !is OverlayScreen.None -> {
+                        sound.playSfx(SfxCue.UI_BACK)
+                        currentOverlay = OverlayScreen.None
+                        updateModalOnly()
+                    }
+                    appMode == AppMode.TITLE -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
                     gameState.pendingShareDecision || gameState.pendingConflict != null -> {
                         showToast(
                             L10n.t("Choose an option to finish this encounter.", "Pilih salah satu aksi untuk menyelesaikan encounter."),
@@ -525,7 +737,7 @@ class MainActivity : AppCompatActivity() {
         sound.playSfx(SfxCue.UI_CONFIRM)
         if ("tutorial.guide_seen" !in gameState.flags) {
             gameState = GameEngine.markTutorialGuideSeen(gameState)
-            saveRepo.commitState(gameState, "tutorial_guide_seen")
+            saveRepo.commitState(gameState, "tutorial_guide_seen", activeSlotId)
         }
         currentOverlay = OverlayScreen.None
         updateModalOnly()
@@ -533,8 +745,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateModalOnly() {
         renderModalOverlay()
-        renderBottomNav()
-        persistentSceneView.setPaused(currentTab != MainTab.AREA || isModalVisible())
+        if (appMode == AppMode.PLAYING) {
+            renderBottomNav()
+        }
+        persistentSceneView.setPaused(appMode != AppMode.PLAYING || currentTab != MainTab.AREA || isModalVisible())
         syncPassiveClockLoop()
     }
 
@@ -577,14 +791,18 @@ class MainActivity : AppCompatActivity() {
         var locChanged = false
         if (outcome.success) {
             val prevLoc = gameState.location
+            val prevBgm = SoundController.bgmTrackForState(gameState)
             gameState = outcome.state
-            saveRepo.commitState(gameState, tag)
+            saveRepo.commitState(gameState, tag, activeSlotId)
+            val bgmChanged = SoundController.bgmTrackForState(gameState) != prevBgm
             if (prevLoc != gameState.location) {
                 locChanged = true
-                sound.updateAmbient(gameState.location)
+                sound.syncAudio(isInTitleOrLoading = false, state = gameState)
                 if (selectedMapDest == gameState.location) {
                     selectedMapDest = if (gameState.location == LocationId.GARAGE) LocationId.RAIL_YARD else LocationId.GARAGE
                 }
+            } else if (bgmChanged) {
+                sound.syncAudio(isInTitleOrLoading = false, state = gameState)
             }
         }
         sound.playSfx(outcome.sfxCue)
@@ -625,6 +843,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderScreen(preserveScroll: Boolean) {
+        if (appMode == AppMode.TITLE) {
+            mainShell.visibility = View.GONE
+            titleAndLoadingHost.visibility = View.VISIBLE
+            renderTitleScreen()
+            renderFloatingToast()
+            renderModalOverlay()
+            persistentSceneView.setPaused(true)
+            syncPassiveClockLoop()
+            return
+        }
+        if (appMode == AppMode.LOADING) {
+            mainShell.visibility = View.GONE
+            titleAndLoadingHost.visibility = View.VISIBLE
+            renderFloatingToast()
+            renderModalOverlay()
+            persistentSceneView.setPaused(true)
+            syncPassiveClockLoop()
+            return
+        }
+
+        mainShell.visibility = View.VISIBLE
+        titleAndLoadingHost.visibility = View.GONE
+        titleAndLoadingHost.removeAllViews()
+
         val prevScrollY = if (preserveScroll) contentScroll.scrollY else 0
 
         renderTopBar()
@@ -1122,8 +1364,11 @@ class MainActivity : AppCompatActivity() {
                     addView(ui.bodyText("${L10n.t("Backup preserved at", "Backup tersimpan di")}:\n${err.backupPath}", ui.recovery))
                 }
                 addView(ui.primaryButton(L10n.t("Retry loading save", "Coba muat ulang save")) {
-                    loadInitialSave()
+                    loadSlotState(activeSlotId, createFresh = false)
                     renderScreen(preserveScroll = false)
+                })
+                addView(ui.secondaryButton(L10n.t("Back to Title Menu", "Kembali ke Menu Utama")) {
+                    exitToTitleMenu()
                 })
                 addView(ui.secondaryButton(L10n.t("Open Settings / Check for updates", "Buka Pengaturan / Cek Update")) {
                     currentOverlay = OverlayScreen.Settings
@@ -1338,10 +1583,11 @@ class MainActivity : AppCompatActivity() {
         // Mandatory encounters (June Share / Contested Crate) ALWAYS take priority in a modal card!
         val cb = createLocationCallbacks()
         val modalKey: String? = when {
-            migrationError == null && gameState.pendingShareDecision -> "mandatory_share"
-            migrationError == null && gameState.pendingConflict != null -> "mandatory_conflict"
+            appMode == AppMode.PLAYING && migrationError == null && gameState.pendingShareDecision -> "mandatory_share"
+            appMode == AppMode.PLAYING && migrationError == null && gameState.pendingConflict != null -> "mandatory_conflict"
             currentOverlay is OverlayScreen.None -> null
             currentOverlay is OverlayScreen.AdminBook -> "AdminBook_${(currentOverlay as OverlayScreen.AdminBook).tab}"
+            currentOverlay is OverlayScreen.SaveSlots -> "SaveSlots_${(currentOverlay as OverlayScreen.SaveSlots).mode}"
             else -> currentOverlay::class.simpleName
         }
         val prevModalScrollY = if (modalKey != null && modalKey == lastRenderedModalKey) {
@@ -1355,9 +1601,9 @@ class MainActivity : AppCompatActivity() {
         activeModalScroll = null
 
         val mandatoryView: View? = when {
-            migrationError == null && gameState.pendingShareDecision ->
+            appMode == AppMode.PLAYING && migrationError == null && gameState.pendingShareDecision ->
                 LocationScreenBuilder.buildJuneShareModal(this, ui, gameState, cb)
-            migrationError == null && gameState.pendingConflict != null ->
+            appMode == AppMode.PLAYING && migrationError == null && gameState.pendingConflict != null ->
                 LocationScreenBuilder.buildConflictModal(this, ui, gameState, cb)
             else -> null
         }
@@ -1371,6 +1617,33 @@ class MainActivity : AppCompatActivity() {
             dismissible = currentOverlay !is OverlayScreen.Minigame
             modalBody = when (val ov = currentOverlay) {
                 OverlayScreen.None -> null
+                is OverlayScreen.SaveSlots -> TitleAndLoadingScreenBuilder.buildSaveSlotsModal(
+                    context = this,
+                    ui = ui,
+                    mode = ov.mode,
+                    slots = saveRepo.listSaveSlots(),
+                    lastPlayedSlot = prefs.lastPlayedSlot,
+                    onLoadSlot = { slotId -> beginEnterSlot(slotId, createFresh = false) },
+                    onStartNewInSlot = { slotId -> beginEnterSlot(slotId, createFresh = true) },
+                    onDeleteSlot = { slotId ->
+                        saveRepo.deleteSlot(slotId)
+                        sound.playSfx(SfxCue.UI_BACK)
+                        showToast(
+                            L10n.t("Deleted Save Slot #$slotId.", "Save Slot #$slotId dihapus."),
+                            null,
+                            isWarning = false
+                        )
+                        if (appMode == AppMode.TITLE) {
+                            renderTitleScreen()
+                        }
+                        renderModalOverlay()
+                    },
+                    onBack = {
+                        sound.playSfx(SfxCue.UI_BACK)
+                        currentOverlay = OverlayScreen.None
+                        updateModalOnly()
+                    }
+                )
                 is OverlayScreen.Tutorial -> GuideAndTutorialBuilder.buildTutorialModal(
                     context = this,
                     ui = ui,
@@ -1505,7 +1778,7 @@ class MainActivity : AppCompatActivity() {
                             renderScreen(preserveScroll = true)
                         },
                         onPrefsChanged = {
-                            sound.updateAmbient(gameState.location)
+                            sound.syncAudio(isInTitleOrLoading = appMode != AppMode.PLAYING, state = gameState, isLoading = appMode == AppMode.LOADING)
                             renderScreen(preserveScroll = true)
                         },
                         onExportPerfLog = {
@@ -1516,7 +1789,13 @@ class MainActivity : AppCompatActivity() {
                                 isWarning = false
                             )
                         },
-                        onSecretVersionTap = { handleSecretAdminTap() }
+                        onExitToTitle = if (appMode == AppMode.PLAYING) {
+                            {
+                                sound.playSfx(SfxCue.UI_BACK)
+                                exitToTitleMenu()
+                            }
+                        } else null,
+                        onSecretVersionTap = { if (appMode == AppMode.PLAYING) handleSecretAdminTap() }
                     )
                 )
                 is OverlayScreen.AdminBook -> AdminBookBuilder.build(
@@ -1838,12 +2117,17 @@ class MainActivity : AppCompatActivity() {
 
     // Package-internal test inspection helpers (never surfaced in UI)
     internal fun testWindowRoot(): FrameLayout = windowRoot
+    internal fun testTitleHost(): FrameLayout = titleAndLoadingHost
     internal fun testToastHost(): FrameLayout = toastHost
     internal fun testModalBackdrop(): FrameLayout = modalBackdrop
     internal fun testTopBar(): LinearLayout = topBarContainer
     internal fun testBottomNav(): LinearLayout = bottomNavContainer
     internal fun testGameState(): GameState = gameState
+    internal fun testAppModeName(): String = appMode.name
+    internal fun testActiveSlotId(): Int = activeSlotId
     internal fun testApplyGameState(state: GameState) {
+        loadingToken++
+        appMode = AppMode.PLAYING
         gameState = state
         renderScreen(preserveScroll = false)
     }

@@ -835,7 +835,14 @@ enum class SfxCue(val asset: String) {
     MG_BUSH_RUSTLE("runtime/audio/sfx_mg_bush_rustle.ogg"),
     MG_FISH_SPLASH("runtime/audio/sfx_mg_fish_splash.ogg"),
     MG_SWITCH_SNAP("runtime/audio/sfx_mg_switch_snap.ogg"),
-    MG_STEW_BUBBLE("runtime/audio/sfx_mg_stew_bubble.ogg")
+    MG_STEW_BUBBLE("runtime/audio/sfx_mg_stew_bubble.ogg"),
+    GAME_START("runtime/audio/sfx_game_start.ogg")
+}
+
+enum class BgmTrack(val asset: String) {
+    TITLE("runtime/audio/bgm_title_theme.ogg"),
+    VALLEY_DAY("runtime/audio/bgm_valley_day.ogg"),
+    VALLEY_NIGHT("runtime/audio/bgm_valley_night.ogg")
 }
 
 enum class MinigameGrade { PERFECT, GOOD, NORMAL, HAZARD }

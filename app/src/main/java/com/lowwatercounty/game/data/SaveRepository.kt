@@ -5,15 +5,33 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.os.SystemClock
+import com.lowwatercounty.game.sim.GameClock
 import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
 import com.lowwatercounty.game.sim.GameStateCodec
 import com.lowwatercounty.game.sim.ItemId
+import com.lowwatercounty.game.sim.LocationId
+import com.lowwatercounty.game.sim.ObjectiveTracker
 import java.io.File
 
+data class SaveSlotSummary(
+    val slotId: Int,
+    val exists: Boolean,
+    val day: Int = 1,
+    val minuteOfDay: Int = GameClock.DAWN_MINUTE,
+    val location: LocationId = LocationId.GARAGE,
+    val cash: Int = 0,
+    val level: Int = 1,
+    val facilitiesCount: Int = 0,
+    val goalsDone: Int = 0,
+    val goalsTotal: Int = 0,
+    val updatedAtMs: Long = 0L,
+    val migrationError: String? = null
+)
+
 sealed class SaveLoadResult {
-    data class Loaded(val state: GameState, val isNewGame: Boolean) : SaveLoadResult()
-    data class MigrationFailed(val reason: String, val backupPath: String?) : SaveLoadResult()
+    data class Loaded(val state: GameState, val isNewGame: Boolean, val slotId: Int = 1) : SaveLoadResult()
+    data class MigrationFailed(val reason: String, val backupPath: String?, val slotId: Int = 1) : SaveLoadResult()
 }
 
 class SaveRepository(private val context: Context) {
@@ -21,14 +39,104 @@ class SaveRepository(private val context: Context) {
     private val helper = SaveDbHelper(context.applicationContext)
     private val perfSamples = ArrayDeque<String>()
 
-    fun loadState(): SaveLoadResult {
+    fun listSaveSlots(): List<SaveSlotSummary> {
+        val db = helper.readableDatabase
+        val result = mutableListOf<SaveSlotSummary>()
+        for (slotId in 1..MAX_SLOTS) {
+            val cursor = db.query(
+                TABLE_STATE,
+                arrayOf(COL_SCHEMA_VERSION, COL_STATE_JSON, COL_UPDATED_AT),
+                "$COL_PROFILE_ID = ?",
+                arrayOf(slotId.toString()),
+                null,
+                null,
+                null
+            )
+            cursor.use { c ->
+                if (!c.moveToFirst()) {
+                    result.add(SaveSlotSummary(slotId = slotId, exists = false))
+                } else {
+                    val schema = c.getInt(0)
+                    val rawJson = c.getString(1)
+                    val updatedAt = c.getLong(2)
+                    if (schema > GameState.CURRENT_SCHEMA_VERSION) {
+                        result.add(
+                            SaveSlotSummary(
+                                slotId = slotId,
+                                exists = true,
+                                updatedAtMs = updatedAt,
+                                migrationError = "Schema v$schema requires app update"
+                            )
+                        )
+                    } else {
+                        try {
+                            val st = migrateLegacyGearToPhysicalItems(GameStateCodec.decode(rawJson))
+                            val (done, total) = ObjectiveTracker.completedCount(st)
+                            result.add(
+                                SaveSlotSummary(
+                                    slotId = slotId,
+                                    exists = true,
+                                    day = st.day,
+                                    minuteOfDay = st.minuteOfDay,
+                                    location = st.location,
+                                    cash = st.cash,
+                                    level = st.level,
+                                    facilitiesCount = st.facilities.size,
+                                    goalsDone = done,
+                                    goalsTotal = total,
+                                    updatedAtMs = updatedAt
+                                )
+                            )
+                        } catch (e: Exception) {
+                            result.add(
+                                SaveSlotSummary(
+                                    slotId = slotId,
+                                    exists = true,
+                                    updatedAtMs = updatedAt,
+                                    migrationError = e.message ?: "Unreadable save"
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    fun findMostRecentSlot(preferredSlot: Int): SaveSlotSummary? {
+        val slots = listSaveSlots()
+        val preferred = slots.firstOrNull { it.slotId == preferredSlot && it.exists }
+        if (preferred != null) return preferred
+        return slots.filter { it.exists }.maxByOrNull { it.updatedAtMs }
+    }
+
+    fun createNewGame(slotId: Int, skipTutorial: Boolean = false): GameState {
+        val safeSlot = slotId.coerceIn(1, MAX_SLOTS)
+        val seed = (System.currentTimeMillis() xor (safeSlot.toLong() * 2654435761L)) and 0x7FFFFFFFL
+        val fresh = GameState(
+            worldSeed = if (seed == 0L) 20250412L + safeSlot else seed,
+            flags = if (skipTutorial) setOf("tutorial.guide_seen") else emptySet()
+        )
+        commitState(fresh, "new_game_slot_$safeSlot", safeSlot)
+        return fresh
+    }
+
+    fun deleteSlot(slotId: Int) {
+        val safeSlot = slotId.coerceIn(1, MAX_SLOTS)
+        val db = helper.writableDatabase
+        db.delete(TABLE_STATE, "$COL_PROFILE_ID = ?", arrayOf(safeSlot.toString()))
+    }
+
+    fun loadState(slotId: Int = 1): SaveLoadResult {
+        val safeSlot = slotId.coerceIn(1, MAX_SLOTS)
         return try {
             val db = helper.writableDatabase
             val cursor = db.query(
                 TABLE_STATE,
                 arrayOf(COL_SCHEMA_VERSION, COL_LAST_ACTION_ID, COL_STATE_JSON),
                 "$COL_PROFILE_ID = ?",
-                arrayOf("1"),
+                arrayOf(safeSlot.toString()),
                 null,
                 null,
                 null
@@ -36,8 +144,8 @@ class SaveRepository(private val context: Context) {
             cursor.use { c ->
                 if (!c.moveToFirst()) {
                     val fresh = GameState()
-                    commitState(fresh, "init")
-                    return SaveLoadResult.Loaded(fresh, isNewGame = true)
+                    commitState(fresh, "init", safeSlot)
+                    return SaveLoadResult.Loaded(fresh, isNewGame = true, slotId = safeSlot)
                 }
                 val savedSchema = c.getInt(0)
                 val savedJson = c.getString(2)
@@ -45,7 +153,8 @@ class SaveRepository(private val context: Context) {
                 if (savedSchema > GameState.CURRENT_SCHEMA_VERSION) {
                     return SaveLoadResult.MigrationFailed(
                         reason = "Save data uses newer schema v$savedSchema than this build supports (v${GameState.CURRENT_SCHEMA_VERSION}). Update the app to open this save.",
-                        backupPath = null
+                        backupPath = null,
+                        slotId = safeSlot
                     )
                 }
 
@@ -54,12 +163,13 @@ class SaveRepository(private val context: Context) {
                     return try {
                         val migrated = migrateForward(savedJson, savedSchema)
                         validateState(migrated)
-                        commitState(migrated, "migrate_v${savedSchema}_to_v${GameState.CURRENT_SCHEMA_VERSION}")
-                        SaveLoadResult.Loaded(migrated, isNewGame = false)
+                        commitState(migrated, "migrate_v${savedSchema}_to_v${GameState.CURRENT_SCHEMA_VERSION}", safeSlot)
+                        SaveLoadResult.Loaded(migrated, isNewGame = false, slotId = safeSlot)
                     } catch (e: Exception) {
                         SaveLoadResult.MigrationFailed(
                             reason = "Save migration from schema v$savedSchema failed: ${e.message}. Your original save was kept intact.",
-                            backupPath = backupFile?.absolutePath
+                            backupPath = backupFile?.absolutePath,
+                            slotId = safeSlot
                         )
                     }
                 }
@@ -68,19 +178,21 @@ class SaveRepository(private val context: Context) {
                 val decoded = migrateLegacyGearToPhysicalItems(rawDecoded)
                 validateState(decoded)
                 if (decoded !== rawDecoded) {
-                    commitState(decoded, "migrate_physical_gear")
+                    commitState(decoded, "migrate_physical_gear", safeSlot)
                 }
-                SaveLoadResult.Loaded(decoded, isNewGame = false)
+                SaveLoadResult.Loaded(decoded, isNewGame = false, slotId = safeSlot)
             }
         } catch (e: Exception) {
             SaveLoadResult.MigrationFailed(
                 reason = "Could not open local save safely: ${e.message}. Original file was not reset.",
-                backupPath = context.getDatabasePath(DB_NAME)?.absolutePath
+                backupPath = context.getDatabasePath(DB_NAME)?.absolutePath,
+                slotId = safeSlot
             )
         }
     }
 
-    fun commitState(state: GameState, actionTag: String): Long {
+    fun commitState(state: GameState, actionTag: String, slotId: Int = 1): Long {
+        val safeSlot = slotId.coerceIn(1, MAX_SLOTS)
         val t0 = SystemClock.elapsedRealtime()
         val db = helper.writableDatabase
         val encoded = GameStateCodec.encode(state)
@@ -89,7 +201,7 @@ class SaveRepository(private val context: Context) {
         db.beginTransaction()
         try {
             val cv = ContentValues().apply {
-                put(COL_PROFILE_ID, 1)
+                put(COL_PROFILE_ID, safeSlot)
                 put(COL_SCHEMA_VERSION, state.schemaVersion)
                 put(COL_LAST_ACTION_ID, state.lastActionId)
                 put(COL_STATE_JSON, encoded)
@@ -99,7 +211,7 @@ class SaveRepository(private val context: Context) {
 
             val logCv = ContentValues().apply {
                 put("action_id", state.lastActionId)
-                put("action_tag", actionTag)
+                put("action_tag", "s${safeSlot}_$actionTag")
                 put("created_at_ms", now)
             }
             db.insertWithOnConflict(TABLE_ACTION_LOG, null, logCv, SQLiteDatabase.CONFLICT_REPLACE)
@@ -202,6 +314,7 @@ class SaveRepository(private val context: Context) {
     }
 
     companion object {
+        const val MAX_SLOTS = 3
         private const val DB_NAME = "lowwater_county.db"
         private const val DB_VERSION = 1
         private const val TABLE_STATE = "profile_state"
