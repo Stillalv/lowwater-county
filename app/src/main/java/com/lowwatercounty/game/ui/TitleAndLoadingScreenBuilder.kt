@@ -105,19 +105,26 @@ class TitleBackdropView(
 
         canvas.drawColor(Color.parseColor("#17232F"))
 
-        val bg: Bitmap? = assets.getBitmap("runtime/title/title_bg_360x640.png")
+        val sheet: Bitmap? = assets.getBitmap("runtime/title/title_bg_waterfall_8f.png")
+        val bg: Bitmap? = sheet ?: assets.getBitmap("runtime/title/title_bg_360x640.png")
         if (bg != null) {
-            // Center-crop scaled slightly upward so sky + dam + garage stay framed cleanly on all aspect ratios
-            val srcRatio = bg.width.toFloat() / bg.height.toFloat()
+            val frameCount = if (sheet != null && sheet.width >= sheet.height * 4) 8 else 1
+            val fw = bg.width / frameCount
+            val fh = bg.height
+            val frameIdx = if (frameCount > 1 && !reduceMotion) (animTick / 2) % frameCount else 0
+            val frameOffsetX = frameIdx * fw
+
+            // Center-crop scaled slightly upward so sky + animated dam waterfall + garage stay framed cleanly
+            val srcRatio = fw.toFloat() / fh.toFloat()
             val dstRatio = w / h
             if (dstRatio > srcRatio) {
-                val cropH = (bg.width / dstRatio).toInt().coerceAtMost(bg.height)
-                val top = ((bg.height - cropH) * 0.42f).toInt().coerceIn(0, bg.height - cropH)
-                srcRect.set(0, top, bg.width, top + cropH)
+                val cropH = (fw / dstRatio).toInt().coerceAtMost(fh)
+                val top = ((fh - cropH) * 0.42f).toInt().coerceIn(0, fh - cropH)
+                srcRect.set(frameOffsetX, top, frameOffsetX + fw, top + cropH)
             } else {
-                val cropW = (bg.height * dstRatio).toInt().coerceAtMost(bg.width)
-                val left = ((bg.width - cropW) / 2).coerceIn(0, bg.width - cropW)
-                srcRect.set(left, 0, left + cropW, bg.height)
+                val cropW = (fh * dstRatio).toInt().coerceAtMost(fw)
+                val left = ((fw - cropW) / 2).coerceIn(0, fw - cropW)
+                srcRect.set(frameOffsetX + left, 0, frameOffsetX + left + cropW, fh)
             }
             dstRect.set(0f, 0f, w, h)
             canvas.drawBitmap(bg, srcRect, dstRect, pixelPaint)

@@ -705,6 +705,7 @@ class MainActivityUiTest {
         // 1. Verify all Title Screen, Loading Screen & Menu Icon bitmaps decode cleanly
         for (path in listOf(
             "runtime/title/title_bg_360x640.png",
+            "runtime/title/title_bg_waterfall_8f.png",
             "runtime/title/title_logo_320x120.png",
             "runtime/title/loading_emblem_4f.png",
             "runtime/ui/ic_play_24.png",
@@ -713,6 +714,9 @@ class MainActivityUiTest {
         )) {
             assertNotNull("Missing Title/Loading PNG asset: $path", store.getBitmap(path))
         }
+        val wfSheet = store.getBitmap("runtime/title/title_bg_waterfall_8f.png")!!
+        assertEquals("Expected 8-frame 360px horizontal waterfall sheet (2880x640)", 2880, wfSheet.width)
+        assertEquals(640, wfSheet.height)
 
         // 2. Verify all 3 BGM soundtrack OGGs + sfx_game_start.ogg exist and are non-empty
         for (track in com.lowwatercounty.game.sim.BgmTrack.entries) {
