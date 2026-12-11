@@ -220,6 +220,10 @@ object SettingsScreenBuilder {
                 prefs.reduceMotion = it
                 cb.onPrefsChanged()
             })
+            addView(toggleRow(context, ui, L10n.t("Quick Mode (Skip minigames)", "Mode Cepat (Lewati minigame)"), L10n.t("Finish gathering/cooking instantly with normal yield.", "Selesaikan aksi langsung tanpa minigame (hasil normal)."), prefs.quickMinigames) {
+                prefs.quickMinigames = it
+                cb.onPrefsChanged()
+            })
             addView(toggleRow(context, ui, L10n.t("Sound effects", "Efek suara (SFX)"), L10n.t("Button, radio, build & loot cues.", "Suara tombol, radio, bangun & loot."), prefs.sfxEnabled) {
                 prefs.sfxEnabled = it
                 cb.onPrefsChanged()

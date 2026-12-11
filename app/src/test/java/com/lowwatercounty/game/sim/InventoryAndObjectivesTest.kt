@@ -522,4 +522,54 @@ class InventoryAndObjectivesTest {
         val decodedLegacy = GameStateCodec.decode(legacyWithTool)
         assertTrue("Legacy save with crafted Lantern must auto-unlock its blueprint", GameRules.hasBlueprintLearned(decodedLegacy, ItemId.LANTERN))
     }
+
+    @Test
+    fun minigameResultsGrantPerfectBonusesAvoidAmbushAndValidatePrerequisites() {
+        L10n.lang = AppLang.EN
+
+        // 1. Pre-flight validation blocks minigame immediately when out of stamina
+        val tired = GameState(location = LocationId.QUARRY, stamina = 1)
+        assertNotNull(GameEngine.validateMinigameStart(tired, MinigameAction.QuarryMine(ItemId.SCRAP)))
+
+        // 2. Quarry Mine PERFECT -> +1 bonus yield (3 instead of 2)
+        val quarry = GameState(location = LocationId.QUARRY, stamina = 60)
+        assertNull(GameEngine.validateMinigameStart(quarry, MinigameAction.QuarryMine(ItemId.SCRAP)))
+        val perfectMine = GameEngine.executeMinigameAction(
+            quarry,
+            MinigameAction.QuarryMine(ItemId.SCRAP),
+            MinigameResult(grade = MinigameGrade.PERFECT, bonusYield = 1, bonusBpChancePct = 12)
+        )
+        assertTrue(perfectMine.success)
+        assertEquals(3, perfectMine.state.pack[ItemId.SCRAP])
+
+        // 3. Woods Chop PERFECT -> +1 Lumber & 1 stamina refunded
+        val woods = GameState(location = LocationId.WOODS, stamina = 60)
+        val normalChop = GameEngine.chopWoodsTimber(woods)
+        val perfectChop = GameEngine.chopWoodsTimber(
+            woods,
+            MinigameResult(grade = MinigameGrade.PERFECT, bonusYield = 1, staminaRefund = 1)
+        )
+        assertEquals((normalChop.state.pack[ItemId.LUMBER] ?: 0) + 1, perfectChop.state.pack[ItemId.LUMBER])
+        assertEquals(normalChop.state.stamina + 1, perfectChop.state.stamina)
+
+        // 4. Dam Voltage HAZARD -> applies -5 HP penalty while keeping salvage
+        val dam = GameState(location = LocationId.DAM, health = 80, stamina = 60)
+        val zapped = GameEngine.salvageOldDam(dam, MinigameResult(grade = MinigameGrade.HAZARD, hpPenalty = 5))
+        assertTrue(zapped.success)
+        assertEquals(75, zapped.state.health)
+
+        // 5. Garage Cook PERFECT -> +1 extra output item
+        val kitchen = GameState(
+            location = LocationId.GARAGE,
+            facilities = setOf(FacilityId.CAMP_STOVE),
+            stash = mapOf(ItemId.PRODUCE to 2, ItemId.FISH to 2, ItemId.BERRIES to 2)
+        )
+        val cooked = GameEngine.cookRecipe(
+            kitchen,
+            CookRecipeId.CAMP_STEW,
+            MinigameResult(grade = MinigameGrade.PERFECT, bonusYield = 1)
+        )
+        assertTrue(cooked.success)
+        assertEquals(2, cooked.state.pack[ItemId.CAMP_STEW])
+    }
 }

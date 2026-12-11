@@ -40,6 +40,8 @@ import com.lowwatercounty.game.sim.ItemCategory
 import com.lowwatercounty.game.sim.ItemId
 import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
+import com.lowwatercounty.game.sim.MinigameAction
+import com.lowwatercounty.game.sim.MinigameResult
 import com.lowwatercounty.game.sim.NpcId
 import com.lowwatercounty.game.sim.ObjectiveTracker
 import com.lowwatercounty.game.sim.SfxCue
@@ -48,6 +50,7 @@ import com.lowwatercounty.game.ui.CountyMapCanvasView
 import com.lowwatercounty.game.ui.GuideAndTutorialBuilder
 import com.lowwatercounty.game.ui.LocationScreenBuilder
 import com.lowwatercounty.game.ui.MapAndPackScreenBuilder
+import com.lowwatercounty.game.ui.MinigameOverlayBuilder
 import com.lowwatercounty.game.ui.PackUiState
 import com.lowwatercounty.game.ui.SceneCanvasView
 import com.lowwatercounty.game.ui.SettingsScreenBuilder
@@ -72,6 +75,7 @@ class MainActivity : AppCompatActivity() {
         data class Loot(val fromBoxcar: Boolean, val spotIndex: Int) : OverlayScreen()
         data object Settings : OverlayScreen()
         data class AdminBook(val tab: Int = 0, val itemFilter: ItemCategory? = null) : OverlayScreen()
+        data class Minigame(val action: MinigameAction) : OverlayScreen()
     }
 
     private lateinit var prefs: UserPrefs
@@ -532,6 +536,26 @@ class MainActivity : AppCompatActivity() {
         renderBottomNav()
         persistentSceneView.setPaused(currentTab != MainTab.AREA || isModalVisible())
         syncPassiveClockLoop()
+    }
+
+    private fun launchOrRunMinigame(action: MinigameAction) {
+        val blocked = GameEngine.validateMinigameStart(gameState, action)
+        if (blocked != null) {
+            applyOutcome(blocked, "mg_blocked")
+            return
+        }
+        if (prefs.quickMinigames) {
+            val openLoot = (action as? MinigameAction.RailLockpick)?.let { it.fromBoxcar to it.spotIndex }
+            applyOutcome(
+                GameEngine.executeMinigameAction(gameState, action, MinigameResult()),
+                "quick_${action::class.simpleName}",
+                openLootIfAvailable = openLoot
+            )
+            return
+        }
+        sound.playSfx(SfxCue.UI_CONFIRM)
+        currentOverlay = OverlayScreen.Minigame(action)
+        updateModalOnly()
     }
 
     private fun showToast(message: String?, subtitle: String?, isWarning: Boolean) {
@@ -1344,7 +1368,7 @@ class MainActivity : AppCompatActivity() {
             modalBody = mandatoryView
             dismissible = false
         } else {
-            dismissible = true
+            dismissible = currentOverlay !is OverlayScreen.Minigame
             modalBody = when (val ov = currentOverlay) {
                 OverlayScreen.None -> null
                 is OverlayScreen.Tutorial -> GuideAndTutorialBuilder.buildTutorialModal(
@@ -1578,6 +1602,23 @@ class MainActivity : AppCompatActivity() {
                         }
                     )
                 )
+                is OverlayScreen.Minigame -> MinigameOverlayBuilder.build(
+                    context = this,
+                    ui = ui,
+                    assets = assetsStore,
+                    state = gameState,
+                    action = ov.action,
+                    onPlaySfx = { cue -> sound.playSfx(cue) },
+                    onComplete = { result ->
+                        currentOverlay = OverlayScreen.None
+                        val openLoot = (ov.action as? MinigameAction.RailLockpick)?.let { it.fromBoxcar to it.spotIndex }
+                        applyOutcome(
+                            GameEngine.executeMinigameAction(gameState, ov.action, result),
+                            "mg_${ov.action::class.simpleName}",
+                            openLootIfAvailable = openLoot
+                        )
+                    }
+                )
             }
         }
 
@@ -1602,7 +1643,7 @@ class MainActivity : AppCompatActivity() {
         // Authentic 9-slice pixel-art dialog frame (wraps neatly without scrolling on normal phones, scrolls safely on huge font scales!)
         val modalCard = ScrollView(this).apply {
             isFillViewport = false
-            background = if (dismissible) {
+            background = if (mandatoryView == null) {
                 ui.pixelDialogFrameDrawable()
             } else {
                 ui.roundedBox(ui.panelPine, ui.alert, radiusDp = 10, strokeWidthDp = 2)
@@ -1721,7 +1762,7 @@ class MainActivity : AppCompatActivity() {
             applyOutcome(GameEngine.unloadAndBuildFacility(gameState, fac, useJune), "unload_build_${fac.id}")
         },
         onCookRecipe = { recipe: CookRecipeId ->
-            applyOutcome(GameEngine.cookRecipe(gameState, recipe), "cook_${recipe.id}")
+            launchOrRunMinigame(MinigameAction.GarageCook(recipe))
         },
         onCraftTool = { recipe: CraftToolRecipe ->
             applyOutcome(GameEngine.craftTool(gameState, recipe), "craft_${recipe.tool.id}")
@@ -1729,22 +1770,10 @@ class MainActivity : AppCompatActivity() {
         onPlantCrop = { applyOutcome(GameEngine.plantCrop(gameState), "plant_crop") },
         onWaterPlot = { applyOutcome(GameEngine.waterPlot(gameState), "water_plot") },
         onHarvestPlot = { applyOutcome(GameEngine.harvestPlot(gameState), "harvest_plot") },
-        onMineQuarry = { item: ItemId -> applyOutcome(GameEngine.mineAtQuarry(gameState, item), "mine_${item.id}") },
+        onMineQuarry = { item: ItemId -> launchOrRunMinigame(MinigameAction.QuarryMine(item)) },
         onReturnCart = { applyOutcome(GameEngine.returnBorrowedCart(gameState), "return_cart") },
-        onSearchBoxcar = {
-            applyOutcome(
-                GameEngine.searchBlueBoxcar(gameState),
-                "search_boxcar",
-                openLootIfAvailable = true to 0
-            )
-        },
-        onSearchSpot = { idx ->
-            applyOutcome(
-                GameEngine.searchYardSpot(gameState, idx),
-                "search_spot_$idx",
-                openLootIfAvailable = false to idx
-            )
-        },
+        onSearchBoxcar = { launchOrRunMinigame(MinigameAction.RailLockpick(fromBoxcar = true, spotIndex = 0)) },
+        onSearchSpot = { idx -> launchOrRunMinigame(MinigameAction.RailLockpick(fromBoxcar = false, spotIndex = idx)) },
         onOpenLootModal = { fromBoxcar, idx ->
             sound.playSfx(SfxCue.UI_CONFIRM)
             currentOverlay = OverlayScreen.Loot(fromBoxcar, idx)
@@ -1760,12 +1789,12 @@ class MainActivity : AppCompatActivity() {
         onLeaveLoot = { fromBoxcar, idx ->
             applyOutcome(GameEngine.leaveSpotLoot(gameState, fromBoxcar, idx), "leave_loot")
         },
-        onFishAtWater = { applyOutcome(GameEngine.fishAtWater(gameState), "fish_at_water") },
-        onChopWoods = { applyOutcome(GameEngine.chopWoodsTimber(gameState), "chop_woods") },
-        onForageWoods = { applyOutcome(GameEngine.forageWoods(gameState), "forage_woods") },
+        onFishAtWater = { launchOrRunMinigame(MinigameAction.Fishing) },
+        onChopWoods = { launchOrRunMinigame(MinigameAction.WoodsChop) },
+        onForageWoods = { launchOrRunMinigame(MinigameAction.WoodsForage) },
         onSetSnare = { applyOutcome(GameEngine.setWoodsSnare(gameState), "set_snare") },
         onCheckSnare = { applyOutcome(GameEngine.checkWoodsSnare(gameState), "check_snare") },
-        onSalvageDam = { applyOutcome(GameEngine.salvageOldDam(gameState), "salvage_dam") },
+        onSalvageDam = { launchOrRunMinigame(MinigameAction.DamVoltage) },
         onContributeDam = { applyOutcome(GameEngine.contributeToHydroDam(gameState), "contribute_dam") },
         onCompleteDam = { applyOutcome(GameEngine.completeHydroDam(gameState), "complete_dam") },
         onCompleteDailyJob = { applyOutcome(GameEngine.completeDailyJob(gameState), "complete_daily_job") },

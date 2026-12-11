@@ -61,6 +61,10 @@ class UserPrefs(context: Context) {
             else prefs.edit().putString(KEY_PINNED_GOAL, value).apply()
         }
 
+    var quickMinigames: Boolean
+        get() = prefs.getBoolean(KEY_QUICK_MINIGAMES, false)
+        set(value) = prefs.edit().putBoolean(KEY_QUICK_MINIGAMES, value).apply()
+
     companion object {
         private const val KEY_REDUCE_MOTION = "reduce_motion"
         private const val KEY_SFX = "sfx_enabled"
@@ -72,5 +76,6 @@ class UserPrefs(context: Context) {
         private const val KEY_SHOWN_NOTES_VER = "last_shown_release_notes_vc"
         private const val KEY_LANG = "app_language"
         private const val KEY_PINNED_GOAL = "pinned_goal_id"
+        private const val KEY_QUICK_MINIGAMES = "quick_minigames"
     }
 }

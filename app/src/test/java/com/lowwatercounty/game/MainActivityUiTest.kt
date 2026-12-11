@@ -582,4 +582,43 @@ class MainActivityUiTest {
         val dupToast = collectViews(activity.testToastHost()).filterIsInstance<TextView>().joinToString(" ") { it.text?.toString().orEmpty() }
         assertTrue("Expected already-learned notification toast, got: $dupToast", dupToast.contains("sudah dipelajari", ignoreCase = true))
     }
+
+    @Test
+    fun allMinigameSpritesLoadAndQuarryMinigameLaunchesAndCompletesCleanly() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val store = com.lowwatercounty.game.media.PixelAssetStore(ctx)
+        val mgFiles = ctx.assets.list("runtime/minigames").orEmpty()
+        assertTrue("Expected 26 minigame PNG sprites, got ${mgFiles.size}", mgFiles.size >= 26)
+        for (f in mgFiles) {
+            assertNotNull("Failed to decode minigame sprite: $f", store.getBitmap("runtime/minigames/$f"))
+        }
+
+        // Launch Quarry mining -> opens interactive Sweet-Spot Hammer minigame modal!
+        val activity = launchWithLang(AppLang.ID)
+        findTextView(activity.testModalBackdrop()) { it.contains("Lewati") }?.performClick()
+
+        activity.testApplyGameState(
+            GameState(
+                location = LocationId.QUARRY,
+                stamina = 60,
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard")
+            )
+        )
+        layoutAtDp(activity, 360, 780)
+
+        val scrapTile = findTextView(activity.testWindowRoot()) { it.contains("Besi ×2") }!!.parent as View
+        scrapTile.performClick()
+
+        val modal = activity.testModalBackdrop()
+        assertEquals(View.VISIBLE, modal.visibility)
+        assertNotNull("Expected Minigame Action button inside minigame modal", findByContentDesc(modal) { it == "Minigame Action" })
+        val skipBtn = findByContentDesc(modal) { it == "Skip Minigame" }
+        assertNotNull("Expected Skip Minigame button inside minigame modal", skipBtn)
+        layoutAtDp(activity, 320, 640)
+
+        // Skip finishes with normal yield and closes modal cleanly
+        skipBtn!!.performClick()
+        assertEquals(View.GONE, modal.visibility)
+        assertEquals(2, activity.testGameState().pack[ItemId.SCRAP])
+    }
 }

@@ -722,7 +722,7 @@ object GameEngine {
         )
     }
 
-    fun mineAtQuarry(state: GameState, material: ItemId): ActionOutcome {
+    fun mineAtQuarry(state: GameState, material: ItemId, mg: MinigameResult = MinigameResult()): ActionOutcome {
         if (state.location != LocationId.QUARRY) {
             return fail(state, "Mining and gathering offcuts happen at Slate Run Quarry. No time passed.")
         }
@@ -736,16 +736,17 @@ object GameEngine {
                 "Needs $staminaCost stamina (have ${state.stamina}). Eat a ration or return to Mercer Garage to rest. No time passed."
             )
         }
-        val targetYield = if (material == ItemId.LUMBER && GameRules.hasTool(state, ItemId.IRON_AXE)) 3 else 2
-        val actualYield = if (targetYield == 3 && GameRules.canFitInPack(state, material, 3)) 3 else 2
-        if (!GameRules.canFitInPack(state, material, actualYield)) {
-            val reason = GameRules.packFitFailureReason(state, material, actualYield)
+        val baseYield = if (material == ItemId.LUMBER && GameRules.hasTool(state, ItemId.IRON_AXE)) 3 else 2
+        val targetYield = baseYield + mg.bonusYield.coerceAtLeast(0)
+        val actualYield = GameRules.maxQuantityFitInPack(state, material, targetYield)
+        if (actualYield < 2) {
+            val reason = GameRules.packFitFailureReason(state, material, 2)
                 ?: "Pack limit reached."
             val hint = if (HintId.FIRST_OVERLOADED_PACK !in state.dismissedHints) HintId.FIRST_OVERLOADED_PACK else null
             return ActionOutcome(
                 state = state,
                 success = false,
-                message = "Cannot carry $actualYield ${material.displayName}: $reason Unload at Mercer Garage or borrow Eli's cart. No time passed.",
+                message = "Cannot carry 2 ${material.displayName}: $reason Unload at Mercer Garage or borrow Eli's cart. No time passed.",
                 sfxCue = SfxCue.WARNING,
                 hint = hint
             )
@@ -754,9 +755,10 @@ object GameEngine {
         val newPack = state.pack.toMutableMap()
         addToMap(newPack, material, actualYield)
         val newRested = if (state.restedCharges > 0) state.restedCharges - 1 else 0
+        val effectiveCost = (staminaCost - mg.staminaRefund).coerceAtLeast(0)
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
-            stamina = (state.stamina - staminaCost).coerceAtLeast(0),
+            stamina = (state.stamina - effectiveCost).coerceAtLeast(0),
             restedCharges = newRested,
             pack = newPack
         )
@@ -764,16 +766,17 @@ object GameEngine {
         val (afterBp, bpNote) = tryRollBlueprintDrop(
             next,
             ItemId.BP_IRON_AXE,
-            baseChancePct = 10,
+            baseChancePct = (10 + mg.bonusBpChancePct).coerceAtMost(95),
             salt = next.day * 709L + next.lastActionId * 37L + material.ordinal
         )
         next = afterBp
+        val gradeTag = if (mg.grade == MinigameGrade.PERFECT) " ★ PERFECT!" else ""
         return ActionOutcome(
             state = next,
             success = true,
-            message = "Gathered $actualYield ${material.displayName} (30 min, $staminaCost stamina).$bpNote",
-            sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else if (material == ItemId.LUMBER && GameRules.hasTool(state, ItemId.IRON_AXE)) SfxCue.CHOP else SfxCue.LOOT_PICKUP,
-            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else "Item collected."
+            message = "Gathered $actualYield ${material.displayName} (30 min, $effectiveCost⚡).$gradeTag$bpNote",
+            sfxCue = if (bpNote.isNotEmpty() || mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else if (material == ItemId.LUMBER && GameRules.hasTool(state, ItemId.IRON_AXE)) SfxCue.CHOP else SfxCue.LOOT_PICKUP,
+            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else "Item collected."
         )
     }
 
@@ -804,7 +807,7 @@ object GameEngine {
         )
     }
 
-    fun searchYardSpot(state: GameState, spotIndex: Int): ActionOutcome {
+    fun searchYardSpot(state: GameState, spotIndex: Int, mg: MinigameResult = MinigameResult()): ActionOutcome {
         if (state.location != LocationId.RAIL_YARD) {
             return fail(state, "Search crates at Lowwater Rail Yard. No time passed.")
         }
@@ -827,8 +830,9 @@ object GameEngine {
         }
 
         // After tutorial, first ordinary yard search each day has 20% chance for Contested Crate before loot roll
+        // Clean stealth lockpick (avoidConflict = true) bypasses the scavenger ambush cleanly!
         val tutorialOver = "tutorial.done" in state.flags || state.day > 1 || "pump_bearing_obtained" in state.flags
-        if (tutorialOver && state.contestedCheckedDay != state.day) {
+        if (!mg.avoidConflict && tutorialOver && state.contestedCheckedDay != state.day) {
             val hazardRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 313L + 19L)
             if (hazardRoll < 20) {
                 val next = state.copy(
@@ -848,7 +852,8 @@ object GameEngine {
         return completeYardSpotRoll(
             state.copy(contestedCheckedDay = state.day),
             spotIndex,
-            consumeSearchCost = true
+            consumeSearchCost = true,
+            mg = mg
         )
     }
 
@@ -974,7 +979,7 @@ object GameEngine {
         }
     }
 
-    fun searchBlueBoxcar(state: GameState): ActionOutcome {
+    fun searchBlueBoxcar(state: GameState, mg: MinigameResult = MinigameResult()): ActionOutcome {
         if (state.location != LocationId.RAIL_YARD) {
             return fail(state, "The exposed blue boxcar is at Lowwater Rail Yard. No time passed.")
         }
@@ -1047,10 +1052,10 @@ object GameEngine {
             found[ItemId.SCRAP] = 2
         }
 
-        // Low-chance Blueprint: Oilskin Raincoat roll inside dry Blue Boxcar (boosted in Rain!)
+        // Low-chance Blueprint: Oilskin Raincoat roll inside dry Blue Boxcar (boosted in Rain & Perfect Lockpick!)
         var bpPityNext = state.blueprintPity
         if (GameRules.needsBlueprintDrop(state, ItemId.BP_RAINCOAT)) {
-            val baseChance = if (state.weather == WeatherType.RAIN) 22 else 10
+            val baseChance = (if (state.weather == WeatherType.RAIN) 22 else 10) + mg.bonusBpChancePct
             val pity = bpPityNext[ItemId.BP_RAINCOAT] ?: 0
             val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 1153L + 41L)
             if (roll < (baseChance + pity * 6).coerceAtMost(100)) {
@@ -1060,10 +1065,12 @@ object GameEngine {
                 bpPityNext = bpPityNext + (ItemId.BP_RAINCOAT to (pity + 1))
             }
         }
+        val bonusCash = mg.bonusCash.coerceAtLeast(0)
 
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
             stamina = (state.stamina - cost).coerceAtLeast(0),
+            cash = state.cash + bonusCash,
             restedCharges = newRested,
             boxcarSearchedDay = state.day,
             boxcarRemainingItems = found,
@@ -1080,15 +1087,16 @@ object GameEngine {
 
         val itemDesc = found.entries.joinToString(", ") { "${it.value} ${it.key.displayName}" }
         val shareNote = if (sharedWithJune) " June waits by the door for her promised share." else ""
-        val msg = "Searched the dry blue boxcar (15 min, $cost stamina). Found: $itemDesc.$shareNote"
+        val cashNote = if (bonusCash > 0) " ★ Stealth Bonus +$$bonusCash!" else ""
+        val msg = "Searched the dry blue boxcar (15 min, $cost⚡). Found: $itemDesc.$cashNote$shareNote"
         next = next.copy(journalEntries = prependJournal(next, msg))
 
         return ActionOutcome(
             state = next,
             success = true,
             message = msg,
-            sfxCue = SfxCue.LOOT_PICKUP,
-            subtitleCue = "Item collected.",
+            sfxCue = if (mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else SfxCue.LOOT_PICKUP,
+            subtitleCue = if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else "Item collected.",
             xpGained = xpGained,
             leveledUp = leveledUp
         )
@@ -2071,7 +2079,7 @@ object GameEngine {
 
     // --- Chapter 2: Cooking, Crafting, Woods, Fishing, Old Hydro Dam & Daily Jobs ---
 
-    fun cookRecipe(state: GameState, recipe: CookRecipeId): ActionOutcome {
+    fun cookRecipe(state: GameState, recipe: CookRecipeId, mg: MinigameResult = MinigameResult()): ActionOutcome {
         if (state.location != LocationId.GARAGE) {
             return fail(state, L10n.t("Cook and craft supplies at Mercer Garage.", "Masak dan buat perlengkapan di Mercer Garage."))
         }
@@ -2106,12 +2114,22 @@ object GameEngine {
             if (rem > 0) removeFromMap(newPack, ing, rem)
         }
 
+        val totalOutput = recipe.outputQty + mg.bonusYield.coerceAtLeast(0)
         // Put output in Pack if it fits, else Stash
         val tempState = state.copy(pack = newPack, stash = newStash)
-        if (GameRules.canFitInPack(tempState, recipe.outputItem, recipe.outputQty)) {
+        val actualOutput: Int
+        if (GameRules.canFitInPack(tempState, recipe.outputItem, totalOutput)) {
+            addToMap(newPack, recipe.outputItem, totalOutput)
+            actualOutput = totalOutput
+        } else if (GameRules.stashLimit(tempState) - GameRules.stashOrdinaryCount(tempState) >= totalOutput) {
+            addToMap(newStash, recipe.outputItem, totalOutput)
+            actualOutput = totalOutput
+        } else if (GameRules.canFitInPack(tempState, recipe.outputItem, recipe.outputQty)) {
             addToMap(newPack, recipe.outputItem, recipe.outputQty)
+            actualOutput = recipe.outputQty
         } else if (GameRules.stashLimit(tempState) - GameRules.stashOrdinaryCount(tempState) >= recipe.outputQty) {
             addToMap(newStash, recipe.outputItem, recipe.outputQty)
+            actualOutput = recipe.outputQty
         } else {
             return fail(state, L10n.t("Both Pack and Stash are full. Make room first.", "Tas dan Gudang penuh. Kosongkan sedikit ruang dulu."))
         }
@@ -2124,14 +2142,16 @@ object GameEngine {
         next = advanceTime(next, recipe.minutes)
         val (afterXp, xp, lvl) = awardXpOnce(next, "first_${recipe.id}", 15)
         next = afterXp
+        val bonusTag = if (mg.grade == MinigameGrade.PERFECT) " ★ PERFECT!" else ""
         return ActionOutcome(
             state = next,
             success = true,
             message = L10n.t(
-                "Prepared ${recipe.outputQty}× ${recipe.outputItem.displayName} (${recipe.minutes} min)!",
-                "Berhasil membuat ${recipe.outputQty}× ${L10n.itemName(recipe.outputItem)} (${recipe.minutes} mnt)!"
+                "Prepared $actualOutput× ${recipe.outputItem.displayName} (${recipe.minutes} min)!$bonusTag",
+                "Berhasil membuat $actualOutput× ${L10n.itemName(recipe.outputItem)} (${recipe.minutes} mnt)!$bonusTag"
             ),
-            sfxCue = SfxCue.COOK,
+            sfxCue = if (mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else SfxCue.COOK,
+            subtitleCue = if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else null,
             xpGained = xp,
             leveledUp = lvl
         )
@@ -2269,7 +2289,7 @@ object GameEngine {
         )
     }
 
-    fun chopWoodsTimber(state: GameState): ActionOutcome {
+    fun chopWoodsTimber(state: GameState, mg: MinigameResult = MinigameResult()): ActionOutcome {
         if (state.location != LocationId.WOODS) {
             return fail(state, L10n.t("Chop timber in Pine Ridge Woods.", "Tebang kayu di Hutan Pine Ridge."))
         }
@@ -2277,7 +2297,7 @@ object GameEngine {
         if (state.stamina < cost) {
             return fail(state, L10n.t("Needs $cost stamina (have ${state.stamina}). Eat food or rest.", "Butuh $cost stamina (punya ${state.stamina}). Makan atau istirahat dulu."))
         }
-        var yieldQty = 3
+        var yieldQty = 3 + mg.bonusYield.coerceAtLeast(0)
         if (GameRules.hasTool(state, ItemId.IRON_AXE)) yieldQty += 1
         if (GameRules.isStormSurgeActive(state)) yieldQty += 1
         val fitQty = GameRules.maxQuantityFitInPack(state, ItemId.LUMBER, yieldQty)
@@ -2289,9 +2309,10 @@ object GameEngine {
         val newPack = state.pack.toMutableMap()
         addToMap(newPack, ItemId.LUMBER, fitQty)
         val newRested = if (state.restedCharges > 0) state.restedCharges - 1 else 0
+        val effectiveCost = (cost - mg.staminaRefund).coerceAtLeast(0)
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
-            stamina = (state.stamina - cost).coerceAtLeast(0),
+            stamina = (state.stamina - effectiveCost).coerceAtLeast(0),
             restedCharges = newRested,
             pack = newPack
         )
@@ -2302,27 +2323,28 @@ object GameEngine {
         val rainNote = if (state.weather == WeatherType.RAIN && !GameRules.hasRainProtection(next)) {
             L10n.t(" Rain made you Soaked (craft Raincoat!).", " Hujan membuatmu Basah (buat Jas Hujan!).")
         } else ""
-        val axeBase = if (GameRules.isStormSurgeActive(state)) 20 else 10
+        val axeBase = (if (GameRules.isStormSurgeActive(state)) 20 else 10) + mg.bonusBpChancePct
         val (afterBp, bpNote) = tryRollBlueprintDrop(
             next,
             ItemId.BP_IRON_AXE,
-            baseChancePct = axeBase,
+            baseChancePct = axeBase.coerceAtMost(95),
             salt = next.day * 887L + next.lastActionId * 53L
         )
         next = afterBp
+        val gradeTag = if (mg.grade == MinigameGrade.PERFECT) " ★ PERFECT!" else ""
         return ActionOutcome(
             state = next,
             success = true,
             message = L10n.t(
-                "Chopped $fitQty Lumber in Pine Ridge Woods (30 min, $cost⚡).$rainNote$bpNote",
-                "Menebang $fitQty Kayu di Hutan Pine Ridge (30 mnt, $cost⚡).$rainNote$bpNote"
+                "Chopped $fitQty Lumber in Pine Ridge Woods (30 min, $effectiveCost⚡).$gradeTag$rainNote$bpNote",
+                "Menebang $fitQty Kayu di Hutan Pine Ridge (30 mnt, $effectiveCost⚡).$gradeTag$rainNote$bpNote"
             ),
-            sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.CHOP,
-            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else "Item collected."
+            sfxCue = if (bpNote.isNotEmpty() || mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else SfxCue.CHOP,
+            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else "Item collected."
         )
     }
 
-    fun forageWoods(state: GameState): ActionOutcome {
+    fun forageWoods(state: GameState, mg: MinigameResult = MinigameResult()): ActionOutcome {
         if (state.location != LocationId.WOODS) {
             return fail(state, L10n.t("Forage in Pine Ridge Woods.", "Cari bahan di Hutan Pine Ridge."))
         }
@@ -2336,7 +2358,7 @@ object GameEngine {
         }
 
         val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 613L + countToday * 29L + 5L)
-        val bonusFog = if (state.weather == WeatherType.FOG || GameRules.isStormSurgeActive(state)) 1 else 0
+        val bonusFog = (if (state.weather == WeatherType.FOG || GameRules.isStormSurgeActive(state)) 1 else 0) + mg.bonusYield.coerceAtLeast(0)
         val found: Map<ItemId, Int> = when {
             roll < 45 -> mapOf(ItemId.BERRIES to (2 + bonusFog))
             roll < 82 -> mapOf(ItemId.HERBS to (1 + bonusFog), ItemId.BERRIES to 1)
@@ -2372,21 +2394,22 @@ object GameEngine {
             next = next.copy(completedEventKeys = next.completedEventKeys + "${EventId.STORM_SURGE.id}_${state.day}")
         }
         val (afterBp, bpNote) = if (GameRules.needsBlueprintDrop(next, ItemId.BP_SNARE_TRAP)) {
-            val baseChance = if (GameRules.isStormSurgeActive(state)) 25 else 12
-            tryRollBlueprintDrop(next, ItemId.BP_SNARE_TRAP, baseChance, next.day * 673L + countToday * 41L + 9L)
+            val baseChance = (if (GameRules.isStormSurgeActive(state)) 25 else 12) + mg.bonusBpChancePct
+            tryRollBlueprintDrop(next, ItemId.BP_SNARE_TRAP, baseChance.coerceAtMost(95), next.day * 673L + countToday * 41L + 9L)
         } else if (GameRules.needsBlueprintDrop(next, ItemId.BP_FISHING_ROD)) {
-            tryRollBlueprintDrop(next, ItemId.BP_FISHING_ROD, 15, next.day * 677L + countToday * 43L + 11L)
+            tryRollBlueprintDrop(next, ItemId.BP_FISHING_ROD, (15 + mg.bonusBpChancePct).coerceAtMost(95), next.day * 677L + countToday * 43L + 11L)
         } else {
             next to ""
         }
         next = afterBp
         val desc = added.entries.joinToString(", ") { "${it.value}× ${L10n.itemName(it.key)}" }
+        val gradeTag = if (mg.grade == MinigameGrade.PERFECT) " ★ PERFECT!" else ""
         return ActionOutcome(
             state = next,
             success = true,
-            message = L10n.t("Foraged $desc (15 min, $cost⚡).$bpNote", "Menemukan $desc di hutan (15 mnt, $cost⚡).$bpNote"),
-            sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.LOOT_PICKUP,
-            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else "Item collected."
+            message = L10n.t("Foraged $desc (15 min, $cost⚡).$gradeTag$bpNote", "Menemukan $desc di hutan (15 mnt, $cost⚡).$gradeTag$bpNote"),
+            sfxCue = if (bpNote.isNotEmpty() || mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else SfxCue.LOOT_PICKUP,
+            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else "Item collected."
         )
     }
 
@@ -2456,7 +2479,7 @@ object GameEngine {
         )
     }
 
-    fun fishAtWater(state: GameState): ActionOutcome {
+    fun fishAtWater(state: GameState, mg: MinigameResult = MinigameResult()): ActionOutcome {
         if (state.location != LocationId.RAIL_YARD && state.location != LocationId.DAM) {
             return fail(state, L10n.t("Fish at Lowwater Rail Yard or Old Hydro Dam.", "Memancing di Lowwater Rail Yard atau Bendungan Tua."))
         }
@@ -2473,10 +2496,10 @@ object GameEngine {
         }
 
         val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 829L + countToday * 43L + state.location.ordinal * 7L)
-        val bonusFish = if (state.location == LocationId.DAM || state.weather == WeatherType.RAIN) 1 else 0
+        val bonusFish = (if (state.location == LocationId.DAM || state.weather == WeatherType.RAIN) 1 else 0) + mg.bonusYield.coerceAtLeast(0)
         val found = linkedMapOf<ItemId, Int>()
-        found[ItemId.FISH] = if (roll < 70) 1 + bonusFish else 1
-        if (roll >= 70) {
+        found[ItemId.FISH] = if (roll < 70 || mg.grade == MinigameGrade.PERFECT) 1 + bonusFish else 1
+        if (roll >= 70 || mg.grade == MinigameGrade.PERFECT) {
             val sunken = if (state.location == LocationId.DAM) ItemId.COPPER_WIRE else ItemId.SCRAP
             found[sunken] = 1
         }
@@ -2507,16 +2530,17 @@ object GameEngine {
         )
         next = advanceTime(next, 20)
         val desc = added.entries.joinToString(", ") { "${it.value}× ${L10n.itemName(it.key)}" }
+        val gradeTag = if (mg.grade == MinigameGrade.PERFECT) " ★ PERFECT!" else ""
         return ActionOutcome(
             state = next,
             success = true,
-            message = L10n.t("Reeled in $desc (20 min, $cost stam)!", "Dapat $desc dari memancing (20 mnt, $cost stam)!"),
-            sfxCue = SfxCue.FISH,
-            subtitleCue = "Item collected."
+            message = L10n.t("Reeled in $desc (20 min, $cost⚡)!$gradeTag", "Dapat $desc dari memancing (20 mnt, $cost⚡)!$gradeTag"),
+            sfxCue = if (mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else SfxCue.FISH,
+            subtitleCue = if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else "Item collected."
         )
     }
 
-    fun salvageOldDam(state: GameState): ActionOutcome {
+    fun salvageOldDam(state: GameState, mg: MinigameResult = MinigameResult()): ActionOutcome {
         if (state.location != LocationId.DAM) {
             return fail(state, L10n.t("Salvage electronics inside Old Hydro Dam.", "Cari komponen listrik di Bendungan Tua."))
         }
@@ -2540,7 +2564,7 @@ object GameEngine {
             found[ItemId.TURBINE_FUSE] = 1
         }
         val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 947L + countToday * 31L)
-        val lanternBonus = if (GameRules.hasTool(state, ItemId.LANTERN)) 1 else 0
+        val lanternBonus = (if (GameRules.hasTool(state, ItemId.LANTERN)) 1 else 0) + mg.bonusYield.coerceAtLeast(0)
         when {
             roll < 50 -> found[ItemId.COPPER_WIRE] = 2 + lanternBonus
             roll < 85 -> {
@@ -2569,8 +2593,10 @@ object GameEngine {
         }
 
         val newRested = if (state.restedCharges > 0) state.restedCharges - 1 else 0
+        val newHp = if (mg.hpPenalty > 0) (state.health - mg.hpPenalty).coerceAtLeast(1) else state.health
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
+            health = newHp,
             stamina = (state.stamina - cost).coerceAtLeast(0),
             restedCharges = newRested,
             pack = newPack,
@@ -2587,21 +2613,23 @@ object GameEngine {
             xp = res.second
             lvl = res.third
         }
-        val damBpBase = if (GameRules.isDamSurgeActive(state)) 30 else 12
+        val damBpBase = (if (GameRules.isDamSurgeActive(state)) 30 else 12) + mg.bonusBpChancePct
         val (afterBp, bpNote) = tryRollBlueprintDrop(
             next,
             ItemId.BP_LANTERN,
-            baseChancePct = damBpBase,
+            baseChancePct = damBpBase.coerceAtMost(95),
             salt = next.day * 997L + countToday * 59L + 13L
         )
         next = afterBp
         val desc = added.entries.joinToString(", ") { "${it.value}× ${L10n.itemName(it.key)}" }
+        val shockNote = if (mg.hpPenalty > 0) L10n.t(" ⚡ Short-circuit (-${mg.hpPenalty} HP)!", " ⚡ Konslet (-${mg.hpPenalty} HP)!") else ""
+        val gradeTag = if (mg.grade == MinigameGrade.PERFECT) " ★ PERFECT!" else ""
         return ActionOutcome(
             state = next,
             success = true,
-            message = L10n.t("Salvaged Old Dam (20 min, $cost⚡): $desc!$bpNote", "Salvage Bendungan Tua (20 mnt, $cost⚡): $desc!$bpNote"),
-            sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.LOOT_PICKUP,
-            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else "Item collected.",
+            message = L10n.t("Salvaged Old Dam (20 min, $cost⚡): $desc!$gradeTag$shockNote$bpNote", "Salvage Bendungan Tua (20 mnt, $cost⚡): $desc!$gradeTag$shockNote$bpNote"),
+            sfxCue = if (mg.hpPenalty > 0) SfxCue.SPARK_ZAP else if (bpNote.isNotEmpty() || mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else SfxCue.LOOT_PICKUP,
+            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else "Item collected.",
             xpGained = xp,
             leveledUp = lvl
         )
@@ -3096,6 +3124,40 @@ object GameEngine {
         )
     }
 
+    fun validateMinigameStart(state: GameState, action: MinigameAction): ActionOutcome? {
+        val dryRun = when (action) {
+            is MinigameAction.QuarryMine -> mineAtQuarry(state, action.material)
+            is MinigameAction.Fishing -> fishAtWater(state)
+            is MinigameAction.WoodsChop -> chopWoodsTimber(state)
+            is MinigameAction.WoodsForage -> forageWoods(state)
+            is MinigameAction.RailLockpick -> if (action.fromBoxcar) {
+                if (state.location != LocationId.RAIL_YARD || !GameRules.isLowWaterOpen(state) ||
+                    (state.boxcarSearchedDay == state.day && state.boxcarRemainingItems.isEmpty()) ||
+                    state.stamina < GameRules.searchStaminaCost(state)
+                ) searchBlueBoxcar(state) else return null
+            } else {
+                val existing = state.yardSpots[action.spotIndex] ?: SearchSpotState(action.spotIndex)
+                if (state.location != LocationId.RAIL_YARD || state.pendingConflict != null ||
+                    existing.searchedDay == state.day || state.stamina < GameRules.searchStaminaCost(state)
+                ) searchYardSpot(state, action.spotIndex) else return null
+            }
+            is MinigameAction.DamVoltage -> salvageOldDam(state)
+            is MinigameAction.GarageCook -> cookRecipe(state, action.recipe)
+        }
+        return if (dryRun.success) null else dryRun
+    }
+
+    fun executeMinigameAction(state: GameState, action: MinigameAction, result: MinigameResult): ActionOutcome =
+        when (action) {
+            is MinigameAction.QuarryMine -> mineAtQuarry(state, action.material, result)
+            is MinigameAction.Fishing -> fishAtWater(state, result)
+            is MinigameAction.WoodsChop -> chopWoodsTimber(state, result)
+            is MinigameAction.WoodsForage -> forageWoods(state, result)
+            is MinigameAction.RailLockpick -> if (action.fromBoxcar) searchBlueBoxcar(state, result) else searchYardSpot(state, action.spotIndex, result)
+            is MinigameAction.DamVoltage -> salvageOldDam(state, result)
+            is MinigameAction.GarageCook -> cookRecipe(state, action.recipe, result)
+        }
+
     // --- Internal Helpers ---
 
     private fun grantBlueprintItem(state: GameState, bpItem: ItemId): Pair<GameState, String> {
@@ -3146,19 +3208,21 @@ object GameEngine {
     private fun completeYardSpotRoll(
         state: GameState,
         spotIndex: Int,
-        consumeSearchCost: Boolean
+        consumeSearchCost: Boolean,
+        mg: MinigameResult = MinigameResult()
     ): ActionOutcome {
         val cost = if (consumeSearchCost) GameRules.searchStaminaCost(state) else 0
         val newRested = if (consumeSearchCost && state.restedCharges > 0) state.restedCharges - 1 else state.restedCharges
-        val (baseItems, rolledCash) = GameRules.rollOrdinarySpotLoot(state.worldSeed, state.day, spotIndex)
+        val (baseItems, baseCash) = GameRules.rollOrdinarySpotLoot(state.worldSeed, state.day, spotIndex)
         val rolledItems = baseItems.toMutableMap()
+        val rolledCash = baseCash + mg.bonusCash.coerceAtLeast(0)
 
-        // Low-chance physical Blueprint roll inside Rail Yard crates (with pity)
+        // Low-chance physical Blueprint roll inside Rail Yard crates (with pity + lockpick bonus!)
         var nextPity = state.blueprintPity
         val bpCandidate = when {
-            state.weather == WeatherType.RAIN && GameRules.needsBlueprintDrop(state, ItemId.BP_RAINCOAT) -> ItemId.BP_RAINCOAT to 22
-            GameRules.needsBlueprintDrop(state, ItemId.BP_FISHING_ROD) -> ItemId.BP_FISHING_ROD to 15
-            GameRules.needsBlueprintDrop(state, ItemId.BP_RAINCOAT) -> ItemId.BP_RAINCOAT to 10
+            state.weather == WeatherType.RAIN && GameRules.needsBlueprintDrop(state, ItemId.BP_RAINCOAT) -> ItemId.BP_RAINCOAT to (22 + mg.bonusBpChancePct)
+            GameRules.needsBlueprintDrop(state, ItemId.BP_FISHING_ROD) -> ItemId.BP_FISHING_ROD to (15 + mg.bonusBpChancePct)
+            GameRules.needsBlueprintDrop(state, ItemId.BP_RAINCOAT) -> ItemId.BP_RAINCOAT to (10 + mg.bonusBpChancePct)
             else -> null
         }
         var foundBp: ItemId? = null
@@ -3201,12 +3265,13 @@ object GameEngine {
             rolledItems.isNotEmpty() -> rolledItems.entries.joinToString(", ") { "${it.value} ${L10n.itemName(it.key)}" }
             else -> "nothing useful"
         }
+        val gradeTag = if (mg.grade == MinigameGrade.PERFECT) " ★ STEALTH PERFECT!" else ""
         return ActionOutcome(
             state = next,
             success = true,
-            message = "Searched Crate #${spotIndex + 1} (15 min, $cost⚡). Found $foundDesc.",
-            sfxCue = if (foundBp != null) SfxCue.BUILD_COMPLETE else SfxCue.LOOT_PICKUP,
-            subtitleCue = if (foundBp != null) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else "Item collected."
+            message = "Searched Crate #${spotIndex + 1} (15 min, $cost⚡). Found $foundDesc.$gradeTag",
+            sfxCue = if (foundBp != null || mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else SfxCue.LOOT_PICKUP,
+            subtitleCue = if (foundBp != null) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else "Item collected."
         )
     }
 

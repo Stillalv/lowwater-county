@@ -827,7 +827,38 @@ enum class SfxCue(val asset: String) {
     CHOP("runtime/audio/sfx_chop.ogg"),
     FISH("runtime/audio/sfx_fish.ogg"),
     COOK("runtime/audio/sfx_cook.ogg"),
-    EAT("runtime/audio/sfx_eat.ogg")
+    EAT("runtime/audio/sfx_eat.ogg"),
+    MINE_HIT("runtime/audio/sfx_mine_hit.ogg"),
+    LOCKPICK("runtime/audio/sfx_lockpick.ogg"),
+    SPARK_ZAP("runtime/audio/sfx_spark_zap.ogg"),
+    PERFECT("runtime/audio/sfx_perfect.ogg"),
+    MG_MISS("runtime/audio/sfx_mg_miss.ogg"),
+    MG_BUSH_RUSTLE("runtime/audio/sfx_mg_bush_rustle.ogg"),
+    MG_FISH_SPLASH("runtime/audio/sfx_mg_fish_splash.ogg"),
+    MG_SWITCH_SNAP("runtime/audio/sfx_mg_switch_snap.ogg"),
+    MG_STEW_BUBBLE("runtime/audio/sfx_mg_stew_bubble.ogg")
+}
+
+enum class MinigameGrade { PERFECT, GOOD, NORMAL, HAZARD }
+
+data class MinigameResult(
+    val grade: MinigameGrade = MinigameGrade.NORMAL,
+    val bonusYield: Int = 0,
+    val bonusBpChancePct: Int = 0,
+    val bonusCash: Int = 0,
+    val staminaRefund: Int = 0,
+    val hpPenalty: Int = 0,
+    val avoidConflict: Boolean = false
+)
+
+sealed class MinigameAction {
+    data class QuarryMine(val material: ItemId) : MinigameAction()
+    data object Fishing : MinigameAction()
+    data object WoodsChop : MinigameAction()
+    data object WoodsForage : MinigameAction()
+    data class RailLockpick(val fromBoxcar: Boolean, val spotIndex: Int) : MinigameAction()
+    data object DamVoltage : MinigameAction()
+    data class GarageCook(val recipe: CookRecipeId) : MinigameAction()
 }
 
 enum class PromiseStatus { ACTIVE, KEPT, BROKEN }
