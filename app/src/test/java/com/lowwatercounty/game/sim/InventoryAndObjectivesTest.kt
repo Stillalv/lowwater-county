@@ -340,11 +340,18 @@ class InventoryAndObjectivesTest {
         state = GameEngine.buildFacility(state, FacilityId.RAIN_BARREL).also { assertTrue(it.success) }.state
         state = GameEngine.buildFacility(state, FacilityId.SOLAR_LAMP).also { assertTrue(it.success) }.state
 
-        // 3. Craft all 5 permanent 0 lb Gear tools
+        // 3. Equipment Blueprints required before crafting all 5 permanent 0 lb Gear tools
+        val blockedBeforeBp = GameEngine.craftTool(state, CraftToolRecipe.FISHING_ROD)
+        assertFalse("Crafting gear without learning blueprint must fail", blockedBeforeBp.success)
         for (recipe in CraftToolRecipe.entries) {
+            state = state.copy(pack = state.pack + (recipe.blueprintItem to 1))
+            val learned = GameEngine.learnBlueprint(state, recipe.blueprintItem)
+            assertTrue("Expected manual learnBlueprint to succeed for ${recipe.blueprintItem}", learned.success)
+            state = learned.state
             state = GameEngine.craftTool(state, recipe).also { assertTrue("Failed to craft ${recipe.tool}: ${it.message}", it.success) }.state
         }
         assertEquals(5, state.craftedTools.size)
+        assertEquals(5, state.unlockedBlueprints.size)
         assertTrue(GameRules.hasRainProtection(state))
 
         // 4. Pine Ridge Woods: Chop (+4 Lumber with Iron Hatchet), Forage, Set Snare -> Sleep -> Check Snare!
@@ -461,5 +468,58 @@ class InventoryAndObjectivesTest {
         state = GameEngine.adminJumpToEvent(state, EventId.LOW_WATER).state
         assertEquals(LocationId.RAIL_YARD, state.location)
         assertTrue(GameRules.isLowWaterOpen(state))
+    }
+
+    @Test
+    fun equipmentBlueprintsRequireManualLearnDropWithPityProtectOnRescueAndPersistInSave() {
+        L10n.lang = AppLang.EN
+
+        // 1. Accepting Silas intro mission gives physical BP_FISHING_ROD (0 lb) without auto-learning it
+        var state = GameState(location = LocationId.WOODS, cash = 30)
+        state = GameEngine.handleDialogueOutcome(state, "silas.quest1.accept").also { assertTrue(it.success) }.state
+        assertEquals(1, state.pack[ItemId.BP_FISHING_ROD])
+        assertFalse("Blueprint must NOT auto-learn; player must tap Learn manually", GameRules.hasBlueprintLearned(state, ItemId.FISHING_ROD))
+
+        // 2. Unlearned blueprint is protected on Rescue!
+        val rescuePreview = GameRules.previewRescueLoss(state.copy(pack = mapOf(ItemId.BP_FISHING_ROD to 1, ItemId.STONE to 2)))
+        assertNull("Unlearned blueprint must be protected on rescue", rescuePreview.itemsLost[ItemId.BP_FISHING_ROD])
+        assertTrue(rescuePreview.protectedItems.any { it.contains("Fishing Rod") })
+
+        // 3. Manual Learn consumes physical item, unlocks tool, and notifies if re-learning a duplicate
+        val learned = GameEngine.learnBlueprint(state, ItemId.BP_FISHING_ROD)
+        assertTrue(learned.success)
+        assertTrue(learned.message.contains("Blueprint learned", ignoreCase = true))
+        state = learned.state
+        assertNull(state.pack[ItemId.BP_FISHING_ROD])
+        assertTrue(GameRules.hasBlueprintLearned(state, ItemId.FISHING_ROD))
+
+        val dupState = state.copy(pack = mapOf(ItemId.BP_FISHING_ROD to 1))
+        val dupLearn = GameEngine.learnBlueprint(dupState, ItemId.BP_FISHING_ROD)
+        assertFalse("Already learned duplicate blueprint must warn and keep item for selling", dupLearn.success)
+        assertTrue(dupLearn.message.contains("already learned", ignoreCase = true))
+        assertEquals(1, dupLearn.state.pack[ItemId.BP_FISHING_ROD])
+
+        // 4. Low-chance looting drop with pity guarantees BP_IRON_AXE eventually from Quarry mining
+        var quarryState = GameState(location = LocationId.QUARRY, stamina = 60, day = 1)
+        var dropped = false
+        for (attempt in 1..20) {
+            quarryState = quarryState.copy(stamina = 60, pack = emptyMap())
+            val mined = GameEngine.mineAtQuarry(quarryState, ItemId.SCRAP)
+            assertTrue(mined.success)
+            quarryState = mined.state
+            if ((quarryState.pack[ItemId.BP_IRON_AXE] ?: 0) > 0 || (quarryState.stash[ItemId.BP_IRON_AXE] ?: 0) > 0) {
+                dropped = true
+                break
+            }
+        }
+        assertTrue("Expected Quarry mining pity system to eventually drop Blueprint: Iron Hatchet", dropped)
+
+        // 5. Codec round-trip + legacy craftedTools backwards compatibility
+        val rt = GameStateCodec.decode(GameStateCodec.encode(state))
+        assertEquals(state, rt)
+        val legacyWithTool = GameStateCodec.encode(GameState(craftedTools = setOf(ItemId.LANTERN), unlockedBlueprints = emptySet()))
+            .replace("\"unlockedBlueprints\":[],", "")
+        val decodedLegacy = GameStateCodec.decode(legacyWithTool)
+        assertTrue("Legacy save with crafted Lantern must auto-unlock its blueprint", GameRules.hasBlueprintLearned(decodedLegacy, ItemId.LANTERN))
     }
 }

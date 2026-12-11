@@ -97,7 +97,8 @@ enum class ItemId(
     val healthRestore: Int = 0,
     val wellFedMinutes: Int = 0,
     val curesBruised: Boolean = false,
-    val isEquipTool: Boolean = false
+    val isEquipTool: Boolean = false,
+    val blueprintForTool: ItemId? = null
 ) {
     LUMBER(
         id = "lumber",
@@ -394,13 +395,86 @@ enum class ItemId(
         usageHint = "Equipped automatically in Gear. Boosts Old Hydro Dam turbine salvage.",
         sourceHint = "Craft at Mercer Garage Workbench (2 Scrap, 1 Copper Wire, 1 Battery Cell, $8).",
         isEquipTool = true
+    ),
+    // --- Physical Equipment Blueprints (0 lb · Learn manually from Pack to unlock Workbench crafting) ---
+    BP_FISHING_ROD(
+        id = "bp_fishing_rod",
+        displayName = "Blueprint: Fishing Rod",
+        category = ItemCategory.QUEST,
+        weightHalfLb = 0,
+        maxStack = 1,
+        sellPrice = 10,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_blueprint_32.png",
+        description = "Rolled rigging schematics for a willow Fishing Rod. Open Pack and tap 'Learn Blueprint' to unlock crafting at your Workbench.",
+        usageHint = "Tap 'Learn Blueprint' in Pack to unlock Fishing Rod crafting. Duplicates sell for $10.",
+        sourceHint = "Accept Silas's intro quest, finish 2 Daily Market Jobs, or rare drop in Rail Yard crates / Woods forage.",
+        blueprintForTool = FISHING_ROD
+    ),
+    BP_SNARE_TRAP(
+        id = "bp_snare_trap",
+        displayName = "Blueprint: Wire Snare",
+        category = ItemCategory.QUEST,
+        weightHalfLb = 0,
+        maxStack = 1,
+        sellPrice = 10,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_blueprint_32.png",
+        description = "Trapper's sketch for a reusable spring-wire snare. Tap 'Learn Blueprint' in Pack to unlock crafting at your Workbench.",
+        usageHint = "Tap 'Learn Blueprint' in Pack to unlock Wire Snare crafting. Duplicates sell for $10.",
+        sourceHint = "Finish Silas's Fish mission (Stage 1) or rare drop when Foraging Pine Ridge Woods (boosted in Storm).",
+        blueprintForTool = SNARE_TRAP
+    ),
+    BP_RAINCOAT(
+        id = "bp_raincoat",
+        displayName = "Blueprint: Oilskin Raincoat",
+        category = ItemCategory.QUEST,
+        weightHalfLb = 0,
+        maxStack = 1,
+        sellPrice = 10,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_blueprint_32.png",
+        description = "Waxed canvas tailoring pattern for a stormproof Oilskin Raincoat. Tap 'Learn Blueprint' in Pack to unlock Workbench crafting.",
+        usageHint = "Tap 'Learn Blueprint' in Pack to unlock Raincoat crafting. Duplicates sell for $10.",
+        sourceHint = "Help Mae in Quarry Call, buy from Silas ($18), or rare drop at Rail Yard (boosted during Rain).",
+        blueprintForTool = RAINCOAT
+    ),
+    BP_IRON_AXE(
+        id = "bp_iron_axe",
+        displayName = "Blueprint: Iron Hatchet",
+        category = ItemCategory.QUEST,
+        weightHalfLb = 0,
+        maxStack = 1,
+        sellPrice = 10,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_blueprint_32.png",
+        description = "Forging guide for a balanced Iron Hatchet. Tap 'Learn Blueprint' in Pack to unlock crafting at your Workbench.",
+        usageHint = "Tap 'Learn Blueprint' in Pack to unlock Iron Hatchet crafting. Duplicates sell for $10.",
+        sourceHint = "Return Eli's borrowed cart, deliver Market Run, or rare drop when Mining Quarry / Chopping Woods.",
+        blueprintForTool = IRON_AXE
+    ),
+    BP_LANTERN(
+        id = "bp_lantern",
+        displayName = "Blueprint: Brass Lantern",
+        category = ItemCategory.QUEST,
+        weightHalfLb = 0,
+        maxStack = 1,
+        sellPrice = 10,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_blueprint_32.png",
+        description = "Wiring blueprint for a battery-backed Brass Lantern. Tap 'Learn Blueprint' in Pack to unlock Workbench crafting.",
+        usageHint = "Tap 'Learn Blueprint' in Pack to unlock Brass Lantern crafting. Duplicates sell for $10.",
+        sourceHint = "Honor June's share promise, finish Silas's Herb mission (Stage 2), or rare drop at Old Hydro Dam.",
+        blueprintForTool = LANTERN
     );
 
     val isEdible: Boolean get() = hungerRestore > 0
     val isMedical: Boolean get() = !isEdible && (healthRestore > 0 || curesBruised)
+    val isBlueprint: Boolean get() = blueprintForTool != null
 
     companion object {
         fun fromId(id: String): ItemId = entries.first { it.id == id }
+        fun blueprintFor(tool: ItemId): ItemId? = entries.firstOrNull { it.blueprintForTool == tool }
     }
 }
 
@@ -591,15 +665,16 @@ enum class CookRecipeId(
 
 enum class CraftToolRecipe(
     val tool: ItemId,
+    val blueprintItem: ItemId,
     val materials: Map<ItemId, Int>,
     val cashCost: Int,
     val minutes: Int
 ) {
-    FISHING_ROD(ItemId.FISHING_ROD, mapOf(ItemId.LUMBER to 2, ItemId.SCRAP to 2), 5, 20),
-    SNARE_TRAP(ItemId.SNARE_TRAP, mapOf(ItemId.SCRAP to 2, ItemId.LUMBER to 1), 4, 15),
-    RAINCOAT(ItemId.RAINCOAT, mapOf(ItemId.SCRAP to 3, ItemId.HERBS to 2), 10, 25),
-    IRON_AXE(ItemId.IRON_AXE, mapOf(ItemId.LUMBER to 2, ItemId.SCRAP to 4, ItemId.STONE to 2), 10, 30),
-    LANTERN(ItemId.LANTERN, mapOf(ItemId.SCRAP to 2, ItemId.COPPER_WIRE to 1, ItemId.BATTERY_CELL to 1), 8, 25);
+    FISHING_ROD(ItemId.FISHING_ROD, ItemId.BP_FISHING_ROD, mapOf(ItemId.LUMBER to 2, ItemId.SCRAP to 2), 5, 20),
+    SNARE_TRAP(ItemId.SNARE_TRAP, ItemId.BP_SNARE_TRAP, mapOf(ItemId.SCRAP to 2, ItemId.LUMBER to 1), 4, 15),
+    RAINCOAT(ItemId.RAINCOAT, ItemId.BP_RAINCOAT, mapOf(ItemId.SCRAP to 3, ItemId.HERBS to 2), 10, 25),
+    IRON_AXE(ItemId.IRON_AXE, ItemId.BP_IRON_AXE, mapOf(ItemId.LUMBER to 2, ItemId.SCRAP to 4, ItemId.STONE to 2), 10, 30),
+    LANTERN(ItemId.LANTERN, ItemId.BP_LANTERN, mapOf(ItemId.SCRAP to 2, ItemId.COPPER_WIRE to 1, ItemId.BATTERY_CELL to 1), 8, 25);
 }
 
 data class DailyJobData(
@@ -883,6 +958,8 @@ data class GameState(
     ),
     val questStash: Set<ItemId> = emptySet(),
     val craftedTools: Set<ItemId> = emptySet(),
+    val unlockedBlueprints: Set<ItemId> = emptySet(),
+    val blueprintPity: Map<ItemId, Int> = emptyMap(),
     val facilities: Set<FacilityId> = emptySet(),
     val garden: GardenPlotState = GardenPlotState(),
     val harvestCount: Int = 0,
@@ -908,6 +985,7 @@ data class GameState(
     val fishedDay: Int = 0,
     val fishCountToday: Int = 0,
     val dailyJobCompletedDay: Int = 0,
+    val dailyJobsCompletedCount: Int = 0,
     val silasQuestStage: Int = 0,
     val restedCharges: Int = 0,
     val wellFedUntilAbsMin: Int = 0,

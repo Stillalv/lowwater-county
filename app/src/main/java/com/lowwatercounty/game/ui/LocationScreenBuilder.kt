@@ -496,8 +496,13 @@ object LocationScreenBuilder {
                         addView(ui.threeColumnRow(tiles, bottomMarginDp = 0))
                     } else {
                         val hasBench = FacilityId.WORKBENCH in state.facilities
+                        val unlearnedHeld = CraftToolRecipe.entries.any { !GameRules.hasBlueprintLearned(state, it.tool) && GameRules.ownsBlueprintItem(state, it.blueprintItem) }
                         if (!hasBench) {
                             addView(ui.smallText(L10n.t("Build Workbench first to craft permanent 0 lb Gear!", "Bangun Meja Kerja dulu untuk craft Alat 0 lb!"), ui.amber))
+                        } else if (unlearnedHeld) {
+                            addView(ui.smallText(L10n.t("You hold an unlearned Blueprint! Open Pack → tap 'Learn Blueprint'.", "Kamu punya Blueprint belum dipelajari! Buka Tas → ketuk 'Pelajari Blueprint'."), ui.amber, bold = true))
+                        } else if (state.unlockedBlueprints.size < CraftToolRecipe.entries.size) {
+                            addView(ui.smallText(L10n.t("Tap any locked 🔒 Gear to see where to find its Blueprint.", "Ketuk Alat terkunci 🔒 untuk melihat info lokasi Blueprint-nya."), ui.recovery))
                         }
                         val recipes = CraftToolRecipe.entries
                         val row1 = recipes.take(3).map { r -> buildToolTile(ui, state, r, hasBench, cb) }
@@ -593,15 +598,29 @@ object LocationScreenBuilder {
 
     private fun buildToolTile(ui: UiKit, state: GameState, r: CraftToolRecipe, hasBench: Boolean, cb: Callbacks): View {
         val owned = r.tool in state.craftedTools
-        val canCraft = !owned && hasBench && state.cash >= r.cashCost &&
+        val learned = GameRules.hasBlueprintLearned(state, r.tool)
+        val holdsScroll = !learned && GameRules.ownsBlueprintItem(state, r.blueprintItem)
+        val canCraft = !owned && learned && hasBench && state.cash >= r.cashCost &&
             r.materials.all { (item, qty) -> GameRules.totalOwnedStock(state, item) >= qty }
-        val costLine = if (owned) L10n.t("Owned ✓", "Punya ✓") else r.materials.entries.joinToString("+") { "${it.value}${L10n.itemShortTag(it.key)}" } + " $${r.cashCost}"
+        val icon = when {
+            owned || learned -> r.tool.iconAsset
+            holdsScroll -> r.blueprintItem.iconAsset
+            else -> "runtime/ui/ic_lock_24.png"
+        }
+        val costLine = when {
+            owned -> L10n.t("Owned ✓", "Punya ✓")
+            holdsScroll -> L10n.t("Learn in Pack!", "Pelajari di Tas!")
+            !learned -> L10n.t("🔒 Blueprint", "🔒 Blueprint")
+            else -> r.materials.entries.joinToString("+") { "${it.value}${L10n.itemShortTag(it.key)}" } + " $${r.cashCost}"
+        }
+        // Keep locked gear tiles tappable so players immediately get the exact Blueprint hint toast!
+        val clickable = canCraft || (!owned && !learned)
         return ui.compactGridTile(
-            iconAsset = r.tool.iconAsset,
+            iconAsset = icon,
             title = L10n.itemShortTag(r.tool),
             subtitle = costLine,
-            highlight = canCraft,
-            enabled = canCraft
+            highlight = canCraft || holdsScroll,
+            enabled = clickable
         ) { cb.onCraftTool(r) }
     }
 
@@ -663,7 +682,10 @@ object LocationScreenBuilder {
             1 -> {
                 root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
                     addView(ui.smallText(if (staffed) L10n.t("Sell from Pack (Counter Open)", "Jual dari Tas (Kasir Buka)") else L10n.t("Sell via Drop Box (24/7)", "Jual lewat Kotak Drop (24 Jam)"), ui.recovery))
-                    val sellables = ItemId.entries.filter { it.sellPrice != null && (state.pack[it] ?: 0) > 0 }
+                    // Exclude unlearned blueprints from quick Market Sell so players never accidentally sell one before learning!
+                    val sellables = ItemId.entries.filter {
+                        it.sellPrice != null && (state.pack[it] ?: 0) > 0 && !GameRules.isUnlearnedBlueprint(state, it)
+                    }
                     if (sellables.isEmpty()) {
                         addView(ui.bodyText(L10n.t("Carry Lumber, Scrap, Stone, Produce, Fish, Herbs, or Dam parts in your Pack to sell.", "Bawa Kayu, Besi, Batu, Panen, Ikan, Herbal, atau komponen di Tas untuk dijual."), ui.paper, sizeSp = 13f))
                     } else {

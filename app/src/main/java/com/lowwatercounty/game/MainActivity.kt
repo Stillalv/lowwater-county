@@ -1210,6 +1210,10 @@ class MainActivity : AppCompatActivity() {
                                 packUiState = packUiState.copy(allowEmptySelection = false)
                                 applyOutcome(GameEngine.useBandage(gameState), "use_bandage")
                             },
+                            onLearnBlueprint = { bpItem ->
+                                packUiState = packUiState.copy(allowEmptySelection = false)
+                                applyOutcome(GameEngine.learnBlueprint(gameState, bpItem), "learn_${bpItem.id}")
+                            },
                             onUnloadItem = { item, qty ->
                                 packUiState = packUiState.copy(allowEmptySelection = false)
                                 applyOutcome(GameEngine.unloadToStash(gameState, item, qty), "unload_${item.id}")
@@ -1558,6 +1562,9 @@ class MainActivity : AppCompatActivity() {
                         },
                         onUnlockFacility = { fac ->
                             applyOutcome(GameEngine.adminUnlockFacility(gameState, fac), "admin_fac_${fac.id}")
+                        },
+                        onUnlockAllBlueprints = {
+                            applyOutcome(GameEngine.adminUnlockAllBlueprints(gameState), "admin_unlock_bps")
                         },
                         onJumpToEvent = { ev ->
                             currentOverlay = OverlayScreen.None

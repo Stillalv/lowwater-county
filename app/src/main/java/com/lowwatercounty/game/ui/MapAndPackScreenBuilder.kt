@@ -229,6 +229,7 @@ object MapAndPackScreenBuilder {
         val onOpenCharacter: () -> Unit,
         val onEatItem: (ItemId) -> Unit,
         val onUseBandage: () -> Unit,
+        val onLearnBlueprint: (ItemId) -> Unit,
         val onUnloadItem: (ItemId, Int) -> Unit,
         val onUnloadAll: () -> Unit,
         val onLoadFromStash: (ItemId, Int) -> Unit,
@@ -632,6 +633,14 @@ object MapAndPackScreenBuilder {
 
                     addChip("×$qty / ×${item.maxStack}/slot", ui.paper)
                     addChip(if (qty > 1) "$stackW lb ($unitW/ea)" else "$stackW lb", ui.recovery)
+                    if (item.isBlueprint) {
+                        val learned = GameRules.hasBlueprintLearned(state, item.blueprintForTool!!)
+                        addChip(
+                            if (learned) L10n.t("✓ Learned", "✓ Dipelajari") else L10n.t("🔒 Unlearned", "🔒 Belum Dipelajari"),
+                            if (learned) ui.recovery else ui.amber,
+                            if (learned) ui.recovery else ui.amber
+                        )
+                    }
                     item.sellPrice?.let { price -> addChip("$$price/ea", ui.amber, ui.amber) }
                     if (item.hungerRestore > 0) addChip("+${item.hungerRestore}% ${L10n.t("Food", "Lapar")}", ui.recovery)
                     if (item.staminaRestore > 0) addChip("+${item.staminaRestore}⚡", ui.amber)
@@ -686,6 +695,18 @@ object MapAndPackScreenBuilder {
                 cb.onUseBandage()
             })
         }
+        if (item.isBlueprint && (packUi.storageTab == PackStorageTab.BACKPACK || state.location == LocationId.GARAGE)) {
+            val learned = GameRules.hasBlueprintLearned(state, item.blueprintForTool!!)
+            if (!learned) {
+                actions.add(ui.primaryButton(L10n.t("Learn Blueprint", "Pelajari Blueprint"), compact = true) {
+                    cb.onLearnBlueprint(item)
+                })
+            } else {
+                actions.add(ui.secondaryButton(L10n.t("Already Learned ✓", "Sudah Dipelajari ✓"), compact = true) {
+                    cb.onLearnBlueprint(item)
+                })
+            }
+        }
 
         if (packUi.storageTab == PackStorageTab.BACKPACK) {
             if (state.location == LocationId.GARAGE) {
@@ -693,7 +714,7 @@ object MapAndPackScreenBuilder {
                 if (qty > 1) {
                     actions.add(ui.secondaryButton(L10n.t("Unload Stack (×$qty)", "Simpan Semua (×$qty)"), compact = true) { cb.onUnloadItem(item, qty) })
                 }
-            } else if (state.location == LocationId.MARKET && item.sellPrice != null) {
+            } else if (state.location == LocationId.MARKET && item.sellPrice != null && !GameRules.isUnlearnedBlueprint(state, item)) {
                 actions.add(ui.primaryButton(L10n.t("Sell 1 (+$${item.sellPrice})", "Jual 1 (+$${item.sellPrice})"), compact = true) { cb.onSellFromPack(item, 1) })
                 if (qty > 1) {
                     actions.add(ui.secondaryButton(L10n.t("Sell Stack (+$${item.sellPrice * qty})", "Jual ×$qty (+$${item.sellPrice * qty})"), compact = true) { cb.onSellFromPack(item, qty) })
@@ -701,9 +722,15 @@ object MapAndPackScreenBuilder {
             } else {
                 actions.add(ui.secondaryButton(L10n.t("Drop 1", "Buang 1"), compact = true) {
                     if (slot.isQuestProtected) {
+                        val dropTitle = if (item.isBlueprint) L10n.t("Drop unlearned blueprint?", "Buang blueprint belum dipelajari?") else L10n.t("Drop quest item?", "Buang item quest?")
+                        val dropMsg = if (item.isBlueprint) {
+                            L10n.t("${item.displayName} has not been learned yet! Tap 'Learn Blueprint' first, or drop anyway?", "${L10n.itemName(item)} belum dipelajari! Ketuk 'Pelajari Blueprint' dulu, atau tetap buang?")
+                        } else {
+                            L10n.t("${item.displayName} is needed for a main objective. Drop anyway?", "${L10n.itemName(item)} dibutuhkan untuk misi utama. Tetap buang?")
+                        }
                         ui.showAccessibleConfirmDialog(
-                            title = L10n.t("Drop quest item?", "Buang item quest?"),
-                            message = L10n.t("${item.displayName} is needed for a main objective. Drop anyway?", "${L10n.itemName(item)} dibutuhkan untuk misi utama. Tetap buang?"),
+                            title = dropTitle,
+                            message = dropMsg,
                             confirmLabel = L10n.t("Drop", "Buang"),
                             cancelLabel = L10n.t("Keep", "Simpan")
                         ) { cb.onDropFromPack(item, 1) }
@@ -754,10 +781,25 @@ object MapAndPackScreenBuilder {
             addView(ui.iconTextRow("runtime/items/item_basic_tools_32.png", "${L10n.t("Basic Tools", "Perkakas Dasar")} — ${L10n.t("Always equipped", "Selalu terpasang")}", ui.recovery, bold = true))
             for (r in CraftToolRecipe.entries) {
                 val owned = r.tool in state.craftedTools
-                val tag = if (owned) L10n.t("EQUIPPED", "TERPASANG") else L10n.t("Craft at Workbench", "Craft di Meja Kerja")
-                addView(ui.subCard(if (owned) ui.cardDark else ui.deepSlot, if (owned) ui.recovery else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 4).apply {
-                    addView(ui.iconTextRow(r.tool.iconAsset, "${L10n.itemName(r.tool)} [$tag]", if (owned) ui.amber else ui.paper, bold = owned))
-                    addView(ui.smallText(L10n.itemDescription(r.tool), if (owned) ui.recovery else ui.moss))
+                val learned = GameRules.hasBlueprintLearned(state, r.tool)
+                val hasScroll = GameRules.ownsBlueprintItem(state, r.blueprintItem)
+                val tag = when {
+                    owned -> L10n.t("EQUIPPED", "TERPASANG")
+                    learned -> L10n.t("BLUEPRINT READY", "BLUEPRINT SIAP")
+                    hasScroll -> L10n.t("LEARN IN PACK!", "PELAJARI DI TAS!")
+                    else -> L10n.t("LOCKED · NEED BLUEPRINT", "TERKUNCI · BUTUH BLUEPRINT")
+                }
+                val strokeColor = when {
+                    owned -> ui.recovery
+                    learned || hasScroll -> ui.amber
+                    else -> ui.borderDim
+                }
+                addView(ui.subCard(if (owned || learned) ui.cardDark else ui.deepSlot, strokeColor, paddingH = 8, paddingV = 6, bottomMarginDp = 4).apply {
+                    addView(ui.iconTextRow(if (owned || learned) r.tool.iconAsset else r.blueprintItem.iconAsset, "${L10n.itemName(r.tool)} [$tag]", if (owned || hasScroll) ui.amber else ui.paper, bold = owned || learned))
+                    addView(ui.smallText(L10n.itemDescription(r.tool), if (owned || learned) ui.recovery else ui.paper))
+                    if (!learned) {
+                        addView(ui.smallText("${L10n.t("Blueprint", "Blueprint")}: ${L10n.itemSource(r.blueprintItem)}", ui.amber))
+                    }
                 })
             }
         })

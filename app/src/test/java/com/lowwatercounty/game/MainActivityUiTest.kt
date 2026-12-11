@@ -513,7 +513,7 @@ class MainActivityUiTest {
         val modal = activity.testModalBackdrop()
         assertEquals(View.VISIBLE, modal.visibility)
         assertNotNull(findTextView(modal) { it.contains("Admin Book") })
-        assertNotNull(findTextView(modal) { it == "Items (21)" })
+        assertNotNull(findTextView(modal) { it == "Items (${ItemId.entries.size})" })
         assertNotNull(findTextView(modal) { it == "Maps (6)" })
         assertNotNull(findTextView(modal) { it == "NPCs (4)" })
 
@@ -536,5 +536,50 @@ class MainActivityUiTest {
             beforeMin + 3,
             activity.testGameState().minuteOfDay
         )
+    }
+
+    @Test
+    fun blueprintPhysicalItemLearnsManuallyWithNotificationAndUnlocksWorkbenchCraft() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val store = com.lowwatercounty.game.media.PixelAssetStore(ctx)
+        assertNotNull("Expected custom 32x32 blueprint PNG in assets", store.getBitmap("runtime/items/item_blueprint_32.png"))
+
+        val activity = launchWithLang(AppLang.ID)
+        findTextView(activity.testModalBackdrop()) { it.contains("Lewati") }?.performClick()
+
+        // Holding physical BP_IRON_AXE in Pack (not yet learned) at Mercer Garage with Workbench
+        activity.testApplyGameState(
+            GameState(
+                location = LocationId.GARAGE,
+                cash = 25,
+                facilities = setOf(FacilityId.WORKBENCH),
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard"),
+                pack = mapOf(ItemId.BP_IRON_AXE to 1),
+                stash = mapOf(ItemId.LUMBER to 4, ItemId.SCRAP to 6, ItemId.STONE to 4)
+            )
+        )
+
+        // Open Pack -> verify "Pelajari Blueprint" button exists -> tap it -> notification & unlocked!
+        val packTab = findByContentDesc(activity.testBottomNav()) { it.startsWith("Tas") }!!
+        packTab.performClick()
+        layoutAtDp(activity, 360, 780)
+
+        val learnBtn = findTextView(activity.testWindowRoot()) { it == "Pelajari Blueprint" }
+        assertNotNull("Expected manual 'Pelajari Blueprint' button in Pack Inspector", learnBtn)
+        learnBtn!!.performClick()
+
+        assertTrue(ItemId.IRON_AXE in activity.testGameState().unlockedBlueprints)
+        assertNull(activity.testGameState().pack[ItemId.BP_IRON_AXE])
+        val toastText = collectViews(activity.testToastHost()).filterIsInstance<TextView>().joinToString(" ") { it.text?.toString().orEmpty() }
+        assertTrue("Expected blueprint learned toast notification, got: $toastText", toastText.contains("Blueprint dipelajari", ignoreCase = true))
+
+        // Duplicate blueprint in Pack after learning -> shows "Sudah Dipelajari ✓" and tapping notifies player!
+        activity.testApplyGameState(activity.testGameState().copy(pack = mapOf(ItemId.BP_IRON_AXE to 1)))
+        layoutAtDp(activity, 360, 780)
+        val alreadyBtn = findTextView(activity.testWindowRoot()) { it.contains("Sudah Dipelajari") }
+        assertNotNull("Expected 'Sudah Dipelajari ✓' button on duplicate blueprint", alreadyBtn)
+        alreadyBtn!!.performClick()
+        val dupToast = collectViews(activity.testToastHost()).filterIsInstance<TextView>().joinToString(" ") { it.text?.toString().orEmpty() }
+        assertTrue("Expected already-learned notification toast, got: $dupToast", dupToast.contains("sudah dipelajari", ignoreCase = true))
     }
 }

@@ -30,6 +30,22 @@ object GameRules {
 
     fun hasTool(state: GameState, tool: ItemId): Boolean = tool in state.craftedTools
 
+    fun hasBlueprintLearned(state: GameState, tool: ItemId): Boolean =
+        tool in state.unlockedBlueprints || tool in state.craftedTools
+
+    fun ownsBlueprintItem(state: GameState, bpItem: ItemId): Boolean =
+        (state.pack[bpItem] ?: 0) > 0 || (state.stash[bpItem] ?: 0) > 0 || bpItem in state.questStash
+
+    fun isUnlearnedBlueprint(state: GameState, item: ItemId): Boolean {
+        val target = item.blueprintForTool ?: return false
+        return !hasBlueprintLearned(state, target)
+    }
+
+    fun needsBlueprintDrop(state: GameState, bpItem: ItemId): Boolean {
+        val target = bpItem.blueprintForTool ?: return false
+        return !hasBlueprintLearned(state, target) && !ownsBlueprintItem(state, bpItem)
+    }
+
     fun hasRainProtection(state: GameState): Boolean = ItemId.RAINCOAT in state.craftedTools
 
     fun hasPersonalCart(state: GameState): Boolean =
@@ -198,6 +214,7 @@ object GameRules {
                         protectedFuseMarked = true
                         true
                     }
+                    isUnlearnedBlueprint(state, item) -> true
                     else -> false
                 }
                 slots.add(
@@ -267,7 +284,7 @@ object GameRules {
                         item = item,
                         quantity = stackQty,
                         maxStack = item.maxStack,
-                        isQuestProtected = false
+                        isQuestProtected = isUnlearnedBlueprint(state, item)
                     )
                 )
                 remaining -= stackQty
@@ -588,6 +605,11 @@ object GameRules {
                 if (qty > 1) {
                     eligible[item] = qty - 1
                 }
+            } else if (isUnlearnedBlueprint(state, item)) {
+                protectedLabels.add("${item.displayName} (blueprint)")
+                if (qty > 1) {
+                    eligible[item] = qty - 1
+                }
             } else {
                 eligible[item] = qty
             }
@@ -775,6 +797,7 @@ object GameRules {
         val fishQty = state.pack[ItemId.FISH] ?: 0
         val herbQty = state.pack[ItemId.HERBS] ?: 0
         val fuseOwned = state.damFuse >= 1 || (state.pack[ItemId.TURBINE_FUSE] ?: 0) > 0 || ItemId.TURBINE_FUSE in state.questStash || isDamPowered(state)
+        val offerRaincoatBp = needsBlueprintDrop(state, ItemId.BP_RAINCOAT)
 
         return when (state.silasQuestStage) {
             0 -> DialogueNodeData(
@@ -783,12 +806,12 @@ object GameRules {
                 expression = "neutral",
                 condition = "silas.stage0",
                 line = L10n.t(
-                    "Name's Silas. I run a skiff down from the north spillway. Bring me 2 River Catfish and I'll trade you 2 Copper Wire plus $10 — you'll need wire for Old Hydro Dam.",
-                    "Saya Silas, pedagang perahu dari bendungan utara. Bawakan 2 Ikan Sungai, saya tukar 2 Kabel Tembaga plus $10 — kamu butuh kabel untuk Bendungan Tua."
+                    "Name's Silas. I run a skiff down from the north spillway. Take my Fishing Rod blueprint, bring me 2 River Catfish, and I'll trade you 2 Copper Wire + $10 + my Wire Snare schematic!",
+                    "Saya Silas, pedagang perahu dari bendungan utara. Ambil Blueprint Alat Pancing ini, bawakan 2 Ikan Sungai, saya tukar 2 Kabel Tembaga + $10 + Blueprint Jerat Kawat!"
                 ),
                 choices = listOf(
                     DialogueChoiceData(
-                        L10n.t("Accept: Bring 2 River Catfish", "Terima Misi: Cari 2 Ikan Sungai"),
+                        L10n.t("Accept: Get Fishing Rod Blueprint", "Terima Misi: Dapat Blueprint Pancing"),
                         "silas.quest1.accept"
                     ),
                     DialogueChoiceData(
@@ -807,17 +830,20 @@ object GameRules {
                 expression = if (fishQty >= 2) "relieved" else "neutral",
                 condition = "silas.stage1",
                 line = L10n.t(
-                    "Got those 2 River Catfish yet? Craft a Fishing Rod at your Workbench and cast at Rail Yard or Old Dam.",
-                    "Sudah dapat 2 Ikan Sungai? Buat Alat Pancing di Meja Kerja lalu memancing di Rail Yard atau Bendungan Tua."
+                    "Got those 2 River Catfish yet? Learn the Fishing Rod Blueprint in your Pack, craft it at your Workbench, and cast at Rail Yard or Old Dam.",
+                    "Sudah dapat 2 Ikan Sungai? Pelajari Blueprint Pancing di Tas, craft di Meja Kerja, lalu memancing di Rail Yard atau Bendungan Tua."
                 ),
                 choices = buildList {
                     if (fishQty >= 2) {
                         add(
                             DialogueChoiceData(
-                                L10n.t("Hand over 2 Fish → 2 Copper Wire + $10", "Serahkan 2 Ikan → 2 Kabel + $10"),
+                                L10n.t("Hand over 2 Fish → 2 Copper + $10 + Snare BP", "Serahkan 2 Ikan → 2 Kabel + $10 + BP Jerat"),
                                 "silas.quest1.deliver"
                             )
                         )
+                    }
+                    if (offerRaincoatBp) {
+                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Oilskin Raincoat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
                     }
                     add(DialogueChoiceData(L10n.t("Buy 1 Copper Wire ($6)", "Beli 1 Kabel Tembaga ($6)"), "silas.buy.copper"))
                     if (!fuseOwned) {
@@ -833,17 +859,20 @@ object GameRules {
                 expression = if (herbQty >= 2) "relieved" else "neutral",
                 condition = "silas.stage2",
                 line = L10n.t(
-                    "Good haul! One more trade: bring 2 Medicinal Herbs from Pine Ridge Woods and I'll give you 2 Battery Cells and a hot Camp Stew.",
-                    "Mantap! Satu misi lagi: bawakan 2 Herbal Obat dari Hutan Pine Ridge, saya kasih 2 Sel Baterai dan 1 Sup Hangat."
+                    "Good haul! One more trade: bring 2 Medicinal Herbs from Pine Ridge Woods and I'll give you 2 Battery Cells, hot Camp Stew, and a Brass Lantern Blueprint.",
+                    "Mantap! Satu misi lagi: bawakan 2 Herbal Obat dari Hutan Pine Ridge, saya kasih 2 Sel Baterai, Sup Hangat, dan Blueprint Lentera."
                 ),
                 choices = buildList {
                     if (herbQty >= 2) {
                         add(
                             DialogueChoiceData(
-                                L10n.t("Hand over 2 Herbs → 2 Batteries + Camp Stew", "Serahkan 2 Herbal → 2 Baterai + Sup"),
+                                L10n.t("Hand over 2 Herbs → 2 Batteries + Stew + Lantern BP", "Serahkan 2 Herbal → 2 Baterai + Sup + BP Lentera"),
                                 "silas.quest2.deliver"
                             )
                         )
+                    }
+                    if (offerRaincoatBp) {
+                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Oilskin Raincoat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
                     }
                     add(DialogueChoiceData(L10n.t("Buy 1 Battery Cell ($8)", "Beli 1 Sel Baterai ($8)"), "silas.buy.battery"))
                     if (!fuseOwned) {
@@ -864,6 +893,9 @@ object GameRules {
                 ),
                 choices = buildList {
                     add(DialogueChoiceData(L10n.t("Trade 2 Fish → 2 Copper Wire", "Tukar 2 Ikan → 2 Kabel Tembaga"), "silas.trade.fish_copper"))
+                    if (offerRaincoatBp) {
+                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Oilskin Raincoat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
+                    }
                     add(DialogueChoiceData(L10n.t("Buy 1 Battery Cell ($8)", "Beli 1 Sel Baterai ($8)"), "silas.buy.battery"))
                     if (!fuseOwned) {
                         add(DialogueChoiceData(L10n.t("Buy Spare Heavy Fuse ($18)", "Beli Sekring Turbin ($18)"), "silas.buy.fuse"))

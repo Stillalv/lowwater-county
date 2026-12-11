@@ -3,8 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val appVersionCode = (project.findProperty("lowwater.versionCode") as String?)?.toIntOrNull() ?: 8
-val appVersionName = (project.findProperty("lowwater.versionName") as String?) ?: "2.3.0"
+val appVersionCode = (project.findProperty("lowwater.versionCode") as String?)?.toIntOrNull() ?: 9
+val appVersionName = (project.findProperty("lowwater.versionName") as String?) ?: "2.4.0"
 
 android {
     namespace = "com.lowwatercounty.game"

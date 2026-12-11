@@ -28,6 +28,8 @@ object GameStateCodec {
         obj.put("stash", encodeItemMap(state.stash))
         obj.put("questStash", JSONArray(state.questStash.map { it.id }))
         obj.put("craftedTools", JSONArray(state.craftedTools.map { it.id }))
+        obj.put("unlockedBlueprints", JSONArray(state.unlockedBlueprints.map { it.id }))
+        obj.put("blueprintPity", encodeItemMap(state.blueprintPity))
         obj.put("facilities", JSONArray(state.facilities.map { it.id }))
 
         obj.put("garden", JSONObject().apply {
@@ -60,6 +62,7 @@ object GameStateCodec {
         obj.put("fishedDay", state.fishedDay)
         obj.put("fishCountToday", state.fishCountToday)
         obj.put("dailyJobCompletedDay", state.dailyJobCompletedDay)
+        obj.put("dailyJobsCompletedCount", state.dailyJobsCompletedCount)
         obj.put("silasQuestStage", state.silasQuestStage)
 
         obj.put("restedCharges", state.restedCharges)
@@ -230,6 +233,11 @@ object GameStateCodec {
             stash = decodeItemMap(obj.optJSONObject("stash")),
             questStash = decodeStringSet(obj.optJSONArray("questStash")).map { ItemId.fromId(it) }.toSet(),
             craftedTools = decodeStringSet(obj.optJSONArray("craftedTools")).map { ItemId.fromId(it) }.toSet(),
+            unlockedBlueprints = (
+                decodeStringSet(obj.optJSONArray("unlockedBlueprints")).map { ItemId.fromId(it) } +
+                    decodeStringSet(obj.optJSONArray("craftedTools")).map { ItemId.fromId(it) }
+                ).toSet(),
+            blueprintPity = decodeItemMap(obj.optJSONObject("blueprintPity")),
             facilities = decodeStringSet(obj.optJSONArray("facilities")).map { FacilityId.fromId(it) }.toSet(),
             garden = garden,
             harvestCount = obj.optInt("harvestCount", 0),
@@ -253,6 +261,7 @@ object GameStateCodec {
             fishedDay = obj.optInt("fishedDay", 0),
             fishCountToday = obj.optInt("fishCountToday", 0),
             dailyJobCompletedDay = obj.optInt("dailyJobCompletedDay", 0),
+            dailyJobsCompletedCount = obj.optInt("dailyJobsCompletedCount", 0),
             silasQuestStage = obj.optInt("silasQuestStage", 0),
             restedCharges = obj.optInt("restedCharges", 0),
             wellFedUntilAbsMin = obj.optInt("wellFedUntilAbsMin", 0),

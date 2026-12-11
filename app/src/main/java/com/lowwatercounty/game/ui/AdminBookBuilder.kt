@@ -49,6 +49,7 @@ object AdminBookBuilder {
         val onAdjustTrust: (NpcId, Int) -> Unit,
         val onTalkToNpc: (NpcId) -> Unit,
         val onUnlockFacility: (FacilityId) -> Unit,
+        val onUnlockAllBlueprints: () -> Unit,
         val onJumpToEvent: (EventId) -> Unit,
         val onClose: () -> Unit
     )
@@ -165,8 +166,17 @@ object AdminBookBuilder {
                 ui.twoColumnRow(
                     ui.secondaryButton("+1 CP (Now ${state.cp})", compact = true) { cb.onAddCp() },
                     ui.secondaryButton(L10n.t("Clear Pack", "Kosongkan Tas"), compact = true) { cb.onClearPack() },
-                    bottomMarginDp = 0
+                    bottomMarginDp = 4
                 )
+            )
+            addView(
+                ui.secondaryButton(
+                    L10n.t(
+                        "Unlock All 5 Gear Blueprints (${state.unlockedBlueprints.size}/5)",
+                        "Buka Semua 5 Blueprint Alat (${state.unlockedBlueprints.size}/5)"
+                    ),
+                    compact = true
+                ) { cb.onUnlockAllBlueprints() }
             )
         })
 
@@ -232,7 +242,10 @@ object AdminBookBuilder {
                             item.sellPrice?.let { append("Sell $$it ") }
                         }.trim().ifEmpty { "No price" }
                         val ownStr = if (item.isEquipTool) {
-                            if (equipped) "EQUIPPED ✓" else "Not owned"
+                            if (equipped) "EQUIPPED ✓" else if (GameRules.hasBlueprintLearned(state, item)) "BP LEARNED" else "BP LOCKED"
+                        } else if (item.isBlueprint) {
+                            val learnedTag = if (GameRules.hasBlueprintLearned(state, item.blueprintForTool!!)) "LEARNED ✓" else "UNLEARNED"
+                            "$learnedTag · Pack:$packQty · Stash:$stashQty"
                         } else {
                             "Pack:$packQty · Stash:$stashQty"
                         }

@@ -58,6 +58,11 @@ object L10n {
         ItemId.RAINCOAT -> "Jas Hujan"
         ItemId.SNARE_TRAP -> "Jerat Kawat"
         ItemId.LANTERN -> "Lentera Kuningan"
+        ItemId.BP_FISHING_ROD -> "Blueprint: Alat Pancing"
+        ItemId.BP_SNARE_TRAP -> "Blueprint: Jerat Kawat"
+        ItemId.BP_RAINCOAT -> "Blueprint: Jas Hujan"
+        ItemId.BP_IRON_AXE -> "Blueprint: Kapak Besi"
+        ItemId.BP_LANTERN -> "Blueprint: Lentera"
     }
 
     fun itemShortTag(item: ItemId): String = if (lang == AppLang.EN) when (item) {
@@ -82,6 +87,11 @@ object L10n {
         ItemId.RAINCOAT -> "Raincoat"
         ItemId.SNARE_TRAP -> "Snare"
         ItemId.LANTERN -> "Lantern"
+        ItemId.BP_FISHING_ROD -> "BP Rod"
+        ItemId.BP_SNARE_TRAP -> "BP Snare"
+        ItemId.BP_RAINCOAT -> "BP Coat"
+        ItemId.BP_IRON_AXE -> "BP Hatchet"
+        ItemId.BP_LANTERN -> "BP Lantern"
     } else when (item) {
         ItemId.LUMBER -> "Kayu"
         ItemId.SCRAP -> "Besi"
@@ -104,6 +114,11 @@ object L10n {
         ItemId.RAINCOAT -> "Jas Hujan"
         ItemId.SNARE_TRAP -> "Jerat"
         ItemId.LANTERN -> "Lentera"
+        ItemId.BP_FISHING_ROD -> "BP Pancing"
+        ItemId.BP_SNARE_TRAP -> "BP Jerat"
+        ItemId.BP_RAINCOAT -> "BP Jas"
+        ItemId.BP_IRON_AXE -> "BP Kapak"
+        ItemId.BP_LANTERN -> "BP Lentera"
     }
 
     fun itemDescription(item: ItemId): String = if (lang == AppLang.EN) item.description else when (item) {
@@ -128,6 +143,11 @@ object L10n {
         ItemId.RAINCOAT -> "Kebal status Soaked (basah) saat hujan deras atau air pasang."
         ItemId.SNARE_TRAP -> "Memasang jerat pasif di Hutan Pine Ridge — panen besok paginya!"
         ItemId.LANTERN -> "Penerangan aman sore/malam & bonus barang saat salvage di Bendungan Tua."
+        ItemId.BP_FISHING_ROD -> "Gulungan skema Alat Pancing. Buka Tas lalu ketuk 'Pelajari Blueprint' untuk membuka craft di Meja Kerja."
+        ItemId.BP_SNARE_TRAP -> "Gulungan skema Jerat Kawat. Buka Tas lalu ketuk 'Pelajari Blueprint' untuk membuka craft di Meja Kerja."
+        ItemId.BP_RAINCOAT -> "Pola jahit Jas Hujan anti-badai. Buka Tas lalu ketuk 'Pelajari Blueprint' untuk membuka craft di Meja Kerja."
+        ItemId.BP_IRON_AXE -> "Skema tempa Kapak Besi. Buka Tas lalu ketuk 'Pelajari Blueprint' untuk membuka craft di Meja Kerja."
+        ItemId.BP_LANTERN -> "Skema rangkaian Lentera Kuningan. Buka Tas lalu ketuk 'Pelajari Blueprint' untuk membuka craft di Meja Kerja."
     }
 
     fun itemSource(item: ItemId): String = if (lang == AppLang.EN) item.sourceHint else when (item) {
@@ -150,8 +170,13 @@ object L10n {
         ItemId.FISHING_ROD -> "Craft di Workbench Mercer Garage."
         ItemId.IRON_AXE -> "Craft di Workbench Mercer Garage."
         ItemId.RAINCOAT -> "Craft di Workbench Mercer Garage."
-        ItemId.SNARE_TRAP -> "Craft di Workbench Mercer Garage."
-        ItemId.LANTERN -> "Craft di Workbench Mercer Garage."
+        ItemId.SNARE_TRAP -> "Craft di Workbench Mercer Garage (butuh Blueprint)."
+        ItemId.LANTERN -> "Craft di Workbench Mercer Garage (butuh Blueprint)."
+        ItemId.BP_FISHING_ROD -> "Terima misi awal Silas, selesai 2 Kontrak Harian Market, atau drop langka di peti Rail Yard / Forage Hutan."
+        ItemId.BP_SNARE_TRAP -> "Selesaikan Misi Ikan Silas (Tahap 1), atau drop langka saat Forage Hutan (lebih tinggi saat Badai)."
+        ItemId.BP_RAINCOAT -> "Bantu Mae di Quarry Call, beli dari Silas ($18), atau drop langka di Rail Yard saat Hujan."
+        ItemId.BP_IRON_AXE -> "Kembalikan gerobak Eli, selesaikan Market Run, atau drop langka saat Tambang Quarry / Tebang Hutan."
+        ItemId.BP_LANTERN -> "Tepati janji June, selesai Misi Herbal Silas (Tahap 2), atau drop langka saat Salvage Bendungan Tua."
     }
 
     fun weatherName(w: WeatherType): String = when (w) {

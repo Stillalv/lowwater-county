@@ -761,12 +761,19 @@ object GameEngine {
             pack = newPack
         )
         next = advanceTime(next, 30)
+        val (afterBp, bpNote) = tryRollBlueprintDrop(
+            next,
+            ItemId.BP_IRON_AXE,
+            baseChancePct = 10,
+            salt = next.day * 709L + next.lastActionId * 37L + material.ordinal
+        )
+        next = afterBp
         return ActionOutcome(
             state = next,
             success = true,
-            message = "Gathered $actualYield ${material.displayName} (30 min, $staminaCost stamina).",
-            sfxCue = if (material == ItemId.LUMBER && GameRules.hasTool(state, ItemId.IRON_AXE)) SfxCue.CHOP else SfxCue.LOOT_PICKUP,
-            subtitleCue = "Item collected."
+            message = "Gathered $actualYield ${material.displayName} (30 min, $staminaCost stamina).$bpNote",
+            sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else if (material == ItemId.LUMBER && GameRules.hasTool(state, ItemId.IRON_AXE)) SfxCue.CHOP else SfxCue.LOOT_PICKUP,
+            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else "Item collected."
         )
     }
 
@@ -1040,12 +1047,27 @@ object GameEngine {
             found[ItemId.SCRAP] = 2
         }
 
+        // Low-chance Blueprint: Oilskin Raincoat roll inside dry Blue Boxcar (boosted in Rain!)
+        var bpPityNext = state.blueprintPity
+        if (GameRules.needsBlueprintDrop(state, ItemId.BP_RAINCOAT)) {
+            val baseChance = if (state.weather == WeatherType.RAIN) 22 else 10
+            val pity = bpPityNext[ItemId.BP_RAINCOAT] ?: 0
+            val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 1153L + 41L)
+            if (roll < (baseChance + pity * 6).coerceAtMost(100)) {
+                found[ItemId.BP_RAINCOAT] = 1
+                bpPityNext = bpPityNext - ItemId.BP_RAINCOAT
+            } else {
+                bpPityNext = bpPityNext + (ItemId.BP_RAINCOAT to (pity + 1))
+            }
+        }
+
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
             stamina = (state.stamina - cost).coerceAtLeast(0),
             restedCharges = newRested,
             boxcarSearchedDay = state.day,
             boxcarRemainingItems = found,
+            blueprintPity = bpPityNext,
             completedEventKeys = state.completedEventKeys + "${EventId.LOW_WATER.id}_${state.day}",
             flags = state.flags + "tutorial.done",
             pendingShareDecision = sharedWithJune,
@@ -1098,9 +1120,15 @@ object GameEngine {
                 flags = (next.flags - "june.share.accept" - "june.share.broken") + "june.share.kept"
             )
             next = resolvePromiseTrustOnce(next, "june_share_promise", NpcId.JUNE, kept = true)
-            val msg = "You handed June 1 ${shareItem.displayName} as promised. June's Trust increased (+1). She'll help with dry clues and cart assembly."
+            val (afterBp, bpNote) = if (GameRules.needsBlueprintDrop(next, ItemId.BP_LANTERN)) {
+                grantBlueprintItem(next, ItemId.BP_LANTERN)
+            } else {
+                next to ""
+            }
+            next = afterBp
+            val msg = "You handed June 1 ${shareItem.displayName} as promised. June's Trust increased (+1). She'll help with dry clues and cart assembly.$bpNote"
             next = next.copy(journalEntries = prependJournal(next, msg))
-            return ActionOutcome(state = next, success = true, message = msg, sfxCue = SfxCue.UI_CONFIRM)
+            return ActionOutcome(state = next, success = true, message = msg, sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.UI_CONFIRM)
         } else {
             next = next.copy(
                 flags = (next.flags - "june.share.accept" - "june.share.kept") + "june.share.broken"
@@ -1602,13 +1630,19 @@ object GameEngine {
         val (afterOrderXp, xp2, lvl2) = awardXpOnce(afterEventXp, "order_day_${state.day}", 15)
         next = afterOrderXp
 
-        val msg = "Delivered 3 Lumber for Market Run! Paid $8."
+        val (afterBp, bpNote) = if (GameRules.needsBlueprintDrop(next, ItemId.BP_IRON_AXE)) {
+            grantBlueprintItem(next, ItemId.BP_IRON_AXE)
+        } else {
+            next to ""
+        }
+        next = afterBp
+        val msg = "Delivered 3 Lumber for Market Run! Paid $8.$bpNote"
         next = next.copy(journalEntries = prependJournal(next, msg))
         return ActionOutcome(
             state = next,
             success = true,
             message = msg,
-            sfxCue = SfxCue.LOOT_PICKUP,
+            sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.LOOT_PICKUP,
             xpGained = xp1 + xp2,
             leveledUp = lvl1 || lvl2
         )
@@ -1628,9 +1662,15 @@ object GameEngine {
         )
         next = resolvePromiseTrustOnce(next, "eli_cart_first", NpcId.ELI, kept = true)
         next = markPromiseStatus(next, "eli_cart_day_${state.day}", PromiseStatus.KEPT)
-        val msg = "Returned Eli's cart on time! You can borrow it once per day (+6 lb until 6:00 PM)."
+        val (afterBp, bpNote) = if (GameRules.needsBlueprintDrop(next, ItemId.BP_IRON_AXE)) {
+            grantBlueprintItem(next, ItemId.BP_IRON_AXE)
+        } else {
+            next to ""
+        }
+        next = afterBp
+        val msg = "Returned Eli's cart on time! You can borrow it once per day (+6 lb until 6:00 PM).$bpNote"
         next = next.copy(journalEntries = prependJournal(next, msg))
-        return ActionOutcome(state = next, success = true, message = msg, sfxCue = SfxCue.UI_CONFIRM)
+        return ActionOutcome(state = next, success = true, message = msg, sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.UI_CONFIRM)
     }
 
     fun handleDialogueOutcome(state: GameState, outcomeKey: String): ActionOutcome {
@@ -1788,13 +1828,19 @@ object GameEngine {
                 next = markPromiseStatus(next, "mae_quarry_day_${state.day}", PromiseStatus.KEPT)
                 val (afterXp, xpGained, leveledUp) = awardXpOnce(next, "event_quarry_call_day_${state.day}", 25)
                 next = afterXp
-                val msg = "Delivered 1 Ration to Mae at the quarry! Mae unlocked one free first-aid treatment at Bell's Market."
+                val (afterBp, bpNote) = if (GameRules.needsBlueprintDrop(next, ItemId.BP_RAINCOAT)) {
+                    grantBlueprintItem(next, ItemId.BP_RAINCOAT)
+                } else {
+                    next to ""
+                }
+                next = afterBp
+                val msg = "Delivered 1 Ration to Mae at the quarry! Mae unlocked one free first-aid treatment at Bell's Market.$bpNote"
                 next = next.copy(journalEntries = prependJournal(next, msg))
                 ActionOutcome(
                     state = next,
                     success = true,
                     message = msg,
-                    sfxCue = SfxCue.LOOT_PICKUP,
+                    sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.LOOT_PICKUP,
                     xpGained = xpGained,
                     leveledUp = leveledUp
                 )
@@ -1849,20 +1895,26 @@ object GameEngine {
                     deadlineMinute = 18 * 60,
                     destination = GameRules.npcLocation(state, NpcId.SILAS)
                 )
-                val next = state.copy(
+                var next = state.copy(
                     lastActionId = state.lastActionId + 1,
                     silasQuestStage = 1,
                     activePromises = upsertPromise(state.activePromises, promise),
                     journalEntries = prependJournal(state, "Accepted Silas Boone's trade: deliver 2 River Catfish for 2 Copper Wire + $10.")
                 )
+                val (afterBp, bpNote) = if (GameRules.needsBlueprintDrop(next, ItemId.BP_FISHING_ROD)) {
+                    grantBlueprintItem(next, ItemId.BP_FISHING_ROD)
+                } else {
+                    next to ""
+                }
+                next = afterBp
                 ActionOutcome(
                     state = next,
                     success = true,
                     message = L10n.t(
-                        "Silas's Mission started! Bring 2 River Catfish for 2 Copper Wire + $10.",
-                        "Misi Silas dimulai! Bawakan 2 Ikan Sungai untuk 2 Kabel Tembaga + $10."
+                        "Silas's Mission started! Bring 2 River Catfish for 2 Copper Wire + $10.$bpNote",
+                        "Misi Silas dimulai! Bawakan 2 Ikan Sungai untuk 2 Kabel Tembaga + $10.$bpNote"
                     ),
-                    sfxCue = SfxCue.UI_CONFIRM
+                    sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.UI_CONFIRM
                 )
             }
 
@@ -1901,15 +1953,21 @@ object GameEngine {
                 )
                 next = resolvePromiseTrustOnce(next, "silas_fish_quest", NpcId.SILAS, kept = true)
                 val (afterXp, xp, lvl) = awardXpOnce(next, "silas_quest_1", 25)
-                next = afterXp.copy(journalEntries = prependJournal(afterXp, "Delivered 2 River Catfish to Silas! Received 2 Copper Wire & $10."))
+                next = afterXp
+                val (afterBp, bpNote) = if (GameRules.needsBlueprintDrop(next, ItemId.BP_SNARE_TRAP)) {
+                    grantBlueprintItem(next, ItemId.BP_SNARE_TRAP)
+                } else {
+                    next to ""
+                }
+                next = afterBp.copy(journalEntries = prependJournal(afterBp, "Delivered 2 River Catfish to Silas! Received 2 Copper Wire & $10.$bpNote"))
                 ActionOutcome(
                     state = next,
                     success = true,
                     message = L10n.t(
-                        "Delivered 2 Fish to Silas! Received 2 Copper Wire, $10 & Silas Trust +1.",
-                        "2 Ikan diserahkan ke Silas! Dapat 2 Kabel Tembaga, $10 & Trust Silas +1."
+                        "Delivered 2 Fish to Silas! Received 2 Copper Wire, $10 & Silas Trust +1.$bpNote",
+                        "2 Ikan diserahkan ke Silas! Dapat 2 Kabel Tembaga, $10 & Trust Silas +1.$bpNote"
                     ),
-                    sfxCue = SfxCue.LOOT_PICKUP,
+                    sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.LOOT_PICKUP,
                     xpGained = xp,
                     leveledUp = lvl
                 )
@@ -1941,7 +1999,13 @@ object GameEngine {
                 )
                 next = resolvePromiseTrustOnce(next, "silas_herb_quest", NpcId.SILAS, kept = true)
                 val (afterXp, xp, lvl) = awardXpOnce(next, "silas_quest_2", 30)
-                next = afterXp.copy(journalEntries = prependJournal(afterXp, "Delivered 2 Medicinal Herbs to Silas! Received 2 Battery Cells & 1 Hot Camp Stew."))
+                next = afterXp
+                val (afterBp, bpNote) = if (GameRules.needsBlueprintDrop(next, ItemId.BP_LANTERN)) {
+                    grantBlueprintItem(next, ItemId.BP_LANTERN)
+                } else {
+                    next to ""
+                }
+                next = afterBp.copy(journalEntries = prependJournal(afterBp, "Delivered 2 Medicinal Herbs to Silas! Received 2 Battery Cells & 1 Hot Camp Stew.$bpNote"))
                 val stashNote = if (fitBat < 2 || (newPack[ItemId.CAMP_STEW] ?: 0) == 0) {
                     L10n.t(" Extra rewards sent to Garage Stash.", " Sisa hadiah dikirim ke Gudang Garasi.")
                 } else ""
@@ -1949,10 +2013,10 @@ object GameEngine {
                     state = next,
                     success = true,
                     message = L10n.t(
-                        "Delivered 2 Herbs to Silas! Received 2 Battery Cells, 1 Hot Camp Stew & Trust +1.$stashNote",
-                        "2 Herbal diserahkan! Dapat 2 Sel Baterai, 1 Sup Hangat & Trust Silas +1.$stashNote"
+                        "Delivered 2 Herbs to Silas! Received 2 Battery Cells, 1 Hot Camp Stew & Trust +1.$stashNote$bpNote",
+                        "2 Herbal diserahkan! Dapat 2 Sel Baterai, 1 Sup Hangat & Trust Silas +1.$stashNote$bpNote"
                     ),
-                    sfxCue = SfxCue.LOOT_PICKUP,
+                    sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.LOOT_PICKUP,
                     xpGained = xp,
                     leveledUp = lvl
                 )
@@ -1976,6 +2040,7 @@ object GameEngine {
             "silas.buy.copper" -> buyFromSilas(state, ItemId.COPPER_WIRE, 6)
             "silas.buy.battery" -> buyFromSilas(state, ItemId.BATTERY_CELL, 8)
             "silas.buy.fuse" -> buyFromSilas(state, ItemId.TURBINE_FUSE, 18)
+            "silas.buy.bp_raincoat" -> buyFromSilas(state, ItemId.BP_RAINCOAT, 18)
 
             else -> ActionOutcome(state = state, success = true, message = "", sfxCue = SfxCue.UI_CONFIRM)
         }
@@ -2072,6 +2137,58 @@ object GameEngine {
         )
     }
 
+    fun learnBlueprint(state: GameState, bpItem: ItemId): ActionOutcome {
+        val targetTool = bpItem.blueprintForTool
+            ?: return fail(state, L10n.t("${bpItem.displayName} is not a blueprint.", "${L10n.itemName(bpItem)} bukan blueprint."))
+        val packQty = state.pack[bpItem] ?: 0
+        val stashQty = if (state.location == LocationId.GARAGE) (state.stash[bpItem] ?: 0) else 0
+        if (packQty <= 0 && stashQty <= 0) {
+            return fail(
+                state,
+                L10n.t(
+                    "Carry ${bpItem.displayName} in your Pack (or open Stash at Mercer Garage) to learn it.",
+                    "Bawa ${L10n.itemName(bpItem)} di Tas (atau buka Gudang di garasi) untuk mempelajarinya."
+                )
+            )
+        }
+        if (GameRules.hasBlueprintLearned(state, targetTool)) {
+            return fail(
+                state,
+                L10n.t(
+                    "Blueprint already learned! ${targetTool.displayName} is already unlocked at your Workbench — you can sell the extra scroll at Bell's Market ($10).",
+                    "Blueprint sudah dipelajari sebelumnya! ${L10n.itemName(targetTool)} sudah terbuka di Meja Kerja — kamu bisa jual duplikatnya di Bell's Market ($10)."
+                )
+            )
+        }
+        val newPack = state.pack.toMutableMap()
+        val newStash = state.stash.toMutableMap()
+        if (packQty > 0) removeFromMap(newPack, bpItem, 1) else removeFromMap(newStash, bpItem, 1)
+
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            pack = newPack,
+            stash = newStash,
+            unlockedBlueprints = state.unlockedBlueprints + targetTool,
+            blueprintPity = state.blueprintPity - bpItem
+        )
+        val (afterXp, xp, lvl) = awardXpOnce(next, "learn_${bpItem.id}", 10)
+        next = afterXp
+        val msg = L10n.t(
+            "Blueprint learned! You can now craft ${targetTool.displayName} at the Mercer Garage Workbench.",
+            "Blueprint dipelajari! ${L10n.itemName(targetTool)} sekarang terbuka untuk di-craft di Meja Kerja Mercer Garage."
+        )
+        next = next.copy(journalEntries = prependJournal(next, msg))
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = msg,
+            sfxCue = SfxCue.BUILD_COMPLETE,
+            subtitleCue = L10n.t("Blueprint learned!", "Blueprint dipelajari!"),
+            xpGained = xp,
+            leveledUp = lvl
+        )
+    }
+
     fun craftTool(state: GameState, recipe: CraftToolRecipe): ActionOutcome {
         if (state.location != LocationId.GARAGE) {
             return fail(state, L10n.t("Craft tools at Mercer Garage Workbench.", "Craft alat di Meja Kerja Mercer Garage."))
@@ -2081,6 +2198,25 @@ object GameEngine {
         }
         if (recipe.tool in state.craftedTools) {
             return fail(state, L10n.t("${recipe.tool.displayName} is already crafted and equipped.", "${L10n.itemName(recipe.tool)} sudah dibuat dan terpasang."))
+        }
+        if (!GameRules.hasBlueprintLearned(state, recipe.tool)) {
+            return if (GameRules.ownsBlueprintItem(state, recipe.blueprintItem)) {
+                fail(
+                    state,
+                    L10n.t(
+                        "You already hold ${recipe.blueprintItem.displayName}! Open Pack and tap 'Learn Blueprint' first.",
+                        "Kamu sudah punya ${L10n.itemName(recipe.blueprintItem)}! Buka Tas lalu ketuk 'Pelajari Blueprint' dulu."
+                    )
+                )
+            } else {
+                fail(
+                    state,
+                    L10n.t(
+                        "Locked: Requires ${recipe.blueprintItem.displayName}. ${recipe.blueprintItem.sourceHint}",
+                        "Terkunci: Butuh ${L10n.itemName(recipe.blueprintItem)}. ${L10n.itemSource(recipe.blueprintItem)}"
+                    )
+                )
+            }
         }
         if (state.cash < recipe.cashCost) {
             return fail(state, L10n.t("Needs $${recipe.cashCost} (have $${state.cash}).", "Butuh $${recipe.cashCost} (uangmu $${state.cash})."))
@@ -2166,15 +2302,23 @@ object GameEngine {
         val rainNote = if (state.weather == WeatherType.RAIN && !GameRules.hasRainProtection(next)) {
             L10n.t(" Rain made you Soaked (craft Raincoat!).", " Hujan membuatmu Basah (buat Jas Hujan!).")
         } else ""
+        val axeBase = if (GameRules.isStormSurgeActive(state)) 20 else 10
+        val (afterBp, bpNote) = tryRollBlueprintDrop(
+            next,
+            ItemId.BP_IRON_AXE,
+            baseChancePct = axeBase,
+            salt = next.day * 887L + next.lastActionId * 53L
+        )
+        next = afterBp
         return ActionOutcome(
             state = next,
             success = true,
             message = L10n.t(
-                "Chopped $fitQty Lumber in Pine Ridge Woods (30 min, $cost stam).$rainNote",
-                "Menebang $fitQty Kayu di Hutan Pine Ridge (30 mnt, $cost stam).$rainNote"
+                "Chopped $fitQty Lumber in Pine Ridge Woods (30 min, $cost⚡).$rainNote$bpNote",
+                "Menebang $fitQty Kayu di Hutan Pine Ridge (30 mnt, $cost⚡).$rainNote$bpNote"
             ),
-            sfxCue = SfxCue.CHOP,
-            subtitleCue = "Item collected."
+            sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.CHOP,
+            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else "Item collected."
         )
     }
 
@@ -2227,13 +2371,22 @@ object GameEngine {
         if (GameRules.isStormSurgeActive(state)) {
             next = next.copy(completedEventKeys = next.completedEventKeys + "${EventId.STORM_SURGE.id}_${state.day}")
         }
+        val (afterBp, bpNote) = if (GameRules.needsBlueprintDrop(next, ItemId.BP_SNARE_TRAP)) {
+            val baseChance = if (GameRules.isStormSurgeActive(state)) 25 else 12
+            tryRollBlueprintDrop(next, ItemId.BP_SNARE_TRAP, baseChance, next.day * 673L + countToday * 41L + 9L)
+        } else if (GameRules.needsBlueprintDrop(next, ItemId.BP_FISHING_ROD)) {
+            tryRollBlueprintDrop(next, ItemId.BP_FISHING_ROD, 15, next.day * 677L + countToday * 43L + 11L)
+        } else {
+            next to ""
+        }
+        next = afterBp
         val desc = added.entries.joinToString(", ") { "${it.value}× ${L10n.itemName(it.key)}" }
         return ActionOutcome(
             state = next,
             success = true,
-            message = L10n.t("Foraged $desc (15 min, $cost stam).", "Menemukan $desc di hutan (15 mnt, $cost stam)."),
-            sfxCue = SfxCue.LOOT_PICKUP,
-            subtitleCue = "Item collected."
+            message = L10n.t("Foraged $desc (15 min, $cost⚡).$bpNote", "Menemukan $desc di hutan (15 mnt, $cost⚡).$bpNote"),
+            sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.LOOT_PICKUP,
+            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else "Item collected."
         )
     }
 
@@ -2434,13 +2587,21 @@ object GameEngine {
             xp = res.second
             lvl = res.third
         }
+        val damBpBase = if (GameRules.isDamSurgeActive(state)) 30 else 12
+        val (afterBp, bpNote) = tryRollBlueprintDrop(
+            next,
+            ItemId.BP_LANTERN,
+            baseChancePct = damBpBase,
+            salt = next.day * 997L + countToday * 59L + 13L
+        )
+        next = afterBp
         val desc = added.entries.joinToString(", ") { "${it.value}× ${L10n.itemName(it.key)}" }
         return ActionOutcome(
             state = next,
             success = true,
-            message = L10n.t("Salvaged Old Dam (20 min, $cost stam): $desc!", "Salvage Bendungan Tua (20 mnt, $cost stam): $desc!"),
-            sfxCue = SfxCue.LOOT_PICKUP,
-            subtitleCue = "Item collected.",
+            message = L10n.t("Salvaged Old Dam (20 min, $cost⚡): $desc!$bpNote", "Salvage Bendungan Tua (20 mnt, $cost⚡): $desc!$bpNote"),
+            sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.LOOT_PICKUP,
+            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else "Item collected.",
             xpGained = xp,
             leveledUp = lvl
         )
@@ -2570,20 +2731,27 @@ object GameEngine {
             lastActionId = state.lastActionId + 1,
             pack = newPack,
             cash = state.cash + job.cashReward,
-            dailyJobCompletedDay = state.day
+            dailyJobCompletedDay = state.day,
+            dailyJobsCompletedCount = state.dailyJobsCompletedCount + 1
         )
         val (afterXp, xp, lvl) = awardXpOnce(next, "daily_job_day_${state.day}", 15)
         next = afterXp
+        val (afterBp, bpNote) = if (next.dailyJobsCompletedCount >= 2 && GameRules.needsBlueprintDrop(next, ItemId.BP_FISHING_ROD)) {
+            grantBlueprintItem(next, ItemId.BP_FISHING_ROD)
+        } else {
+            next to ""
+        }
+        next = afterBp
         val msg = L10n.t(
-            "Completed Daily Job (${job.qty}× ${job.item.displayName})! Paid $${job.cashReward}.",
-            "Kontrak Harian selesai (${job.qty}× ${L10n.itemName(job.item)})! Dapat $${job.cashReward}."
+            "Completed Daily Job (${job.qty}× ${job.item.displayName})! Paid $${job.cashReward}.$bpNote",
+            "Kontrak Harian selesai (${job.qty}× ${L10n.itemName(job.item)})! Dapat $${job.cashReward}.$bpNote"
         )
         next = next.copy(journalEntries = prependJournal(next, msg))
         return ActionOutcome(
             state = next,
             success = true,
             message = msg,
-            sfxCue = SfxCue.LOOT_PICKUP,
+            sfxCue = if (bpNote.isNotEmpty()) SfxCue.BUILD_COMPLETE else SfxCue.LOOT_PICKUP,
             xpGained = xp,
             leveledUp = lvl
         )
@@ -2717,7 +2885,8 @@ object GameEngine {
         val nextTools = if (equipped) state.craftedTools - tool else state.craftedTools + tool
         val next = state.copy(
             lastActionId = state.lastActionId + 1,
-            craftedTools = nextTools
+            craftedTools = nextTools,
+            unlockedBlueprints = if (!equipped) state.unlockedBlueprints + tool else state.unlockedBlueprints
         )
         return ActionOutcome(
             state = next,
@@ -2912,7 +3081,67 @@ object GameEngine {
         )
     }
 
+    fun adminUnlockAllBlueprints(state: GameState): ActionOutcome {
+        val allTools = CraftToolRecipe.entries.map { it.tool }.toSet()
+        val next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            unlockedBlueprints = state.unlockedBlueprints + allTools,
+            blueprintPity = emptyMap()
+        )
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = "[Admin] ${L10n.t("All 5 equipment blueprints unlocked!", "Semua 5 blueprint alat telah dipelajari!")}",
+            sfxCue = SfxCue.BUILD_COMPLETE
+        )
+    }
+
     // --- Internal Helpers ---
+
+    private fun grantBlueprintItem(state: GameState, bpItem: ItemId): Pair<GameState, String> {
+        val newPack = state.pack.toMutableMap()
+        val newStash = state.stash.toMutableMap()
+        val inPack = GameRules.canFitInPack(state, bpItem, 1)
+        if (inPack) {
+            addToMap(newPack, bpItem, 1)
+        } else {
+            addToMap(newStash, bpItem, 1)
+        }
+        val next = state.copy(
+            pack = newPack,
+            stash = newStash,
+            blueprintPity = state.blueprintPity - bpItem
+        )
+        val note = if (inPack) {
+            L10n.t(
+                " ★ Found ${bpItem.displayName}! Open Pack to learn it.",
+                " ★ Dapat ${L10n.itemName(bpItem)}! Buka Tas untuk mempelajarinya."
+            )
+        } else {
+            L10n.t(
+                " ★ Found ${bpItem.displayName} (sent to Garage Stash — learn at Garage!).",
+                " ★ Dapat ${L10n.itemName(bpItem)} (masuk Gudang Garasi — pelajari di Garasi!)."
+            )
+        }
+        return next to note
+    }
+
+    private fun tryRollBlueprintDrop(
+        state: GameState,
+        bpItem: ItemId,
+        baseChancePct: Int,
+        salt: Long
+    ): Pair<GameState, String> {
+        if (!GameRules.needsBlueprintDrop(state, bpItem)) return state to ""
+        val pity = state.blueprintPity[bpItem] ?: 0
+        val effectiveChance = (baseChancePct + pity * 6).coerceAtMost(100)
+        val roll = GameRules.deterministicRollPercent(state.worldSeed, salt)
+        return if (roll < effectiveChance) {
+            grantBlueprintItem(state, bpItem)
+        } else {
+            state.copy(blueprintPity = state.blueprintPity + (bpItem to (pity + 1))) to ""
+        }
+    }
 
     private fun completeYardSpotRoll(
         state: GameState,
@@ -2921,7 +3150,30 @@ object GameEngine {
     ): ActionOutcome {
         val cost = if (consumeSearchCost) GameRules.searchStaminaCost(state) else 0
         val newRested = if (consumeSearchCost && state.restedCharges > 0) state.restedCharges - 1 else state.restedCharges
-        val (rolledItems, rolledCash) = GameRules.rollOrdinarySpotLoot(state.worldSeed, state.day, spotIndex)
+        val (baseItems, rolledCash) = GameRules.rollOrdinarySpotLoot(state.worldSeed, state.day, spotIndex)
+        val rolledItems = baseItems.toMutableMap()
+
+        // Low-chance physical Blueprint roll inside Rail Yard crates (with pity)
+        var nextPity = state.blueprintPity
+        val bpCandidate = when {
+            state.weather == WeatherType.RAIN && GameRules.needsBlueprintDrop(state, ItemId.BP_RAINCOAT) -> ItemId.BP_RAINCOAT to 22
+            GameRules.needsBlueprintDrop(state, ItemId.BP_FISHING_ROD) -> ItemId.BP_FISHING_ROD to 15
+            GameRules.needsBlueprintDrop(state, ItemId.BP_RAINCOAT) -> ItemId.BP_RAINCOAT to 10
+            else -> null
+        }
+        var foundBp: ItemId? = null
+        if (bpCandidate != null) {
+            val (bpItem, baseChance) = bpCandidate
+            val pity = nextPity[bpItem] ?: 0
+            val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 1031L + spotIndex * 67L + bpItem.ordinal)
+            if (roll < (baseChance + pity * 6).coerceAtMost(100)) {
+                rolledItems[bpItem] = 1
+                nextPity = nextPity - bpItem
+                foundBp = bpItem
+            } else {
+                nextPity = nextPity + (bpItem to (pity + 1))
+            }
+        }
 
         val spots = state.yardSpots.toMutableMap()
         spots[spotIndex] = SearchSpotState(
@@ -2937,21 +3189,24 @@ object GameEngine {
             stamina = (state.stamina - cost).coerceAtLeast(0),
             restedCharges = newRested,
             cash = state.cash + rolledCash,
-            yardSpots = spots
+            yardSpots = spots,
+            blueprintPity = nextPity
         )
         next = advanceTime(next, 15)
 
         val foundDesc = when {
+            rolledCash > 0 && rolledItems.isNotEmpty() ->
+                "$$rolledCash Loose Change + ${rolledItems.entries.joinToString(", ") { "${it.value} ${L10n.itemName(it.key)}" }}"
             rolledCash > 0 -> "$$rolledCash Loose Change (added straight to your wallet)"
-            rolledItems.isNotEmpty() -> rolledItems.entries.joinToString(", ") { "${it.value} ${it.key.displayName}" }
+            rolledItems.isNotEmpty() -> rolledItems.entries.joinToString(", ") { "${it.value} ${L10n.itemName(it.key)}" }
             else -> "nothing useful"
         }
         return ActionOutcome(
             state = next,
             success = true,
-            message = "Searched Crate #${spotIndex + 1} (15 min, $cost stamina). Found $foundDesc.",
-            sfxCue = SfxCue.LOOT_PICKUP,
-            subtitleCue = "Item collected."
+            message = "Searched Crate #${spotIndex + 1} (15 min, $cost⚡). Found $foundDesc.",
+            sfxCue = if (foundBp != null) SfxCue.BUILD_COMPLETE else SfxCue.LOOT_PICKUP,
+            subtitleCue = if (foundBp != null) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else "Item collected."
         )
     }
 
