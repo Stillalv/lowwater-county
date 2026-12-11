@@ -63,7 +63,14 @@ object L10n {
         ItemId.BP_RAINCOAT -> "Blueprint: Jas Hujan"
         ItemId.BP_IRON_AXE -> "Blueprint: Kapak Tempa"
         ItemId.BP_LANTERN -> "Blueprint: Lentera Minyak"
+        ItemId.BLUEGILL -> "Ikan Bluegill"
+        ItemId.YELLOW_PERCH -> "Ikan Perch Kuning"
+        ItemId.CHANTERELLE -> "Jamur Chanterelle"
+        ItemId.SHEET_METAL -> "Pelat Baja"
+        ItemId.RIVER_SAND -> "Pasir Sungai"
     }
+
+    fun rarityLabel(rarity: ItemRarity): String = t(rarity.labelEn, rarity.labelId)
 
     fun itemShortTag(item: ItemId): String = if (lang == AppLang.EN) when (item) {
         ItemId.LUMBER -> "Planks"
@@ -92,6 +99,11 @@ object L10n {
         ItemId.BP_RAINCOAT -> "BP Coat"
         ItemId.BP_IRON_AXE -> "BP Hatchet"
         ItemId.BP_LANTERN -> "BP Lantern"
+        ItemId.BLUEGILL -> "Bluegill"
+        ItemId.YELLOW_PERCH -> "Perch"
+        ItemId.CHANTERELLE -> "Chanterelle"
+        ItemId.SHEET_METAL -> "Sheet"
+        ItemId.RIVER_SAND -> "Sand"
     } else when (item) {
         ItemId.LUMBER -> "Papan"
         ItemId.SCRAP -> "Rongsok"
@@ -119,6 +131,11 @@ object L10n {
         ItemId.BP_RAINCOAT -> "BP Jas"
         ItemId.BP_IRON_AXE -> "BP Kapak"
         ItemId.BP_LANTERN -> "BP Lentera"
+        ItemId.BLUEGILL -> "Bluegill"
+        ItemId.YELLOW_PERCH -> "Perch"
+        ItemId.CHANTERELLE -> "Jamur"
+        ItemId.SHEET_METAL -> "Pelat"
+        ItemId.RIVER_SAND -> "Pasir"
     }
 
     fun itemDescription(item: ItemId): String = if (lang == AppLang.EN) item.description else when (item) {
@@ -148,6 +165,11 @@ object L10n {
         ItemId.BP_RAINCOAT -> "Pola jahit Jas Hujan Kuning. Buka Tas lalu ketuk 'Pelajari Blueprint' untuk membuka craft di Meja Kerja."
         ItemId.BP_IRON_AXE -> "Skema tempa Kapak Tempa. Buka Tas lalu ketuk 'Pelajari Blueprint' untuk membuka craft di Meja Kerja."
         ItemId.BP_LANTERN -> "Skema rangkaian Lentera Minyak. Buka Tas lalu ketuk 'Pelajari Blueprint' untuk membuka craft di Meja Kerja."
+        ItemId.BLUEGILL -> "Ikan air dangkal bergaris biru-hijau yang ringan & mudah ditumpuk. Jual $3 atau untuk kontrak harian Market."
+        ItemId.YELLOW_PERCH -> "Ikan emas bersirip oranye bernilai tinggi ($7) — suka arus jernih Bendungan Tua, kabut, dan tarikan PERFECT."
+        ItemId.CHANTERELLE -> "Jamur emas langka hutan pinus! Makan untuk +18 Lapar, +14 Stamina, +6 HP & Well Fed 1 jam, atau jual $7."
+        ItemId.SHEET_METAL -> "Pelat baja bersih kelas industri. Jual $7, kontrak Market, atau setor ke Jembatan/Bendungan (setara 2× Besi Rongsok!)."
+        ItemId.RIVER_SAND -> "Pasir sungai halus dari tambang Slate & dasar sungai. Jual $3, kontrak Market, atau adukan pondasi Jembatan (setara Batu!)."
     }
 
     fun itemSource(item: ItemId): String = if (lang == AppLang.EN) item.sourceHint else when (item) {
@@ -177,6 +199,11 @@ object L10n {
         ItemId.BP_RAINCOAT -> "Bantu Mae di Quarry Call, beli dari Silas ($18), atau drop langka di Rail Yard saat Hujan."
         ItemId.BP_IRON_AXE -> "Kembalikan gerobak Eli, selesaikan Market Run, atau drop langka saat Tambang Quarry / Tebang Hutan."
         ItemId.BP_LANTERN -> "Tepati janji June, selesai Misi Yarrow Silas (Tahap 2), atau drop langka saat Salvage Bendungan Tua."
+        ItemId.BLUEGILL -> "Memancing di Rail Yard saat siang cerah atau sebagai tangkapan pendamping."
+        ItemId.YELLOW_PERCH -> "Memancing di Bendungan Tua (peluang tinggi), cuaca Kabut, atau tarikan PERFECT."
+        ItemId.CHANTERELLE -> "Drop langka saat Forage Hutan Pine Ridge (peluang melonjak saat Hujan/Kabut & PERFECT)."
+        ItemId.SHEET_METAL -> "Drop langka di Quarry (tambang Besi/Batu), peti & gerbong Rail Yard, serta Salvage Bendungan Tua."
+        ItemId.RIVER_SAND -> "Drop sampingan saat tambang Quarry, kerukan mancing di sungai/Low Water, atau peti Rail Yard."
     }
 
     fun weatherName(w: WeatherType): String = when (w) {

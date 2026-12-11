@@ -15,6 +15,7 @@ import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
 import com.lowwatercounty.game.sim.ItemCategory
 import com.lowwatercounty.game.sim.ItemId
+import com.lowwatercounty.game.sim.ItemRarity
 import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.PackSlot
@@ -484,6 +485,19 @@ object MapAndPackScreenBuilder {
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
                             setTypeface(null, Typeface.BOLD)
                         })
+                    } else if (item.rarity != ItemRarity.COMMON) {
+                        val (pipText, pipColor) = when (item.rarity) {
+                            ItemRarity.EPIC -> "◆" to ui.amber
+                            ItemRarity.RARE -> "◆" to Color.parseColor("#6EB5FF")
+                            ItemRarity.UNCOMMON -> "•" to ui.recovery
+                            ItemRarity.COMMON -> "" to ui.paper
+                        }
+                        addView(TextView(context).apply {
+                            text = pipText
+                            setTextColor(pipColor)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                            setTypeface(null, Typeface.BOLD)
+                        })
                     }
                 }
                 addView(topRow)
@@ -620,6 +634,14 @@ object MapAndPackScreenBuilder {
                         })
                     }
 
+                    val rarityColor = when (item.rarity) {
+                        ItemRarity.COMMON -> ui.paper
+                        ItemRarity.UNCOMMON -> ui.recovery
+                        ItemRarity.RARE -> Color.parseColor("#6EB5FF")
+                        ItemRarity.EPIC -> ui.amber
+                    }
+                    val rarityStroke = if (item.rarity == ItemRarity.COMMON) ui.borderDim else rarityColor
+                    addChip(L10n.rarityLabel(item.rarity), rarityColor, rarityStroke)
                     addChip("×$qty / ×${item.maxStack}/slot", ui.paper)
                     addChip(if (qty > 1) "$stackW lb ($unitW/ea)" else "$stackW lb", ui.recovery)
                     if (item.isBlueprint) {

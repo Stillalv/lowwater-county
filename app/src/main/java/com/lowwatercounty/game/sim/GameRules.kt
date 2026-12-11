@@ -114,7 +114,8 @@ object GameRules {
             ItemId.SMOKED_FISH,
             ItemId.RATION,
             ItemId.BERRIES,
-            ItemId.PRODUCE
+            ItemId.PRODUCE,
+            ItemId.CHANTERELLE
         )
         for (item in priority) {
             val inPack = state.pack[item] ?: 0
@@ -797,7 +798,12 @@ object GameRules {
             DailyJobData(day, ItemId.HERBS, 2, 11, "Clinic Yarrow Supply", "Antar 2 Daun Yarrow"),
             DailyJobData(day, ItemId.COPPER_WIRE, 2, 16, "Spare Copper Coils", "Antar 2 Gulungan Tembaga"),
             DailyJobData(day, ItemId.SMOKED_FISH, 1, 10, "Smoked Trail Catfish", "Antar 1 Lele Asap"),
-            DailyJobData(day, ItemId.BANDAGE, 1, 12, "Emergency Herbal Gauze", "Antar 1 Perban Kasa")
+            DailyJobData(day, ItemId.BANDAGE, 1, 12, "Emergency Herbal Gauze", "Antar 1 Perban Kasa"),
+            DailyJobData(day, ItemId.BLUEGILL, 3, 13, "Bluegill Fry Basket", "Antar 3 Ikan Bluegill"),
+            DailyJobData(day, ItemId.YELLOW_PERCH, 2, 20, "Golden Perch Catch", "Antar 2 Ikan Perch Kuning"),
+            DailyJobData(day, ItemId.CHANTERELLE, 2, 18, "Wild Chanterelle Order", "Antar 2 Jamur Chanterelle"),
+            DailyJobData(day, ItemId.SHEET_METAL, 2, 19, "Sheet Metal Patching", "Antar 2 Pelat Baja"),
+            DailyJobData(day, ItemId.RIVER_SAND, 3, 13, "Masonry River Sand", "Antar 3 Pasir Sungai")
         )
         val idx = deterministicRollPercent(worldSeed, day * 419L + 11L) % pool.size
         return pool[idx]

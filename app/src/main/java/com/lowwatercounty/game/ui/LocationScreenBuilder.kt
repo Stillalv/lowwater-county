@@ -954,7 +954,7 @@ object LocationScreenBuilder {
             val forageTile = ui.actionTile(
                 iconAsset = "runtime/ui/ic_forage_24.png",
                 title = L10n.t("Forage ($foragedToday/3)", "Cari Bahan ($foragedToday/3)"),
-                subtitle = L10n.t("15m · $forageCost⚡ · Berries/Yarrow", "15m · $forageCost⚡ · Beri/Yarrow"),
+                subtitle = L10n.t("15m · $forageCost⚡ · Berries/Yarrow/Chant.", "15m · $forageCost⚡ · Beri/Yarrow/Jamur"),
                 highlight = foragedToday < 3,
                 enabled = foragedToday < 3 && state.stamina >= forageCost,
                 onClick = cb.onForageWoods
@@ -1050,9 +1050,9 @@ object LocationScreenBuilder {
                 )
                 val fishTile = ui.actionTile(
                     iconAsset = "runtime/ui/ic_fish_24.png",
-                    title = if (hasRod) L10n.t("Catfish ($fishCount/4)", "Pancing ($fishCount/4)") else L10n.t("Need Rod", "Butuh Joran"),
+                    title = if (hasRod) L10n.t("Fish ($fishCount/4)", "Pancing ($fishCount/4)") else L10n.t("Need Rod", "Butuh Joran"),
                     subtitle = when {
-                        hasRod -> L10n.t("20m · $fishCost⚡ · +1 Catfish", "20m · $fishCost⚡ · +1 Lele")
+                        hasRod -> L10n.t("20m · $fishCost⚡ · Catfish/Perch", "20m · $fishCost⚡ · Lele/Perch")
                         rodInStash -> L10n.t("In Stash! Pack first", "Di Gudang! Bawa dulu")
                         else -> L10n.t("Need Rod in Pack", "Butuh Joran di Tas")
                     },
@@ -1095,7 +1095,7 @@ object LocationScreenBuilder {
         val cost = GameRules.fishStaminaCost(state)
         root.addView(ui.panel(paddingH = 9, paddingV = 8, bottomMarginDp = 4).apply {
             val primeBadge = if (prime) L10n.t(" · ★ Catfish Prime!", " · ★ Jam Aktif Lele!") else ""
-            addView(ui.iconTextRow("runtime/ui/ic_fish_24.png", L10n.t("Catfish Pier ($count/4 today)$primeBadge", "Dermaga Lele ($count/4 hari ini)$primeBadge"), ui.amber, bold = true))
+            addView(ui.iconTextRow("runtime/ui/ic_fish_24.png", L10n.t("River Pier ($count/4 today)$primeBadge", "Dermaga Sungai ($count/4 hari ini)$primeBadge"), ui.amber, bold = true))
             if (!hasRod) {
                 addView(
                     ui.smallText(
@@ -1111,7 +1111,7 @@ object LocationScreenBuilder {
                     ) { cb.onFishAtWater() }
                 )
             } else {
-                addView(ui.smallText(L10n.t("Catch River Catfish (+1 bonus in Rain, Dusk/Night, or Old Dam) + sunken salvage.", "Tangkap Lele Sungai (+1 bonus saat Hujan, Sore/Malam, atau Bendungan) + salvage."), ui.recovery))
+                addView(ui.smallText(L10n.t("Catch Bluegill, Yellow Perch & River Catfish (Catfish surges in Rain/Dusk/Dam) + River Sand dredge.", "Tangkap Bluegill, Perch Kuning & Lele Sungai (Lele ramai saat Hujan/Sore/Dam) + kerukan Pasir."), ui.recovery))
                 addView(
                     ui.primaryButton(
                         L10n.t("Cast Line · 20m / $cost⚡", "Lempar Kail · 20m / $cost⚡"),

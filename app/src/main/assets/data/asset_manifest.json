@@ -265,6 +265,11 @@
     "sha256": "3af8e9b187258d0086b09b65eb8c215922669f1b655ace287aab0283e6801b2c"
   },
   {
+    "path": "runtime/items/item_bluegill_32.png",
+    "bytes": 1613,
+    "sha256": "f0a408059bded82f30e84adf1c64bbed07f0f2ff9a480d79223ae05a49e0228e"
+  },
+  {
     "path": "runtime/items/item_blueprint_32.png",
     "bytes": 1088,
     "sha256": "fcd6c628095679cbf85c384544bd4027910c0a4dd7fa92c1880359ee70235ef8"
@@ -288,6 +293,11 @@
     "path": "runtime/items/item_ceramic_fuse_32.png",
     "bytes": 1396,
     "sha256": "4736381343663ddef85332f5665dca5875a298d9887db693871ff4d6258083a6"
+  },
+  {
+    "path": "runtime/items/item_chanterelle_32.png",
+    "bytes": 1557,
+    "sha256": "6482dd69601f4483ebb726d5dcabb245ccb15bd406952a375a36565539e82eed"
   },
   {
     "path": "runtime/items/item_copper_coil_32.png",
@@ -330,9 +340,19 @@
     "sha256": "a3e68fc89f22a66e7cd894563eeb09407ede6e14f45a955674755542210c218f"
   },
   {
+    "path": "runtime/items/item_river_sand_32.png",
+    "bytes": 780,
+    "sha256": "bdc28941c8819b9da3bcce70b6ab3222a34d548e0d27409f11eae70be980f5e6"
+  },
+  {
     "path": "runtime/items/item_rusty_scrap_32.png",
     "bytes": 1639,
     "sha256": "988fb6056e96334323c5da81673414d6bcee21f24d38efad414fbf85054adb1c"
+  },
+  {
+    "path": "runtime/items/item_sheet_metal_32.png",
+    "bytes": 1691,
+    "sha256": "1d9c25739420c97d4c9d18a5f63e84a361d405034bdd755481f00a7a335a3143"
   },
   {
     "path": "runtime/items/item_smoked_catfish_32.png",
@@ -378,6 +398,11 @@
     "path": "runtime/items/item_yellow_oilskin_coat_32.png",
     "bytes": 1854,
     "sha256": "b2fde516acc800658d963a2fbf3887d0e6fc4434fdb3833bafbf28934418efbf"
+  },
+  {
+    "path": "runtime/items/item_yellow_perch_32.png",
+    "bytes": 850,
+    "sha256": "a83780109c1f427a4ffbd08d68f326c84e532d6a62a60b5df27f03bff9491814"
   },
   {
     "path": "runtime/map/county_terrain_320.png",

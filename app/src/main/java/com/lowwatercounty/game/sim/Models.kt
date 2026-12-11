@@ -80,6 +80,13 @@ enum class ItemCategory(val label: String) {
     GEAR("Gear")
 }
 
+enum class ItemRarity(val labelEn: String, val labelId: String) {
+    COMMON("Common", "Umum"),
+    UNCOMMON("Uncommon", "Tidak Umum"),
+    RARE("Rare", "Langka"),
+    EPIC("Epic", "Epik")
+}
+
 enum class ItemId(
     val id: String,
     val displayName: String,
@@ -98,7 +105,8 @@ enum class ItemId(
     val wellFedMinutes: Int = 0,
     val curesBruised: Boolean = false,
     val isEquipTool: Boolean = false,
-    val blueprintForTool: ItemId? = null
+    val blueprintForTool: ItemId? = null,
+    val rarity: ItemRarity = ItemRarity.COMMON
 ) {
     LUMBER(
         id = "lumber",
@@ -150,7 +158,8 @@ enum class ItemId(
         iconAsset = "runtime/items/item_steel_bearing_32.png",
         description = "Precision steel ball bearing needed to restore the Mercer Garage Irrigation Pump.",
         usageHint = "Repair Irrigation Pump at Mercer Garage (requires Workbench first).",
-        sourceHint = "Blue Boxcar at Rail Yard during Low Water, or buy at Bell's Market ($12)."
+        sourceHint = "Blue Boxcar at Rail Yard during Low Water, or buy at Bell's Market ($12).",
+        rarity = ItemRarity.RARE
     ),
     SEED_PACKET(
         id = "seed_packet",
@@ -222,7 +231,8 @@ enum class ItemId(
         iconAsset = "runtime/items/item_wild_yarrow_32.png",
         description = "Tied white-blossom yarrow herbs used to craft Herbal Gauze and waterproof oilskin.",
         usageHint = "Craft Herbal Gauze (2 Yarrow + 1 Scrap), craft Oilskin Coat, or trade with Silas.",
-        sourceHint = "Forage in Pine Ridge Woods (higher yield during Fog or Rain)."
+        sourceHint = "Forage in Pine Ridge Woods (higher yield during Fog or Rain).",
+        rarity = ItemRarity.UNCOMMON
     ),
     FISH(
         id = "fish",
@@ -235,7 +245,8 @@ enum class ItemId(
         iconAsset = "runtime/items/item_river_catfish_32.png",
         description = "Whiskered reservoir catfish — bites best during Rain, Dusk/Night, and at Old Hydro Dam.",
         usageHint = "Cook Smoked Catfish / Catfish Tomato Stew, fill Silas & Market jobs, or sell for $5.",
-        sourceHint = "Carry Willow Fishing Rod in Pack and fish at Rail Yard or Old Hydro Dam."
+        sourceHint = "Carry Willow Fishing Rod in Pack and fish at Rail Yard or Old Hydro Dam.",
+        rarity = ItemRarity.UNCOMMON
     ),
     SMOKED_FISH(
         id = "smoked_fish",
@@ -251,7 +262,8 @@ enum class ItemId(
         sourceHint = "Cook at Mercer Garage Camp Stove (1 River Catfish + 1 Pine Planks → 2 Smoked Catfish).",
         hungerRestore = 45,
         staminaRestore = 22,
-        wellFedMinutes = 120
+        wellFedMinutes = 120,
+        rarity = ItemRarity.UNCOMMON
     ),
     CAMP_STEW(
         id = "camp_stew",
@@ -268,7 +280,8 @@ enum class ItemId(
         hungerRestore = 75,
         staminaRestore = 35,
         healthRestore = 15,
-        wellFedMinutes = 180
+        wellFedMinutes = 180,
+        rarity = ItemRarity.RARE
     ),
     BANDAGE(
         id = "bandage",
@@ -283,7 +296,8 @@ enum class ItemId(
         usageHint = "Use on the road from HUD or Pack to heal +30 HP and clear Bruised.",
         sourceHint = "Craft at Camp Stove/Workbench (2 Wild Yarrow + 1 Rusty Scrap) or buy at Bell's Market ($6).",
         healthRestore = 30,
-        curesBruised = true
+        curesBruised = true,
+        rarity = ItemRarity.UNCOMMON
     ),
     COPPER_WIRE(
         id = "copper_wire",
@@ -296,7 +310,8 @@ enum class ItemId(
         iconAsset = "runtime/items/item_copper_coil_32.png",
         description = "Coiled insulated copper cable recovered from the Old Hydro Dam powerhouse.",
         usageHint = "Restore Old Hydro Dam (6), build Solar Lamp (2), craft Brass Oil Lantern (1).",
-        sourceHint = "Salvage Old Hydro Dam turbine room or trade with Silas Boone."
+        sourceHint = "Salvage Old Hydro Dam turbine room or trade with Silas Boone.",
+        rarity = ItemRarity.UNCOMMON
     ),
     BATTERY_CELL(
         id = "battery_cell",
@@ -309,7 +324,8 @@ enum class ItemId(
         iconAsset = "runtime/items/item_dry_cell_battery_32.png",
         description = "Heavy 6V industrial dry-cell battery capable of holding a steady valley charge.",
         usageHint = "Restore Old Hydro Dam (4), build Solar Lamp (2), craft Brass Oil Lantern (1).",
-        sourceHint = "Salvage Old Hydro Dam turbine room or buy from Silas Boone."
+        sourceHint = "Salvage Old Hydro Dam turbine room or buy from Silas Boone.",
+        rarity = ItemRarity.RARE
     ),
     TURBINE_FUSE(
         id = "turbine_fuse",
@@ -322,7 +338,8 @@ enum class ItemId(
         iconAsset = "runtime/items/item_ceramic_fuse_32.png",
         description = "High-amp bolted ceramic breaker fuse required to bring Old Hydro Dam turbines back online.",
         usageHint = "Contribute to Restore Hydro Power at Old Hydro Dam.",
-        sourceHint = "Salvage Old Hydro Dam turbine room (guaranteed first time / Dam Surge) or buy from Silas ($18)."
+        sourceHint = "Salvage Old Hydro Dam turbine room (guaranteed first time / Dam Surge) or buy from Silas ($18).",
+        rarity = ItemRarity.EPIC
     ),
     // --- Physical Backpack Tools (Real weight & slot in Pack/Stash · Never break · Safe on Rescue!) ---
     FISHING_ROD(
@@ -334,10 +351,11 @@ enum class ItemId(
         sellPrice = 6,
         buyPrice = null,
         iconAsset = "runtime/items/item_willow_fishing_rod_32.png",
-        description = "Hand-rigged willow rod & salvage reel (1.5 lb). Carry in your Pack to fish for River Catfish.",
+        description = "Hand-rigged willow rod & salvage reel (1.5 lb). Carry in your Pack to fish for Bluegill, Yellow Perch, and River Catfish.",
         usageHint = "Keep in Pack to fish at Lowwater Rail Yard & Old Hydro Dam. Unload to Stash when not needed.",
         sourceHint = "Learn Blueprint, then craft at Mercer Garage Workbench (2 Pine Planks, 2 Rusty Scrap, $5).",
-        isEquipTool = true
+        isEquipTool = true,
+        rarity = ItemRarity.RARE
     ),
     IRON_AXE(
         id = "iron_axe",
@@ -351,7 +369,8 @@ enum class ItemId(
         description = "Balanced forged hatchet (2.5 lb). Carry in Pack to save -2 stamina & gain +1 Pine Planks when chopping/mining.",
         usageHint = "Keep in Pack for Pine Ridge Woods & Quarry work. Unload to Stash to save carry weight.",
         sourceHint = "Learn Blueprint, then craft at Mercer Garage Workbench (2 Planks, 4 Scrap, 2 Slate, $10).",
-        isEquipTool = true
+        isEquipTool = true,
+        rarity = ItemRarity.RARE
     ),
     RAINCOAT(
         id = "raincoat",
@@ -365,7 +384,8 @@ enum class ItemId(
         description = "Waxed yellow hooded rain coat (1.0 lb). Carry in Pack for full immunity to Soaked during Rain & High Water.",
         usageHint = "Keep in Pack on Rain days to avoid Soaked stamina penalties.",
         sourceHint = "Learn Blueprint, then craft at Mercer Garage Workbench (3 Scrap, 2 Wild Yarrow, $10).",
-        isEquipTool = true
+        isEquipTool = true,
+        rarity = ItemRarity.RARE
     ),
     SNARE_TRAP(
         id = "snare_trap",
@@ -379,7 +399,8 @@ enum class ItemId(
         description = "Reusable stake-and-wire snare (1.0 lb). Deploy from Pack in Pine Ridge Woods; returns to Pack when collected next dawn!",
         usageHint = "Carry in Pack and tap 'Set Snare' in Pine Ridge Woods. Collect trap + catch next morning.",
         sourceHint = "Learn Blueprint, then craft at Mercer Garage Workbench (2 Scrap, 1 Pine Planks, $4).",
-        isEquipTool = true
+        isEquipTool = true,
+        rarity = ItemRarity.RARE
     ),
     LANTERN(
         id = "lantern",
@@ -393,7 +414,8 @@ enum class ItemId(
         description = "Warm brass lantern (1.5 lb). Carry in Pack for +1 bonus salvage & steadier voltage gauge inside Old Hydro Dam.",
         usageHint = "Keep in Pack when salvaging Old Hydro Dam turbine rooms.",
         sourceHint = "Learn Blueprint, then craft at Mercer Garage Workbench (2 Scrap, 1 Copper Coil, 1 Battery, $8).",
-        isEquipTool = true
+        isEquipTool = true,
+        rarity = ItemRarity.RARE
     ),
     // --- Physical Equipment Blueprints (0 lb · Learn manually from Pack to unlock Workbench crafting) ---
     BP_FISHING_ROD(
@@ -408,7 +430,8 @@ enum class ItemId(
         description = "Rolled rigging schematics for a Willow Fishing Rod. Open Pack and tap 'Learn Blueprint' to unlock Workbench crafting.",
         usageHint = "Tap 'Learn Blueprint' in Pack to unlock Willow Fishing Rod crafting. Duplicates sell for $10.",
         sourceHint = "Accept Silas's intro quest, finish 2 Daily Market Jobs, or rare drop in Rail Yard crates / Woods forage.",
-        blueprintForTool = FISHING_ROD
+        blueprintForTool = FISHING_ROD,
+        rarity = ItemRarity.EPIC
     ),
     BP_SNARE_TRAP(
         id = "bp_snare_trap",
@@ -422,7 +445,8 @@ enum class ItemId(
         description = "Trapper's sketch for a reusable Wire Snare Trap. Tap 'Learn Blueprint' in Pack to unlock Workbench crafting.",
         usageHint = "Tap 'Learn Blueprint' in Pack to unlock Wire Snare Trap crafting. Duplicates sell for $10.",
         sourceHint = "Finish Silas's Catfish mission (Stage 1) or rare drop when Foraging Pine Ridge Woods (boosted in Storm).",
-        blueprintForTool = SNARE_TRAP
+        blueprintForTool = SNARE_TRAP,
+        rarity = ItemRarity.EPIC
     ),
     BP_RAINCOAT(
         id = "bp_raincoat",
@@ -436,7 +460,8 @@ enum class ItemId(
         description = "Waxed canvas tailoring pattern for a Yellow Oilskin Coat. Tap 'Learn Blueprint' in Pack to unlock Workbench crafting.",
         usageHint = "Tap 'Learn Blueprint' in Pack to unlock Yellow Oilskin Coat crafting. Duplicates sell for $10.",
         sourceHint = "Help Mae in Quarry Call, buy from Silas ($18), or rare drop at Rail Yard (boosted during Rain).",
-        blueprintForTool = RAINCOAT
+        blueprintForTool = RAINCOAT,
+        rarity = ItemRarity.EPIC
     ),
     BP_IRON_AXE(
         id = "bp_iron_axe",
@@ -450,7 +475,8 @@ enum class ItemId(
         description = "Forging guide for a balanced Forged Hatchet. Tap 'Learn Blueprint' in Pack to unlock Workbench crafting.",
         usageHint = "Tap 'Learn Blueprint' in Pack to unlock Forged Hatchet crafting. Duplicates sell for $10.",
         sourceHint = "Return Eli's borrowed cart, deliver Market Run, or rare drop when Mining Quarry / Chopping Woods.",
-        blueprintForTool = IRON_AXE
+        blueprintForTool = IRON_AXE,
+        rarity = ItemRarity.EPIC
     ),
     BP_LANTERN(
         id = "bp_lantern",
@@ -464,7 +490,83 @@ enum class ItemId(
         description = "Wiring blueprint for a Brass Oil Lantern. Tap 'Learn Blueprint' in Pack to unlock Workbench crafting.",
         usageHint = "Tap 'Learn Blueprint' in Pack to unlock Brass Oil Lantern crafting. Duplicates sell for $10.",
         sourceHint = "Honor June's share promise, finish Silas's Yarrow mission (Stage 2), or rare drop at Old Hydro Dam.",
-        blueprintForTool = LANTERN
+        blueprintForTool = LANTERN,
+        rarity = ItemRarity.EPIC
+    ),
+    // --- Valley Ecology Expansion Drops (v2.8.0) ---
+    BLUEGILL(
+        id = "bluegill",
+        displayName = "Bluegill",
+        category = ItemCategory.PRODUCE,
+        weightHalfLb = 2,
+        maxStack = 6,
+        sellPrice = 3,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_bluegill_32.png",
+        description = "Sun-striped shallow-water panfish with an indigo gill flap. Light, plentiful, and easy to stack.",
+        usageHint = "Sell at Bell's Market ($3) or fill Panfish Daily Market Jobs.",
+        sourceHint = "Fish at Lowwater Rail Yard during Clear daytime or catch as bonus panfish.",
+        rarity = ItemRarity.COMMON
+    ),
+    YELLOW_PERCH(
+        id = "yellow_perch",
+        displayName = "Yellow Perch",
+        category = ItemCategory.PRODUCE,
+        weightHalfLb = 3,
+        maxStack = 5,
+        sellPrice = 7,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_yellow_perch_32.png",
+        description = "Prized golden-barred perch with bright orange fins — bites in clear reservoir eddies and on PERFECT reels.",
+        usageHint = "Sell high at Bell's Market ($7) or complete lucrative Yellow Perch Market Jobs.",
+        sourceHint = "Fish at Old Hydro Dam (high bonus odds), Fog/Clear waters, or nail a PERFECT fishing reel.",
+        rarity = ItemRarity.UNCOMMON
+    ),
+    CHANTERELLE(
+        id = "chanterelle",
+        displayName = "Chanterelle",
+        category = ItemCategory.PRODUCE,
+        weightHalfLb = 1,
+        maxStack = 8,
+        sellPrice = 7,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_chanterelle_32.png",
+        description = "Rare golden trumpet mushroom prized across Lowwater County. Restores +18 Hunger, +14 Stamina, +6 HP & Well Fed (1h).",
+        usageHint = "Eat for quick expedition recovery, sell for $7, or deliver for Chanterelle Market Jobs.",
+        sourceHint = "Rare Forage drop in Pine Ridge Woods (surges during Rain, Fog & PERFECT Bush Spotter).",
+        hungerRestore = 18,
+        staminaRestore = 14,
+        healthRestore = 6,
+        wellFedMinutes = 60,
+        rarity = ItemRarity.RARE
+    ),
+    SHEET_METAL(
+        id = "sheet_metal",
+        displayName = "Sheet Metal",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 4,
+        maxStack = 5,
+        sellPrice = 7,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_sheet_metal_32.png",
+        description = "Clean stacked steel plating salvaged from heavy machinery. Far tougher than ordinary Rusty Scrap.",
+        usageHint = "Sell for $7, fill Market Jobs, or contribute to Footbridge / Hydro Dam (counts as 2× Scrap!).",
+        sourceHint = "Rare bonus drop at Quarry (Scrap/Slate), Rail Yard crates/boxcar, and Old Hydro Dam salvage.",
+        rarity = ItemRarity.RARE
+    ),
+    RIVER_SAND(
+        id = "river_sand",
+        displayName = "River Sand",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 3,
+        maxStack = 8,
+        sellPrice = 3,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_river_sand_32.png",
+        description = "Fine washed masonry sand sifted from Slate Run Quarry seams and Lowwater riverbeds.",
+        usageHint = "Sell at Bell's Market ($3), fill Market Jobs, or mix into County Footbridge masonry (counts as Stone!).",
+        sourceHint = "Side-drop when mining Slate at Quarry, dredging while fishing, or Low Water crates at Rail Yard.",
+        rarity = ItemRarity.COMMON
     );
 
     val isEdible: Boolean get() = hungerRestore > 0

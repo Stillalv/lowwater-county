@@ -813,6 +813,45 @@ object GameEngine {
             restedCharges = newRested,
             pack = newPack
         )
+
+        // Bonus geological/industrial side-drops (never block primary material!)
+        val sideRoll = GameRules.deterministicRollPercent(
+            state.worldSeed,
+            state.day * 719L + next.lastActionId * 41L + material.ordinal * 7L
+        )
+        var sideDrop: Pair<ItemId, Int>? = null
+        when (material) {
+            ItemId.SCRAP -> {
+                val sheetOdds = 18 + if (mg.grade == MinigameGrade.PERFECT) 17 else 0
+                if (sideRoll < sheetOdds && GameRules.canFitInPack(next, ItemId.SHEET_METAL, 1)) {
+                    sideDrop = ItemId.SHEET_METAL to 1
+                }
+            }
+            ItemId.STONE -> {
+                val sheetOdds = 12 + if (mg.grade == MinigameGrade.PERFECT) 13 else 0
+                val sandOdds = sheetOdds + 40 + if (mg.grade == MinigameGrade.PERFECT) 20 else 0
+                if (sideRoll < sheetOdds && GameRules.canFitInPack(next, ItemId.SHEET_METAL, 1)) {
+                    sideDrop = ItemId.SHEET_METAL to 1
+                } else if (sideRoll < sandOdds) {
+                    val sandQty = GameRules.maxQuantityFitInPack(next, ItemId.RIVER_SAND, if (mg.grade == MinigameGrade.PERFECT) 2 else 1)
+                    if (sandQty > 0) sideDrop = ItemId.RIVER_SAND to sandQty
+                }
+            }
+            else -> Unit
+        }
+        var sideNote = ""
+        if (sideDrop != null) {
+            val (dropItem, dropQty) = sideDrop
+            val updatedPack = next.pack.toMutableMap()
+            addToMap(updatedPack, dropItem, dropQty)
+            next = next.copy(pack = updatedPack)
+            val rareTag = if (dropItem.rarity == ItemRarity.RARE) " ★" else ""
+            sideNote = L10n.t(
+                " +$dropQty ${dropItem.displayName}$rareTag!",
+                " +$dropQty ${L10n.itemName(dropItem)}$rareTag!"
+            )
+        }
+
         next = advanceTime(next, 30)
         val (afterBp, bpNote) = tryRollBlueprintDrop(
             next,
@@ -821,16 +860,22 @@ object GameEngine {
             salt = next.day * 709L + next.lastActionId * 37L + material.ordinal
         )
         next = afterBp
+        val rareHit = sideDrop?.first?.rarity == ItemRarity.RARE
         val gradeTag = if (mg.grade == MinigameGrade.PERFECT) " ★ PERFECT!" else ""
         return ActionOutcome(
             state = next,
             success = true,
             message = L10n.t(
-                "Gathered $actualYield ${material.displayName} (30 min, $effectiveCost⚡).$gradeTag$bpNote",
-                "Mengumpulkan $actualYield ${L10n.itemName(material)} (30 mnt, $effectiveCost⚡).$gradeTag$bpNote"
+                "Gathered $actualYield ${material.displayName} (30 min, $effectiveCost⚡).$sideNote$gradeTag$bpNote",
+                "Mengumpulkan $actualYield ${L10n.itemName(material)} (30 mnt, $effectiveCost⚡).$sideNote$gradeTag$bpNote"
             ),
-            sfxCue = if (bpNote.isNotEmpty() || mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else if (material == ItemId.LUMBER && GameRules.hasTool(state, ItemId.IRON_AXE)) SfxCue.CHOP else SfxCue.LOOT_PICKUP,
-            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else "Item collected."
+            sfxCue = if (bpNote.isNotEmpty() || rareHit || mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else if (material == ItemId.LUMBER && GameRules.hasTool(state, ItemId.IRON_AXE)) SfxCue.CHOP else SfxCue.LOOT_PICKUP,
+            subtitleCue = when {
+                bpNote.isNotEmpty() -> L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!")
+                rareHit -> L10n.t("Rare Sheet Metal found!", "Pelat Baja Langka ditemukan!")
+                mg.grade == MinigameGrade.PERFECT -> "PERFECT!"
+                else -> "Item collected."
+            }
         )
     }
 
@@ -1104,6 +1149,12 @@ object GameEngine {
             found[ItemId.LUMBER] = 1
         } else if (!needsBearing) {
             found[ItemId.SCRAP] = 2
+        }
+
+        // Rare Sheet Metal bonus salvage inside exposed Blue Boxcar
+        val boxSheetRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 1171L + 29L)
+        if (boxSheetRoll < (45 + if (mg.grade == MinigameGrade.PERFECT) 30 else 0)) {
+            found[ItemId.SHEET_METAL] = (found[ItemId.SHEET_METAL] ?: 0) + 1
         }
 
         // Low-chance Blueprint: Oilskin Raincoat roll inside dry Blue Boxcar (boosted in Rain & Perfect Lockpick!)
@@ -1488,35 +1539,48 @@ object GameEngine {
 
         val addL = minOf(remL, state.pack[ItemId.LUMBER] ?: 0)
         val addSt = minOf(remSt, state.pack[ItemId.STONE] ?: 0)
+        val remStAfterSlate = (remSt - addSt).coerceAtLeast(0)
+        val addSand = minOf(remStAfterSlate, state.pack[ItemId.RIVER_SAND] ?: 0)
         val addSc = minOf(remSc, state.pack[ItemId.SCRAP] ?: 0)
+        val remScAfterScrap = (remSc - addSc).coerceAtLeast(0)
+        val availSheet = state.pack[ItemId.SHEET_METAL] ?: 0
+        val addSheet = if (remScAfterScrap > 0 && availSheet > 0) minOf(availSheet, (remScAfterScrap + 1) / 2) else 0
+        val sheetScrapCredit = minOf(remScAfterScrap, addSheet * 2)
         val addCash = minOf(remCash, state.cash)
 
-        if (addL == 0 && addSt == 0 && addSc == 0 && addCash == 0) {
+        if (addL == 0 && addSt == 0 && addSand == 0 && addSc == 0 && addSheet == 0 && addCash == 0) {
             return fail(
                 state,
-                "Nothing needed in pack or wallet to contribute (remaining: $remL Lumber, $remSt Stone, $remSc Scrap, $$remCash). No time passed."
+                L10n.t(
+                    "Nothing needed in pack or wallet to contribute (remaining: $remL Planks, $remSt Slate/Sand, $remSc Scrap/Sheet, $$remCash). No time passed.",
+                    "Tidak ada material dibutuhkan di Tas/dompet (sisa: $remL Papan, $remSt Batu/Pasir, $remSc Besi/Pelat, $$remCash)."
+                )
             )
         }
 
         val newPack = state.pack.toMutableMap()
         if (addL > 0) removeFromMap(newPack, ItemId.LUMBER, addL)
         if (addSt > 0) removeFromMap(newPack, ItemId.STONE, addSt)
+        if (addSand > 0) removeFromMap(newPack, ItemId.RIVER_SAND, addSand)
         if (addSc > 0) removeFromMap(newPack, ItemId.SCRAP, addSc)
+        if (addSheet > 0) removeFromMap(newPack, ItemId.SHEET_METAL, addSheet)
 
         val next = state.copy(
             lastActionId = state.lastActionId + 1,
             pack = newPack,
             cash = state.cash - addCash,
             footbridgeLumber = state.footbridgeLumber + addL,
-            footbridgeStone = state.footbridgeStone + addSt,
-            footbridgeScrap = state.footbridgeScrap + addSc,
+            footbridgeStone = state.footbridgeStone + addSt + addSand,
+            footbridgeScrap = state.footbridgeScrap + addSc + sheetScrapCredit,
             footbridgeCash = state.footbridgeCash + addCash
         )
 
         val parts = buildList {
-            if (addL > 0) add("$addL Lumber")
-            if (addSt > 0) add("$addSt Stone")
-            if (addSc > 0) add("$addSc Scrap")
+            if (addL > 0) add("$addL ${L10n.itemName(ItemId.LUMBER)}")
+            if (addSt > 0) add("$addSt ${L10n.itemName(ItemId.STONE)}")
+            if (addSand > 0) add("$addSand ${L10n.itemName(ItemId.RIVER_SAND)}")
+            if (addSc > 0) add("$addSc ${L10n.itemName(ItemId.SCRAP)}")
+            if (addSheet > 0) add("$addSheet ${L10n.itemName(ItemId.SHEET_METAL)} (+$sheetScrapCredit)")
             if (addCash > 0) add("$$addCash")
         }
         val readyNote = if (GameRules.isFootbridgeReadyToBuild(next)) {
@@ -2442,10 +2506,24 @@ object GameEngine {
 
         val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 613L + countToday * 29L + 5L)
         val bonusFog = (if (state.weather == WeatherType.FOG || GameRules.isStormSurgeActive(state)) 1 else 0) + mg.bonusYield.coerceAtLeast(0)
-        val found: Map<ItemId, Int> = when {
-            roll < 45 -> mapOf(ItemId.BERRIES to (2 + bonusFog))
-            roll < 82 -> mapOf(ItemId.HERBS to (1 + bonusFog), ItemId.BERRIES to 1)
-            else -> mapOf(ItemId.HERBS to (1 + bonusFog), ItemId.SEED_PACKET to 1)
+        val found = linkedMapOf<ItemId, Int>()
+        when {
+            roll < 45 -> found[ItemId.BERRIES] = 2 + bonusFog
+            roll < 82 -> {
+                found[ItemId.HERBS] = 1 + bonusFog
+                found[ItemId.BERRIES] = 1
+            }
+            else -> {
+                found[ItemId.HERBS] = 1 + bonusFog
+                found[ItemId.SEED_PACKET] = 1
+            }
+        }
+        // Rare Golden Chanterelle drop — surges during Rain, Fog, Storm Surge & PERFECT Bush Spotter!
+        val wetForest = state.weather == WeatherType.RAIN || state.weather == WeatherType.FOG || GameRules.isStormSurgeActive(state)
+        val chantOdds = ((if (wetForest) 45 else 20) + if (mg.grade == MinigameGrade.PERFECT) 25 else 0).coerceAtMost(95)
+        val chantRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 641L + countToday * 37L + 17L)
+        if (chantRoll < chantOdds) {
+            found[ItemId.CHANTERELLE] = if (wetForest && mg.grade == MinigameGrade.PERFECT) 2 else 1
         }
 
         val newPack = state.pack.toMutableMap()
@@ -2485,14 +2563,20 @@ object GameEngine {
             next to ""
         }
         next = afterBp
+        val rareChanterelle = (added[ItemId.CHANTERELLE] ?: 0) > 0
         val desc = added.entries.joinToString(", ") { "${it.value}× ${L10n.itemName(it.key)}" }
         val gradeTag = if (mg.grade == MinigameGrade.PERFECT) " ★ PERFECT!" else ""
         return ActionOutcome(
             state = next,
             success = true,
             message = L10n.t("Foraged $desc (15 min, $cost⚡).$gradeTag$bpNote", "Menemukan $desc di hutan (15 mnt, $cost⚡).$gradeTag$bpNote"),
-            sfxCue = if (bpNote.isNotEmpty() || mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else SfxCue.LOOT_PICKUP,
-            subtitleCue = if (bpNote.isNotEmpty()) L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!") else if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else "Item collected."
+            sfxCue = if (bpNote.isNotEmpty() || rareChanterelle || mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else SfxCue.LOOT_PICKUP,
+            subtitleCue = when {
+                bpNote.isNotEmpty() -> L10n.t("Rare Blueprint found!", "Blueprint Langka ditemukan!")
+                rareChanterelle -> L10n.t("Rare Chanterelle found!", "Jamur Chanterelle Langka ditemukan!")
+                mg.grade == MinigameGrade.PERFECT -> "PERFECT!"
+                else -> "Item collected."
+            }
         )
     }
 
@@ -2540,7 +2624,11 @@ object GameEngine {
         if (!state.snareReady) {
             return fail(state, L10n.t("No snare catch ready yet. Wait until the next dawn.", "Belum ada tangkapan jerat. Tunggu sampai fajar besok."))
         }
-        val loot = mapOf(ItemId.RATION to 1, ItemId.BERRIES to 2)
+        val snareRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 761L + 13L)
+        val loot = linkedMapOf(ItemId.RATION to 1, ItemId.BERRIES to 2)
+        if (state.weather == WeatherType.RAIN || state.weather == WeatherType.FOG || snareRoll < 30) {
+            loot[ItemId.CHANTERELLE] = 1
+        }
         val newPack = state.pack.toMutableMap()
         val newStash = state.stash.toMutableMap()
         val added = linkedMapOf<ItemId, Int>()
@@ -2604,15 +2692,65 @@ object GameEngine {
             return fail(state, L10n.t("Needs $cost stamina (have ${state.stamina}).", "Butuh $cost⚡ (punya ${state.stamina}⚡)."))
         }
 
-        val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 829L + countToday * 43L + state.location.ordinal * 7L)
+        val speciesRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 829L + countToday * 43L + state.location.ordinal * 7L)
+        val bonusRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 857L + countToday * 53L + state.location.ordinal * 11L)
+        val dredgeRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 881L + countToday * 61L + state.location.ordinal * 13L)
         val primeTime = GameRules.isCatfishPrimeTime(state)
-        val bonusFish = (if (primeTime) 1 else 0) + mg.bonusYield.coerceAtLeast(0)
+        val mgBonus = mg.bonusYield.coerceAtLeast(0)
         val found = linkedMapOf<ItemId, Int>()
-        found[ItemId.FISH] = if (roll < 75 || primeTime || mg.grade == MinigameGrade.PERFECT) 1 + bonusFish else 1
-        val salvageThreshold = if (GameRules.isLowWaterOpen(state) || GameRules.isDamSurgeActive(state)) 50 else 70
-        if (roll >= salvageThreshold || mg.grade == MinigameGrade.PERFECT) {
-            val sunken = if (state.location == LocationId.DAM) ItemId.COPPER_WIRE else ItemId.SCRAP
-            found[sunken] = 1
+
+        if (primeTime) {
+            // Rain, Dusk/Night (>=17:00), or Old Hydro Dam: River Catfish bite hard (+ bonus Yellow Perch / Bluegill!)
+            found[ItemId.FISH] = 2 + mgBonus
+            if (state.location == LocationId.DAM) {
+                val perchOdds = (45 + (if (mg.grade == MinigameGrade.PERFECT) 30 else 0) + (if (state.weather == WeatherType.FOG) 15 else 0)).coerceAtMost(95)
+                if (bonusRoll < perchOdds) {
+                    found[ItemId.YELLOW_PERCH] = 1
+                }
+            } else {
+                val perchOdds = 25 + if (mg.grade == MinigameGrade.PERFECT) 25 else 0
+                if (bonusRoll < perchOdds) {
+                    found[ItemId.YELLOW_PERCH] = 1
+                } else if (bonusRoll < 65) {
+                    found[ItemId.BLUEGILL] = 1
+                }
+            }
+        } else {
+            // Clear Daytime at Rail Yard: Multi-species panfish & perch ecology!
+            if (mg.grade == MinigameGrade.PERFECT) {
+                when {
+                    speciesRoll < 45 -> found[ItemId.YELLOW_PERCH] = 1 + mgBonus
+                    speciesRoll < 75 -> found[ItemId.FISH] = 1 + mgBonus
+                    else -> {
+                        found[ItemId.BLUEGILL] = 2 + mgBonus
+                        found[ItemId.YELLOW_PERCH] = 1
+                    }
+                }
+            } else {
+                when {
+                    speciesRoll < 50 -> found[ItemId.BLUEGILL] = if (speciesRoll < 22) 2 else 1
+                    speciesRoll < 80 -> found[ItemId.YELLOW_PERCH] = 1
+                    else -> found[ItemId.FISH] = 1
+                }
+            }
+        }
+
+        // Riverbed dredge & sunken salvage bonus
+        if (state.location == LocationId.DAM) {
+            val damSheetOdds = 15 + if (mg.grade == MinigameGrade.PERFECT) 20 else 0
+            val copperThreshold = if (GameRules.isDamSurgeActive(state)) 45 else 65
+            when {
+                dredgeRoll < damSheetOdds -> found[ItemId.SHEET_METAL] = 1
+                dredgeRoll >= copperThreshold || mg.grade == MinigameGrade.PERFECT -> found[ItemId.COPPER_WIRE] = 1
+                dredgeRoll < 35 -> found[ItemId.RIVER_SAND] = 1
+            }
+        } else {
+            val sandOdds = if (GameRules.isLowWaterOpen(state)) 45 else 25
+            val scrapThreshold = if (GameRules.isLowWaterOpen(state)) 55 else 72
+            when {
+                dredgeRoll < sandOdds -> found[ItemId.RIVER_SAND] = 1
+                dredgeRoll >= scrapThreshold || mg.grade == MinigameGrade.PERFECT -> found[ItemId.SCRAP] = 1
+            }
         }
 
         val newPack = state.pack.toMutableMap()
@@ -2640,6 +2778,7 @@ object GameEngine {
             fishCountToday = countToday + 1
         )
         next = advanceTime(next, 20)
+        val rareFishBonus = (added[ItemId.SHEET_METAL] ?: 0) > 0
         val desc = added.entries.joinToString(", ") { "${it.value}× ${L10n.itemName(it.key)}" }
         val primeTag = if (primeTime) L10n.t(" · Catfish Prime!", " · Jam Aktif Lele!") else ""
         val gradeTag = if (mg.grade == MinigameGrade.PERFECT) " ★ PERFECT!" else ""
@@ -2647,8 +2786,8 @@ object GameEngine {
             state = next,
             success = true,
             message = L10n.t("Reeled in $desc (20 min, $cost⚡)$primeTag!$gradeTag", "Dapat $desc dari memancing (20 mnt, $cost⚡)$primeTag!$gradeTag"),
-            sfxCue = if (mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else SfxCue.FISH,
-            subtitleCue = if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else "Item collected."
+            sfxCue = if (rareFishBonus || mg.grade == MinigameGrade.PERFECT) SfxCue.PERFECT else SfxCue.FISH,
+            subtitleCue = if (rareFishBonus) L10n.t("Rare Sheet Metal dredged!", "Pelat Baja Langka terangkat!") else if (mg.grade == MinigameGrade.PERFECT) "PERFECT!" else "Item collected."
         )
     }
 
@@ -2687,6 +2826,12 @@ object GameEngine {
                 found[ItemId.BATTERY_CELL] = 2
                 found[ItemId.SCRAP] = 2 + lanternBonus
             }
+        }
+        // Rare Sheet Metal salvage inside Old Hydro Dam turbine bays
+        val damSheetRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 967L + countToday * 47L + 3L)
+        val damSheetOdds = 25 + (if (GameRules.hasTool(state, ItemId.LANTERN)) 10 else 0) + (if (mg.grade == MinigameGrade.PERFECT) 15 else 0)
+        if (damSheetRoll < damSheetOdds) {
+            found[ItemId.SHEET_METAL] = 1
         }
 
         val newPack = state.pack.toMutableMap()
@@ -2764,14 +2909,18 @@ object GameEngine {
         val addCopper = minOf(remCopper, state.pack[ItemId.COPPER_WIRE] ?: 0)
         val addBattery = minOf(remBattery, state.pack[ItemId.BATTERY_CELL] ?: 0)
         val addScrap = minOf(remScrap, state.pack[ItemId.SCRAP] ?: 0)
+        val remScrapAfter = (remScrap - addScrap).coerceAtLeast(0)
+        val availSheet = state.pack[ItemId.SHEET_METAL] ?: 0
+        val addSheet = if (remScrapAfter > 0 && availSheet > 0) minOf(availSheet, (remScrapAfter + 1) / 2) else 0
+        val sheetScrapCredit = minOf(remScrapAfter, addSheet * 2)
         val addCash = minOf(remCash, state.cash)
 
-        if (addFuse == 0 && addCopper == 0 && addBattery == 0 && addScrap == 0 && addCash == 0) {
+        if (addFuse == 0 && addCopper == 0 && addBattery == 0 && addScrap == 0 && addSheet == 0 && addCash == 0) {
             return fail(
                 state,
                 L10n.t(
-                    "Bring needed parts in pack/wallet (remaining: $remFuse Fuse, $remCopper Copper, $remBattery Battery, $remScrap Scrap, $$remCash).",
-                    "Bawa material yang dibutuhkan (sisa: $remFuse Sekring, $remCopper Kabel, $remBattery Baterai, $remScrap Besi, $$remCash)."
+                    "Bring needed parts in pack/wallet (remaining: $remFuse Fuse, $remCopper Copper, $remBattery Battery, $remScrap Scrap/Sheet, $$remCash).",
+                    "Bawa material yang dibutuhkan (sisa: $remFuse Sekring, $remCopper Kabel, $remBattery Baterai, $remScrap Besi/Pelat, $$remCash)."
                 )
             )
         }
@@ -2780,6 +2929,7 @@ object GameEngine {
         if (addCopper > 0) removeFromMap(newPack, ItemId.COPPER_WIRE, addCopper)
         if (addBattery > 0) removeFromMap(newPack, ItemId.BATTERY_CELL, addBattery)
         if (addScrap > 0) removeFromMap(newPack, ItemId.SCRAP, addScrap)
+        if (addSheet > 0) removeFromMap(newPack, ItemId.SHEET_METAL, addSheet)
 
         val next = state.copy(
             lastActionId = state.lastActionId + 1,
@@ -2788,7 +2938,7 @@ object GameEngine {
             damFuse = state.damFuse + addFuse,
             damCopper = state.damCopper + addCopper,
             damBattery = state.damBattery + addBattery,
-            damScrap = state.damScrap + addScrap,
+            damScrap = state.damScrap + addScrap + sheetScrapCredit,
             damCash = state.damCash + addCash
         )
         val parts = buildList {
@@ -2796,6 +2946,7 @@ object GameEngine {
             if (addCopper > 0) add("$addCopper ${L10n.itemName(ItemId.COPPER_WIRE)}")
             if (addBattery > 0) add("$addBattery ${L10n.itemName(ItemId.BATTERY_CELL)}")
             if (addScrap > 0) add("$addScrap ${L10n.itemName(ItemId.SCRAP)}")
+            if (addSheet > 0) add("$addSheet ${L10n.itemName(ItemId.SHEET_METAL)} (+$sheetScrapCredit)")
             if (addCash > 0) add("$$addCash")
         }
         return ActionOutcome(
@@ -3345,6 +3496,15 @@ object GameEngine {
         val (baseItems, baseCash) = GameRules.rollOrdinarySpotLoot(state.worldSeed, state.day, spotIndex)
         val rolledItems = baseItems.toMutableMap()
         val rolledCash = baseCash + mg.bonusCash.coerceAtLeast(0)
+
+        // Bonus Sheet Metal / Low-Water River Sand drop inside Rail Yard crates
+        val crateBonusRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 1049L + spotIndex * 73L + 5L)
+        val crateSheetOdds = 18 + if (mg.grade == MinigameGrade.PERFECT) 17 else 0
+        if (crateBonusRoll < crateSheetOdds) {
+            rolledItems[ItemId.SHEET_METAL] = (rolledItems[ItemId.SHEET_METAL] ?: 0) + 1
+        } else if (GameRules.isLowWaterOpen(state) && crateBonusRoll < 48) {
+            rolledItems[ItemId.RIVER_SAND] = (rolledItems[ItemId.RIVER_SAND] ?: 0) + 1
+        }
 
         // Low-chance physical Blueprint roll inside Rail Yard crates (with pity + lockpick bonus!)
         var nextPity = state.blueprintPity

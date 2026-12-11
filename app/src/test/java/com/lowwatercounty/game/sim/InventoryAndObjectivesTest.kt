@@ -652,4 +652,127 @@ class InventoryAndObjectivesTest {
         assertTrue(ItemId.IRON_AXE in migrated.unlockedBlueprints)
         assertTrue(ItemId.LANTERN in migrated.unlockedBlueprints)
     }
+
+    @Test
+    fun valleyEcologyExpansionDropsMultiSpeciesFishChanterelleSheetMetalAndRiverSand() {
+        // 1. Multi-species fishing at Clear daytime Rail Yard + Old Hydro Dam produces Bluegill, Yellow Perch, River Catfish & River Sand
+        var sawBluegill = false
+        var sawPerch = false
+        var sawCatfish = false
+        var sawSandDredge = false
+        for (day in 1..24) {
+            val clearRail = GameState(
+                worldSeed = 42L,
+                day = day,
+                location = LocationId.RAIL_YARD,
+                minuteOfDay = 10 * 60,
+                weather = WeatherType.CLEAR,
+                pack = mapOf(ItemId.FISHING_ROD to 1)
+            )
+            val res = GameEngine.fishAtWater(clearRail)
+            assertTrue(res.success)
+            if ((res.state.pack[ItemId.BLUEGILL] ?: 0) > 0) sawBluegill = true
+            if ((res.state.pack[ItemId.YELLOW_PERCH] ?: 0) > 0) sawPerch = true
+            if ((res.state.pack[ItemId.FISH] ?: 0) > 0) sawCatfish = true
+            if ((res.state.pack[ItemId.RIVER_SAND] ?: 0) > 0) sawSandDredge = true
+        }
+        assertTrue("Expected Bluegill catch across clear daytime fishing", sawBluegill)
+        assertTrue("Expected Yellow Perch catch across fishing", sawPerch)
+        assertTrue("Expected River Catfish catch across fishing", sawCatfish)
+        assertTrue("Expected River Sand dredge bonus while fishing", sawSandDredge)
+
+        // 2. Old Hydro Dam PERFECT fishing grants bonus Yellow Perch alongside River Catfish
+        var sawDamPerch = false
+        for (day in 1..10) {
+            val dam = GameState(
+                worldSeed = 77L,
+                day = day,
+                location = LocationId.DAM,
+                weather = WeatherType.FOG,
+                pack = mapOf(ItemId.FISHING_ROD to 1)
+            )
+            val res = GameEngine.fishAtWater(dam, MinigameResult(grade = MinigameGrade.PERFECT, bonusYield = 1))
+            assertTrue(res.success)
+            assertTrue((res.state.pack[ItemId.FISH] ?: 0) >= 3)
+            if ((res.state.pack[ItemId.YELLOW_PERCH] ?: 0) > 0) sawDamPerch = true
+        }
+        assertTrue("Expected bonus Yellow Perch at Old Hydro Dam", sawDamPerch)
+
+        // 3. Wet-weather PERFECT Forest Forage drops rare Chanterelle, and eating it restores Hunger, Stamina & HP
+        var sawChanterelle = false
+        for (day in 1..10) {
+            val woods = GameState(
+                worldSeed = 99L,
+                day = day,
+                location = LocationId.WOODS,
+                weather = WeatherType.RAIN
+            )
+            val res = GameEngine.forageWoods(woods, MinigameResult(grade = MinigameGrade.PERFECT, bonusYield = 1))
+            assertTrue(res.success)
+            if ((res.state.pack[ItemId.CHANTERELLE] ?: 0) > 0) sawChanterelle = true
+        }
+        assertTrue("Expected rare Chanterelle drop during rainy PERFECT forage", sawChanterelle)
+
+        val hungryState = GameState(
+            health = 70,
+            stamina = 20,
+            hunger = 40,
+            pack = mapOf(ItemId.CHANTERELLE to 1)
+        )
+        val ate = GameEngine.eatItem(hungryState, ItemId.CHANTERELLE)
+        assertTrue(ate.success)
+        assertEquals(76, ate.state.health)
+        assertEquals(34, ate.state.stamina)
+        assertEquals(58, ate.state.hunger)
+        assertTrue(GameRules.isWellFed(ate.state))
+
+        // 4. Quarry Slate/Scrap mining yields River Sand & rare Sheet Metal side-drops
+        var sawQuarrySand = false
+        var sawQuarrySheet = false
+        for (day in 1..20) {
+            val qStone = GameState(worldSeed = 55L, day = day, location = LocationId.QUARRY)
+            val rStone = GameEngine.mineAtQuarry(qStone, ItemId.STONE, MinigameResult(grade = MinigameGrade.PERFECT))
+            assertTrue(rStone.success)
+            if ((rStone.state.pack[ItemId.RIVER_SAND] ?: 0) > 0) sawQuarrySand = true
+            if ((rStone.state.pack[ItemId.SHEET_METAL] ?: 0) > 0) sawQuarrySheet = true
+            val qScrap = GameState(worldSeed = 55L, day = day, location = LocationId.QUARRY)
+            val rScrap = GameEngine.mineAtQuarry(qScrap, ItemId.SCRAP, MinigameResult(grade = MinigameGrade.PERFECT))
+            assertTrue(rScrap.success)
+            if ((rScrap.state.pack[ItemId.SHEET_METAL] ?: 0) > 0) sawQuarrySheet = true
+        }
+        assertTrue("Expected River Sand side-drop from Quarry Slate", sawQuarrySand)
+        assertTrue("Expected rare Sheet Metal side-drop from Quarry", sawQuarrySheet)
+
+        // 5. Sheet Metal counts as 2x Scrap at Hydro Dam & Footbridge; River Sand counts as masonry Stone at Footbridge
+        val bridgeState = GameState(
+            location = LocationId.MARKET,
+            facilities = setOf(FacilityId.IRRIGATION_PUMP),
+            harvestCount = 1,
+            cash = 0,
+            pack = mapOf(ItemId.RIVER_SAND to 3, ItemId.SHEET_METAL to 2)
+        )
+        val bridgeRes = GameEngine.contributeToFootbridge(bridgeState)
+        assertTrue(bridgeRes.success)
+        assertEquals(3, bridgeRes.state.footbridgeStone)
+        assertEquals(4, bridgeRes.state.footbridgeScrap)
+        assertNull(bridgeRes.state.pack[ItemId.RIVER_SAND])
+        assertNull(bridgeRes.state.pack[ItemId.SHEET_METAL])
+
+        val damState = GameState(
+            location = LocationId.DAM,
+            cash = 0,
+            pack = mapOf(ItemId.SHEET_METAL to 3)
+        )
+        val damRes = GameEngine.contributeToHydroDam(damState)
+        assertTrue(damRes.success)
+        assertEquals(6, damRes.state.damScrap)
+        assertNull(damRes.state.pack[ItemId.SHEET_METAL])
+
+        // 6. Rarity metadata sanity check across all 5 new items
+        assertEquals(ItemRarity.COMMON, ItemId.BLUEGILL.rarity)
+        assertEquals(ItemRarity.UNCOMMON, ItemId.YELLOW_PERCH.rarity)
+        assertEquals(ItemRarity.RARE, ItemId.CHANTERELLE.rarity)
+        assertEquals(ItemRarity.RARE, ItemId.SHEET_METAL.rarity)
+        assertEquals(ItemRarity.COMMON, ItemId.RIVER_SAND.rarity)
+    }
 }
