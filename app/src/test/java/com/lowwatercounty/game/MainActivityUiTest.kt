@@ -486,13 +486,14 @@ class MainActivityUiTest {
             fishTile.height in minTilePx..maxTilePx
         )
 
-        // Tap Lele ×3 tile -> select it -> tap Jual 1 (+$5) -> keeps remaining 2 Lele Sungai!
+        // Tap Lele ×3 tile -> select it -> tap Jual 1 (+$6) -> keeps remaining 2 Lele Sungai!
         fishTile.performClick()
-        val sellOneBtn = findTextView(activity.testWindowRoot()) { it == "Jual 1 (+$5)" }
-        assertNotNull("Expected 'Jual 1 (+$5)' button for selected Catfish stack", sellOneBtn)
+        val expectedPrice = ItemId.FISH.sellPrice!!
+        val sellOneBtn = findTextView(activity.testWindowRoot()) { it == "Jual 1 (+$$expectedPrice)" }
+        assertNotNull("Expected 'Jual 1 (+$$expectedPrice)' button for selected Catfish stack", sellOneBtn)
         sellOneBtn!!.performClick()
         assertEquals(2, activity.testGameState().pack[ItemId.FISH])
-        assertEquals(15, activity.testGameState().cash)
+        assertEquals(10 + expectedPrice, activity.testGameState().cash)
 
         // Regression test for Screenshot 1: Map preview uses pixel stamina icon (ImageSpan) instead of "Stam" text
         val mapTab = findByContentDesc(activity.testBottomNav()) { it.startsWith("Peta") }!!
@@ -848,5 +849,86 @@ class MainActivityUiTest {
             assertEquals("Expected 32px wide item sprite for ${item.name}", 32, bmp!!.width)
             assertEquals("Expected 32px tall item sprite for ${item.name}", 32, bmp.height)
         }
+    }
+
+    @Test
+    fun woodsActionRowsShareExactHeightBottomNavIconsAreCenteredAndGuideShowsPerMapDropRates() {
+        val activity = launchWithLang(AppLang.EN)
+        findTextView(activity.testModalBackdrop()) { it.contains("Skip") }?.performClick()
+
+        // Exact scenario from user screenshot: Pine Ridge Woods in Rain, 98% hunger, 17/60 stamina, holding Chanterelle!
+        activity.testApplyGameState(
+            GameState(
+                day = 48,
+                location = LocationId.WOODS,
+                weather = com.lowwatercounty.game.sim.WeatherType.RAIN,
+                stamina = 17,
+                hunger = 98,
+                cash = 855,
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard"),
+                pack = mapOf(ItemId.SNARE_TRAP to 1, ItemId.CHANTERELLE to 2)
+            )
+        )
+        layoutAtDp(activity, 360, 780)
+
+        // 1. Rare Chanterelle must NOT appear on Quick-Eat HUD at 98% hunger!
+        assertNull(
+            "Rare Chanterelle must not show on Quick-Eat at 98% hunger",
+            findTextView(activity.testTopBar()) { it.contains("Eat Chanterelle", ignoreCase = true) }
+        )
+
+        // 2. Top bar clock pill, guide button, and settings button share exact identical height!
+        val clockPill = findByContentDesc(activity.testTopBar()) { it == "Day and Time" }!!
+        val hintBtn = findByContentDesc(activity.testTopBar()) { it == "Hints, Objectives and Tutorial" }!!
+        val settingsBtn = findByContentDesc(activity.testTopBar()) { it.startsWith("Settings") }!!
+        assertEquals("Clock pill and Guide button must share exact height", hintBtn.height, clockPill.height)
+        assertEquals("Guide and Settings buttons must share exact height", hintBtn.height, settingsBtn.height)
+
+        // 3. Row 1 (Chop / Forage) and Row 2 (Set Snare / Rain) action tiles share exact identical height!
+        val chopTitle = findTextView(activity.testWindowRoot()) { it.startsWith("Chop ") }!!
+        val forageTitle = findTextView(activity.testWindowRoot()) { it.startsWith("Forage ") }!!
+        val snareTitle = findTextView(activity.testWindowRoot()) { it.startsWith("Set Snare") }!!
+        val rainTitle = findTextView(activity.testWindowRoot()) { it == "Rain" }!!
+        val chopTile = chopTitle.parent.parent as View
+        val forageTile = forageTitle.parent.parent as View
+        val snareTile = snareTitle.parent.parent as View
+        val rainTile = rainTitle.parent.parent as View
+        assertEquals("Row 1 left & right action tiles must have identical height", chopTile.height, forageTile.height)
+        assertEquals("Row 2 left & right action tiles must have identical height", snareTile.height, rainTile.height)
+        assertEquals(
+            "Top action row and bottom action row must share EXACT identical height (no 2-line wrap mismatch!)",
+            chopTile.height,
+            snareTile.height
+        )
+
+        // 4. Every Bottom Nav tab icon must be horizontally centered inside its tab (no crooked left-aligned icons!)
+        val nav = activity.testBottomNav()
+        assertEquals(4, nav.childCount)
+        for (i in 0 until nav.childCount) {
+            val tab = nav.getChildAt(i) as ViewGroup
+            val icon = collectViews(tab).filterIsInstance<android.widget.ImageView>().first()
+            val tabLoc = IntArray(2)
+            val iconLoc = IntArray(2)
+            tab.getLocationInWindow(tabLoc)
+            icon.getLocationInWindow(iconLoc)
+            val tabCenterX = tabLoc[0] + tab.width / 2
+            val iconCenterX = iconLoc[0] + icon.width / 2
+            assertTrue(
+                "Bottom nav tab #$i icon must be centered (tabCenter=$tabCenterX, iconCenter=$iconCenterX)",
+                kotlin.math.abs(tabCenterX - iconCenterX) <= 2
+            )
+        }
+
+        // 5. Open Buku Panduan / Guide -> verify interactive Per-Map Drop Rate tab shows Woods Chanterelle & switches to Old Dam!
+        hintBtn.performClick()
+        layoutAtDp(activity, 360, 780)
+        val modal = activity.testModalBackdrop()
+        assertNotNull("Expected Chanterelle in Pine Ridge Woods Drop Rate Guide", findTextView(modal) { it == "Chanterelle" })
+        val damPill = findTextView(modal) { it == "Old Dam" }
+        assertNotNull("Expected Old Dam map selector pill in Drop Rate Guide", damPill)
+        damPill!!.performClick()
+        layoutAtDp(activity, 360, 780)
+        assertNotNull("Expected Yellow Perch in Old Dam Drop Rate Guide", findTextView(modal) { it == "Yellow Perch" })
+        assertNotNull("Expected $11 sell price in Old Dam Drop Rate Guide", findTextView(modal) { it == "$11" })
     }
 }

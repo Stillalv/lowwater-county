@@ -87,14 +87,14 @@ object AdminBookBuilder {
                     text = L10n.t("Admin Book · Compendium", "Buku Admin · Ensiklopedia")
                     setTextColor(ui.amber)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 addView(TextView(context).apply {
                     text = if (clockPaused) L10n.t("⏸ Paused", "⏸ Jeda") else L10n.t("▶ 30m/Day", "▶ 30m/Hari")
                     setTextColor(if (clockPaused) ui.alert else ui.riverInk)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     background = ui.rippleBox(
                         if (clockPaused) ui.cardDark else ui.recovery,
                         if (clockPaused) ui.alert else ui.recovery,
@@ -234,7 +234,7 @@ object AdminBookBuilder {
                             text = nameStr
                             setTextColor(ui.amber)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                            setTypeface(null, Typeface.BOLD)
+                            ui.applyFont(this, bold = true)
                             maxLines = 1
                             ellipsize = TextUtils.TruncateAt.END
                         })
@@ -425,7 +425,7 @@ object AdminBookBuilder {
                             text = "${npc.displayName} [${npc.id}]"
                             setTextColor(ui.amber)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                            setTypeface(null, Typeface.BOLD)
+                            ui.applyFont(this, bold = true)
                         })
                         addView(ui.smallText("${L10n.npcRole(npc)} · Trust: ${if (trust > 0) "+$trust" else "$trust"} · ${L10n.questBadgeLabel(qInd)}", ui.recovery, bold = true))
                         addView(ui.smallText("${L10n.t("Now at", "Sekarang di")}: ${L10n.locationName(loc)}", ui.paper))
@@ -517,7 +517,7 @@ object AdminBookBuilder {
         text = label
         setTextColor(if (active) ui.riverInk else ui.paper)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-        setTypeface(null, Typeface.BOLD)
+        ui.applyFont(this, bold = true)
         background = ui.rippleBox(
             if (active) ui.amber else ui.cardDark,
             if (active) ui.amber else ui.borderDim,

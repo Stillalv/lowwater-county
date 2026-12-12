@@ -73,7 +73,7 @@ object MapAndPackScreenBuilder {
                     text = L10n.t("Valley Map (6 Locations)", "Peta Lembah (6 Lokasi)")
                     setTextColor(ui.amber)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 val statusLabel = if (GameRules.isDamPowered(state)) {
@@ -191,9 +191,9 @@ object MapAndPackScreenBuilder {
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            minimumHeight = ui.dp(46)
+            minimumHeight = ui.dp(50)
             background = ui.rippleBox(fill, stroke, radiusDp = 6, strokeWidthDp = if (isSelected) 2 else 1)
-            setPadding(ui.dp(4), ui.dp(5), ui.dp(4), ui.dp(5))
+            setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6))
             val top = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
@@ -204,7 +204,7 @@ object MapAndPackScreenBuilder {
                     text = L10n.shortLocName(loc)
                     setTextColor(titleColor)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                 })
@@ -215,6 +215,7 @@ object MapAndPackScreenBuilder {
                 gravity = Gravity.CENTER
                 setTextColor(subColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                ui.applyFont(this, bold = false)
                 maxLines = 1
             })
             setOnClickListener {
@@ -281,7 +282,7 @@ object MapAndPackScreenBuilder {
                     text = "${L10n.t("Weight", "Berat")} ${GameClock.formatWeightHalfLb(curW)}/${GameClock.formatWeightHalfLb(capW)} lb"
                     setTextColor(weightColor)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 addView(ui.pillBadge("${L10n.t("Slots", "Kotak")} $usedSlots/$capSlots", ui.deepSlot, if (usedSlots >= capSlots) ui.alert else ui.amber, ui.borderDim))
@@ -332,7 +333,7 @@ object MapAndPackScreenBuilder {
                     text = label
                     setTextColor(if (active) ui.riverInk else ui.paper)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     background = ui.rippleBox(if (active) ui.amber else ui.cardDark, if (active) ui.amber else ui.borderDim, radiusDp = 5, strokeWidthDp = 1)
                     setPadding(ui.dp(7), ui.dp(4), ui.dp(7), ui.dp(4))
                     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -348,7 +349,7 @@ object MapAndPackScreenBuilder {
                 text = if (packUi.sortByWeight) L10n.t("Sort: Wt", "Urut: Berat") else L10n.t("Sort: Type", "Urut: Tipe")
                 setTextColor(ui.recovery)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setTypeface(null, Typeface.BOLD)
+                ui.applyFont(this, bold = true)
                 background = ui.rippleBox(ui.deepSlot, ui.borderDim, radiusDp = 5, strokeWidthDp = 1)
                 setPadding(ui.dp(7), ui.dp(4), ui.dp(7), ui.dp(4))
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -483,20 +484,19 @@ object MapAndPackScreenBuilder {
                             text = "★"
                             setTextColor(ui.amber)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-                            setTypeface(null, Typeface.BOLD)
+                            ui.applyFont(this, bold = true)
                         })
                     } else if (item.rarity != ItemRarity.COMMON) {
-                        val (pipText, pipColor) = when (item.rarity) {
-                            ItemRarity.EPIC -> "◆" to ui.amber
-                            ItemRarity.RARE -> "◆" to Color.parseColor("#6EB5FF")
-                            ItemRarity.UNCOMMON -> "•" to ui.recovery
-                            ItemRarity.COMMON -> "" to ui.paper
+                        val pipText = when (item.rarity) {
+                            ItemRarity.EPIC, ItemRarity.RARE -> "◆"
+                            ItemRarity.UNCOMMON -> "•"
+                            ItemRarity.COMMON -> ""
                         }
                         addView(TextView(context).apply {
                             text = pipText
-                            setTextColor(pipColor)
+                            setTextColor(ui.rarityColor(item.rarity))
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-                            setTypeface(null, Typeface.BOLD)
+                            ui.applyFont(this, bold = true)
                         })
                     }
                 }
@@ -518,6 +518,7 @@ object MapAndPackScreenBuilder {
                         text = L10n.itemShortTag(item)
                         setTextColor(ui.paper)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                        ui.applyFont(this, bold = false)
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -526,7 +527,7 @@ object MapAndPackScreenBuilder {
                         text = "×${slot.quantity}"
                         setTextColor(if (slot.isFullStack) ui.amber else ui.paper)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-                        setTypeface(null, Typeface.BOLD)
+                        ui.applyFont(this, bold = true)
                         maxLines = 1
                     })
                 }
@@ -597,7 +598,7 @@ object MapAndPackScreenBuilder {
                     text = "${L10n.itemName(item)} (×$qty)"
                     setTextColor(ui.amber)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                     layoutParams = LinearLayout.LayoutParams(
@@ -606,7 +607,7 @@ object MapAndPackScreenBuilder {
                     ).apply { bottomMargin = ui.dp(4) }
                 })
 
-                // Horizontal scrollable stat chips (stack cap, weight, price, heal/food stats)
+                // Horizontal scrollable stat chips (rarity, stack cap, weight, price, heal/food stats)
                 val pillScroll = HorizontalScrollView(context).apply {
                     isHorizontalScrollBarEnabled = false
                     layoutParams = LinearLayout.LayoutParams(
@@ -623,7 +624,7 @@ object MapAndPackScreenBuilder {
                             text = ui.withStaminaIcons(label, iconSizeDp = 11)
                             setTextColor(textColor)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-                            setTypeface(null, Typeface.BOLD)
+                            ui.applyFont(this, bold = true)
                             maxLines = 1
                             background = ui.roundedBox(ui.deepSlot, stroke, radiusDp = 6, strokeWidthDp = 1)
                             setPadding(ui.dp(6), ui.dp(2), ui.dp(6), ui.dp(2))
@@ -634,12 +635,7 @@ object MapAndPackScreenBuilder {
                         })
                     }
 
-                    val rarityColor = when (item.rarity) {
-                        ItemRarity.COMMON -> ui.paper
-                        ItemRarity.UNCOMMON -> ui.recovery
-                        ItemRarity.RARE -> Color.parseColor("#6EB5FF")
-                        ItemRarity.EPIC -> ui.amber
-                    }
+                    val rarityColor = ui.rarityColor(item.rarity)
                     val rarityStroke = if (item.rarity == ItemRarity.COMMON) ui.borderDim else rarityColor
                     addChip(L10n.rarityLabel(item.rarity), rarityColor, rarityStroke)
                     addChip("×$qty / ×${item.maxStack}/slot", ui.paper)

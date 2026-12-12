@@ -175,7 +175,7 @@ object LocationScreenBuilder {
                                 text = firstName
                                 setTextColor(ui.paper)
                                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                                setTypeface(null, Typeface.BOLD)
+                                ui.applyFont(this, bold = true)
                                 maxLines = 1
                             })
                             addView(TextView(context).apply {
@@ -189,7 +189,7 @@ object LocationScreenBuilder {
                                     }
                                 )
                                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-                                setTypeface(null, if (hasAlert) Typeface.BOLD else Typeface.NORMAL)
+                                ui.applyFont(this, bold = hasAlert)
                                 maxLines = 1
                             })
                         })
@@ -242,16 +242,11 @@ object LocationScreenBuilder {
         isClickable = enabled
         isFocusable = enabled
         isEnabled = enabled
-        val bg = when {
-            !enabled -> ui.roundedBox(ui.disabledBg, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
-            highlight -> ui.rippleBox(ui.amber, ui.amber, radiusDp = 6, strokeWidthDp = 1, rippleColor = Color.parseColor("#3317232F"))
-            else -> ui.rippleBox(ui.cardDark, ui.moss, radiusDp = 6, strokeWidthDp = 1)
-        }
-        background = bg
-        setPadding(ui.dp(8), ui.dp(6), ui.dp(9), ui.dp(6))
+        background = ui.pixelButtonDrawable(isPrimary = highlight, enabled = enabled)
+        setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
         addView(ui.pixelIcon(iconAsset, 18).apply {
             alpha = if (enabled) 1f else 0.45f
-            (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(5)
         })
         addView(TextView(context).apply {
             text = label
@@ -261,7 +256,7 @@ object LocationScreenBuilder {
                 else -> ui.paper
             })
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTypeface(null, Typeface.BOLD)
+            ui.applyFont(this, bold = true)
             maxLines = 1
         })
         if (enabled) {
@@ -541,7 +536,7 @@ object LocationScreenBuilder {
                             text = label
                             setTextColor(if (isSel) ui.riverInk else if (built) ui.recovery else ui.paper)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                            setTypeface(null, Typeface.BOLD)
+                            ui.applyFont(this, bold = true)
                             background = ui.rippleBox(if (isSel) ui.amber else ui.cardDark, if (isSel) ui.amber else if (ready) ui.amber else ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
                             setPadding(ui.dp(9), ui.dp(6), ui.dp(9), ui.dp(6))
                             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -954,12 +949,12 @@ object LocationScreenBuilder {
             val forageTile = ui.actionTile(
                 iconAsset = "runtime/ui/ic_forage_24.png",
                 title = L10n.t("Forage ($foragedToday/3)", "Cari Bahan ($foragedToday/3)"),
-                subtitle = L10n.t("15m · $forageCost⚡ · Berries/Yarrow/Chant.", "15m · $forageCost⚡ · Beri/Yarrow/Jamur"),
+                subtitle = L10n.t("15m · $forageCost⚡ · Herbs/Mush.", "15m · $forageCost⚡ · Beri/Jamur"),
                 highlight = foragedToday < 3,
                 enabled = foragedToday < 3 && state.stamina >= forageCost,
                 onClick = cb.onForageWoods
             )
-            addView(ui.twoColumnRow(chopTile, forageTile, bottomMarginDp = 5))
+            addView(ui.twoColumnRow(chopTile, forageTile, bottomMarginDp = 6))
 
             // IMPORTANT: Check snareReady and snareSetDay BEFORE !hasSnare because Wire Snare Trap
             // leaves Pack while deployed in the Woods and returns when collected!
@@ -1000,7 +995,7 @@ object LocationScreenBuilder {
                     L10n.t("Rain: carry Oilskin Coat!", "Hujan: bawa Jas Hujan!")
                 !GameRules.hasTool(state, ItemId.IRON_AXE) && GameRules.hasToolInStash(state, ItemId.IRON_AXE) ->
                     L10n.t("Hatchet is in Stash!", "Kapak Tempa di Gudang!")
-                else -> L10n.t("Redberries, Yarrow & Pine", "Beri Merah, Yarrow & Pinus")
+                else -> L10n.t("Berries, Yarrow & Mush.", "Beri, Yarrow & Jamur")
             }
             val infoTile = ui.actionTile(
                 iconAsset = state.weather.iconAsset,
@@ -1111,7 +1106,7 @@ object LocationScreenBuilder {
                     ) { cb.onFishAtWater() }
                 )
             } else {
-                addView(ui.smallText(L10n.t("Catch Bluegill, Yellow Perch & River Catfish (Catfish surges in Rain/Dusk/Dam) + River Sand dredge.", "Tangkap Bluegill, Perch Kuning & Lele Sungai (Lele ramai saat Hujan/Sore/Dam) + kerukan Pasir."), ui.recovery))
+                addView(ui.smallText(L10n.t("1 cast = 1 fish (Bluegill, Catfish, Rare Yellow Perch). Rain/Dusk boosts Catfish; Dam & PERFECT boost Perch!", "1 lempar = 1 ikan (Bluegill, Lele, Perch Langka). Hujan/Sore naikkan Lele; Bendungan & PERFECT naikkan Perch!"), ui.recovery))
                 addView(
                     ui.primaryButton(
                         L10n.t("Cast Line · 20m / $cost⚡", "Lempar Kail · 20m / $cost⚡"),

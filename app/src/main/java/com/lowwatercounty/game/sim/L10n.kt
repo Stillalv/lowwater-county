@@ -148,9 +148,9 @@ object L10n {
         ItemId.PRODUCE -> "Tomat merah segar panen dari kebun garasi. Bisa dimakan langsung, dimasak jadi Sup Lele Tomat, atau dijual $4."
         ItemId.BERRIES -> "Beri merah liar dari Hutan Pine Ridge. Cemilan cepat (+18 Lapar, +8 Stamina) atau bahan Sup."
         ItemId.HERBS -> "Ikat daun yarrow berbunga putih untuk membuat Perban Kasa atau Jas Hujan Kuning."
-        ItemId.FISH -> "Lele sungai berkumis — paling aktif saat Hujan, Senja/Malam, dan di Bendungan Tua. Masak atau jual $5."
-        ItemId.SMOKED_FISH -> "Lele asap utuh yang awet untuk ekspedisi jauh (+45 Lapar, +22 Stamina & Well Fed)."
-        ItemId.CAMP_STEW -> "Semangkuk Sup Lele Tomat hangat terbaik (+75 Lapar, +35 Stamina, +15 HP & Well Fed 3 jam)."
+        ItemId.FISH -> "Lele sungai berkumis — paling aktif saat Hujan, Senja/Malam, dan di Bendungan Tua. Masak atau jual $6."
+        ItemId.SMOKED_FISH -> "Lele asap utuh yang awet untuk ekspedisi jauh (+45 Lapar, +22 Stamina & Well Fed). Jual $8."
+        ItemId.CAMP_STEW -> "Semangkuk Sup Lele Tomat hangat terbaik (+75 Lapar, +35 Stamina, +15 HP & Well Fed 3 jam). Jual $14."
         ItemId.BANDAGE -> "Gulungan perban kasa yarrow. Pakai kapan saja untuk +30 HP & sembuhkan Bruised."
         ItemId.COPPER_WIRE -> "Gulungan kabel tembaga dari Bendungan Tua untuk menyalakan listrik lembah."
         ItemId.BATTERY_CELL -> "Baterai 6V industri dua kutub untuk proyek Bendungan Tua, Lentera, dan Lampu Garasi."
@@ -165,11 +165,11 @@ object L10n {
         ItemId.BP_RAINCOAT -> "Pola jahit Jas Hujan Kuning. Buka Tas lalu ketuk 'Pelajari Blueprint' untuk membuka craft di Meja Kerja."
         ItemId.BP_IRON_AXE -> "Skema tempa Kapak Tempa. Buka Tas lalu ketuk 'Pelajari Blueprint' untuk membuka craft di Meja Kerja."
         ItemId.BP_LANTERN -> "Skema rangkaian Lentera Minyak. Buka Tas lalu ketuk 'Pelajari Blueprint' untuk membuka craft di Meja Kerja."
-        ItemId.BLUEGILL -> "Ikan air dangkal bergaris biru-hijau yang ringan & mudah ditumpuk. Jual $3 atau untuk kontrak harian Market."
-        ItemId.YELLOW_PERCH -> "Ikan emas bersirip oranye bernilai tinggi ($7) — suka arus jernih Bendungan Tua, kabut, dan tarikan PERFECT."
-        ItemId.CHANTERELLE -> "Jamur emas langka hutan pinus! Makan untuk +18 Lapar, +14 Stamina, +6 HP & Well Fed 1 jam, atau jual $7."
-        ItemId.SHEET_METAL -> "Pelat baja bersih kelas industri. Jual $7, kontrak Market, atau setor ke Jembatan/Bendungan (setara 2× Besi Rongsok!)."
-        ItemId.RIVER_SAND -> "Pasir sungai halus dari tambang Slate & dasar sungai. Jual $3, kontrak Market, atau adukan pondasi Jembatan (setara Batu!)."
+        ItemId.BLUEGILL -> "Ikan air dangkal bergaris biru-hijau yang ringan & mudah ditumpuk. Jual $3 atau untuk kontrak harian Market ($14)."
+        ItemId.YELLOW_PERCH -> "Ikan emas langka bersirip oranye bernilai tinggi ($11) — paling sering kena di Bendungan Tua & tarikan PERFECT."
+        ItemId.CHANTERELLE -> "Jamur emas langka yang tumbuh di akar pinus lembap! Jual $10, kontrak Market ($28), atau makan manual (+18 Lapar, +14⚡, +6 HP)."
+        ItemId.SHEET_METAL -> "Pelat baja bersih kelas industri. Jual $10, kontrak Market ($28), atau setor ke Jembatan/Bendungan (setara 2× Besi Rongsok!)."
+        ItemId.RIVER_SAND -> "Pasir sungai halus dari tambang Slate & dasar sungai. Jual $3, kontrak Market ($14), atau adukan pondasi Jembatan (setara Batu!)."
     }
 
     fun itemSource(item: ItemId): String = if (lang == AppLang.EN) item.sourceHint else when (item) {
@@ -199,11 +199,11 @@ object L10n {
         ItemId.BP_RAINCOAT -> "Bantu Mae di Quarry Call, beli dari Silas ($18), atau drop langka di Rail Yard saat Hujan."
         ItemId.BP_IRON_AXE -> "Kembalikan gerobak Eli, selesaikan Market Run, atau drop langka saat Tambang Quarry / Tebang Hutan."
         ItemId.BP_LANTERN -> "Tepati janji June, selesai Misi Yarrow Silas (Tahap 2), atau drop langka saat Salvage Bendungan Tua."
-        ItemId.BLUEGILL -> "Memancing di Rail Yard saat siang cerah atau sebagai tangkapan pendamping."
-        ItemId.YELLOW_PERCH -> "Memancing di Bendungan Tua (peluang tinggi), cuaca Kabut, atau tarikan PERFECT."
-        ItemId.CHANTERELLE -> "Drop langka saat Forage Hutan Pine Ridge (peluang melonjak saat Hujan/Kabut & PERFECT)."
-        ItemId.SHEET_METAL -> "Drop langka di Quarry (tambang Besi/Batu), peti & gerbong Rail Yard, serta Salvage Bendungan Tua."
-        ItemId.RIVER_SAND -> "Drop sampingan saat tambang Quarry, kerukan mancing di sungai/Low Water, atau peti Rail Yard."
+        ItemId.BLUEGILL -> "Memancing di Rail Yard (55% siang cerah) atau Bendungan Tua (30% cerah/kabut)."
+        ItemId.YELLOW_PERCH -> "Memancing di Bendungan Tua (30% biasa / 45% PERFECT) atau Rail Yard (15% biasa / 35% PERFECT)."
+        ItemId.CHANTERELLE -> "KHUSUS Forage Hutan Pine Ridge: 10% Cerah (15% PERFECT), melonjak 35% saat Hujan/Kabut (55% PERFECT)."
+        ItemId.SHEET_METAL -> "Drop langka Quarry (8–22%), peti/gerbong Rail Yard (12–50%), & Salvage Bendungan (18–40%)."
+        ItemId.RIVER_SAND -> "Tambang Batu Quarry (35% / 50% PERFECT), kerukan mancing (12–28%), atau peti Low Water (20%)."
     }
 
     fun weatherName(w: WeatherType): String = when (w) {

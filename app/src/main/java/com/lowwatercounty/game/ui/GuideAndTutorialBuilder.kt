@@ -1,11 +1,11 @@
 package com.lowwatercounty.game.ui
 
 import android.content.Context
-import android.graphics.Typeface
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.lowwatercounty.game.sim.AppLang
@@ -55,7 +55,7 @@ object GuideAndTutorialBuilder {
                     gravity = Gravity.CENTER
                     setTextColor(ui.amber)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     background = ui.rippleBox(ui.deepSlot, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
                     setPadding(ui.dp(8), ui.dp(5), ui.dp(8), ui.dp(5))
                     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -72,7 +72,7 @@ object GuideAndTutorialBuilder {
                     gravity = Gravity.CENTER
                     setTextColor(ui.recovery)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     minHeight = ui.dp(34)
                     minWidth = ui.dp(52)
                     setPadding(ui.dp(6), ui.dp(5), ui.dp(4), ui.dp(5))
@@ -128,7 +128,9 @@ object GuideAndTutorialBuilder {
         state: GameState,
         pinnedGoalId: String?,
         selectedRefIdx: Int,
+        selectedDropLoc: LocationId?,
         onSelectRefIdx: (Int) -> Unit,
+        onSelectDropLoc: (LocationId) -> Unit,
         onJumpToLocation: (LocationId) -> Unit,
         onOpenObjectivesTab: () -> Unit,
         onOpenSkillsTab: () -> Unit,
@@ -139,7 +141,8 @@ object GuideAndTutorialBuilder {
         val goal = ObjectiveTracker.currentObjective(state, pinnedGoalId)
         val (doneCnt, totalCnt) = ObjectiveTracker.completedCount(state)
         val refs = ObjectiveTracker.quickReferenceGuides()
-        val safeRef = selectedRefIdx.coerceIn(0, refs.lastIndex)
+        val safeRef = selectedRefIdx.coerceIn(0, refs.size) // 0 = Per-Map Drop Rates, 1..4 = Reference Guides
+        val activeDropLoc = selectedDropLoc ?: state.location
 
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -155,10 +158,10 @@ object GuideAndTutorialBuilder {
                     (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(6)
                 })
                 addView(TextView(context).apply {
-                    text = L10n.t("Guide & Smart Hint", "Panduan & Petunjuk")
+                    text = L10n.t("Guide & Drop Rates", "Buku Panduan & Drop")
                     setTextColor(ui.amber)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 addView(ui.pillBadge("${L10n.t("Goals", "Misi")} $doneCnt/$totalCnt", ui.deepSlot, ui.recovery, ui.borderDim))
@@ -191,6 +194,7 @@ object GuideAndTutorialBuilder {
             addView(
                 ui.segmentedTabs(
                     labels = listOf(
+                        L10n.t("Drops", "Drop"),
                         L10n.t("Events", "Event"),
                         L10n.t("NPCs", "Warga"),
                         L10n.t("Pack", "Tas"),
@@ -199,11 +203,150 @@ object GuideAndTutorialBuilder {
                     selectedIndex = safeRef
                 ) { onSelectRefIdx(it) }
             )
-            val (refTitle, refBody) = refs[safeRef]
-            addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 9, paddingV = 6, bottomMarginDp = 6).apply {
-                addView(ui.smallText(refTitle, ui.amber, bold = true))
-                addView(ui.smallText(refBody, ui.paper))
-            })
+
+            if (safeRef == 0) {
+                // Interactive Per-Map Drop Rate Guide (6 Maps with sprites, rarity, sell price & exact odds!)
+                addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 9, paddingV = 8, bottomMarginDp = 6).apply {
+                    addView(ui.smallText(
+                        L10n.t(
+                            "Drop Rates by Map · 1 cast = 1 fish · ★ = PERFECT minigame",
+                            "Peluang Drop per Map · 1 kail = 1 ikan · ★ = Minigame PERFECT"
+                        ),
+                        ui.amber,
+                        bold = true
+                    ))
+
+                    val mapOrder = listOf(
+                        LocationId.RAIL_YARD,
+                        LocationId.WOODS,
+                        LocationId.QUARRY,
+                        LocationId.DAM,
+                        LocationId.GARAGE,
+                        LocationId.MARKET
+                    )
+                    val mapScroll = HorizontalScrollView(context).apply {
+                        isHorizontalScrollBarEnabled = false
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = ui.dp(7) }
+                    }
+                    val mapRow = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    for (loc in mapOrder) {
+                        val active = loc == activeDropLoc
+                        mapRow.addView(TextView(context).apply {
+                            text = L10n.shortLocName(loc)
+                            gravity = Gravity.CENTER
+                            setTextColor(if (active) ui.riverInk else ui.paper)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                            ui.applyFont(this, bold = true)
+                            maxLines = 1
+                            minHeight = ui.dp(30)
+                            background = if (active) {
+                                ui.roundedBox(ui.amber, ui.amber, radiusDp = 6, strokeWidthDp = 1)
+                            } else {
+                                ui.rippleBox(ui.cardDark, ui.borderDim, radiusDp = 6, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
+                            }
+                            setPadding(ui.dp(9), ui.dp(4), ui.dp(9), ui.dp(4))
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT
+                            ).apply { marginEnd = ui.dp(5) }
+                            setOnClickListener {
+                                ui.haptic(it)
+                                onSelectDropLoc(loc)
+                            }
+                        })
+                    }
+                    mapScroll.addView(mapRow)
+                    addView(mapScroll)
+
+                    val entries = GameRules.dropTableForLocation(activeDropLoc)
+                    for ((idx, entry) in entries.withIndex()) {
+                        val item = entry.item
+                        val rCol = ui.rarityColor(item.rarity)
+                        val rowCard = LinearLayout(context).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            background = ui.roundedBox(ui.cardDark, if (item.rarity.ordinal >= 2) rCol else ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
+                            setPadding(ui.dp(7), ui.dp(6), ui.dp(8), ui.dp(6))
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT
+                            ).apply { if (idx < entries.lastIndex) bottomMargin = ui.dp(5) }
+
+                            addView(ui.pixelIcon(item.iconAsset, 24).apply {
+                                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(8)
+                            })
+                            addView(LinearLayout(context).apply {
+                                orientation = LinearLayout.VERTICAL
+                                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+
+                                val line1 = LinearLayout(context).apply {
+                                    orientation = LinearLayout.HORIZONTAL
+                                    gravity = Gravity.CENTER_VERTICAL
+                                    layoutParams = LinearLayout.LayoutParams(
+                                        LinearLayout.LayoutParams.MATCH_PARENT,
+                                        LinearLayout.LayoutParams.WRAP_CONTENT
+                                    )
+                                    addView(TextView(context).apply {
+                                        text = L10n.itemName(item)
+                                        setTextColor(ui.paper)
+                                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                                        ui.applyFont(this, bold = true)
+                                        maxLines = 1
+                                        ellipsize = TextUtils.TruncateAt.END
+                                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                            marginEnd = ui.dp(4)
+                                        }
+                                    })
+                                    addView(TextView(context).apply {
+                                        text = L10n.rarityLabel(item.rarity)
+                                        setTextColor(rCol)
+                                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                                        ui.applyFont(this, bold = true)
+                                        maxLines = 1
+                                        layoutParams = LinearLayout.LayoutParams(
+                                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                                            LinearLayout.LayoutParams.WRAP_CONTENT
+                                        ).apply { marginEnd = ui.dp(6) }
+                                    })
+                                    item.sellPrice?.let { price ->
+                                        addView(TextView(context).apply {
+                                            text = "$$price"
+                                            setTextColor(ui.amber)
+                                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                                            ui.applyFont(this, bold = true)
+                                            maxLines = 1
+                                        })
+                                    }
+                                }
+                                addView(line1)
+
+                                addView(TextView(context).apply {
+                                    val act = L10n.t(entry.activityEn, entry.activityId)
+                                    val rate = L10n.t(entry.rateEn, entry.rateId)
+                                    text = "$act · $rate"
+                                    setTextColor(ui.recovery)
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                                    ui.applyFont(this, bold = false)
+                                    setPadding(0, ui.dp(2), 0, 0)
+                                })
+                            })
+                        }
+                        addView(rowCard)
+                    }
+                })
+            } else {
+                val (refTitle, refBody) = refs[safeRef - 1]
+                addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 6).apply {
+                    addView(ui.smallText(refTitle, ui.amber, bold = true))
+                    addView(ui.smallText(refBody, ui.paper))
+                })
+            }
 
             addView(
                 ui.twoColumnRow(
@@ -345,7 +488,7 @@ object GuideAndTutorialBuilder {
                             text = if (isPinned) "★ ${step.title}" else "• ${step.title}"
                             setTextColor(if (isPinned) ui.amber else ui.paper)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                            setTypeface(null, Typeface.BOLD)
+                            ui.applyFont(this, bold = true)
                             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                                 marginEnd = ui.dp(4)
                             }
@@ -367,7 +510,7 @@ object GuideAndTutorialBuilder {
                                 text = if (isPinned) L10n.t("Pinned", "Dipantau") else "Pin"
                                 setTextColor(if (isPinned) ui.riverInk else ui.recovery)
                                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-                                setTypeface(null, Typeface.BOLD)
+                                ui.applyFont(this, bold = true)
                             })
                             setOnClickListener {
                                 ui.haptic(it)
@@ -379,7 +522,7 @@ object GuideAndTutorialBuilder {
                                 text = "${L10n.shortLocName(step.locationHint)} ›"
                                 setTextColor(ui.riverInk)
                                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-                                setTypeface(null, Typeface.BOLD)
+                                ui.applyFont(this, bold = true)
                                 background = ui.rippleBox(ui.amber, ui.amber, radiusDp = 5, strokeWidthDp = 1)
                                 setPadding(ui.dp(6), ui.dp(3), ui.dp(6), ui.dp(3))
                                 setOnClickListener {
@@ -496,7 +639,7 @@ object GuideAndTutorialBuilder {
                                     text = "${npc.displayName} (Trust $trustStr)"
                                     setTextColor(ui.paper)
                                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                                    setTypeface(null, Typeface.BOLD)
+                                    ui.applyFont(this, bold = true)
                                     maxLines = 1
                                     ellipsize = TextUtils.TruncateAt.END
                                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -513,7 +656,7 @@ object GuideAndTutorialBuilder {
                                 text = "Map ›"
                                 setTextColor(ui.amber)
                                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                                setTypeface(null, Typeface.BOLD)
+                                ui.applyFont(this, bold = true)
                                 setPadding(ui.dp(6), ui.dp(6), ui.dp(4), ui.dp(6))
                                 setOnClickListener {
                                     ui.haptic(it)

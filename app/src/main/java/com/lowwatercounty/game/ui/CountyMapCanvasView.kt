@@ -10,6 +10,8 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import androidx.core.content.res.ResourcesCompat
+import com.lowwatercounty.game.R
 import com.lowwatercounty.game.media.PixelAssetStore
 import com.lowwatercounty.game.sim.CountyGraph
 import com.lowwatercounty.game.sim.GameRules
@@ -48,7 +50,8 @@ class CountyMapCanvasView(
     private val labelTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#F1F5F6")
         textAlign = Paint.Align.CENTER
-        isFakeBoldText = true
+        typeface = runCatching { ResourcesCompat.getFont(context, R.font.lc_pixel_bold) }.getOrNull()
+            ?: android.graphics.Typeface.DEFAULT_BOLD
     }
     private val pressedHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#66FFCA58")

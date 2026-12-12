@@ -109,14 +109,15 @@ object GameRules {
         !isDamPowered(state) && (state.pack[ItemId.TURBINE_FUSE] ?: 0) > 0
 
     fun bestEdibleItem(state: GameState): ItemId? {
-        val priority = listOf(
-            ItemId.CAMP_STEW,
-            ItemId.SMOKED_FISH,
-            ItemId.RATION,
-            ItemId.BERRIES,
-            ItemId.PRODUCE,
-            ItemId.CHANTERELLE
-        )
+        // Never auto-suggest rare $10 Chanterelle on Quick-Eat unless starving (<=40% hunger)!
+        val priority = buildList {
+            add(ItemId.CAMP_STEW)
+            add(ItemId.SMOKED_FISH)
+            add(ItemId.RATION)
+            add(ItemId.BERRIES)
+            add(ItemId.PRODUCE)
+            if (state.hunger <= 40) add(ItemId.CHANTERELLE)
+        }
         for (item in priority) {
             val inPack = state.pack[item] ?: 0
             val inStash = if (state.location == LocationId.GARAGE) (state.stash[item] ?: 0) else 0
@@ -793,20 +794,103 @@ object GameRules {
 
     fun dailyJobForDay(worldSeed: Long, day: Int): DailyJobData {
         val pool = listOf(
-            DailyJobData(day, ItemId.FISH, 2, 14, "Fresh River Catfish", "Antar 2 Lele Sungai"),
+            DailyJobData(day, ItemId.FISH, 2, 17, "Fresh River Catfish", "Antar 2 Lele Sungai"),
             DailyJobData(day, ItemId.BERRIES, 3, 10, "Wild Redberry Basket", "Antar 3 Beri Merah"),
-            DailyJobData(day, ItemId.HERBS, 2, 11, "Clinic Yarrow Supply", "Antar 2 Daun Yarrow"),
-            DailyJobData(day, ItemId.COPPER_WIRE, 2, 16, "Spare Copper Coils", "Antar 2 Gulungan Tembaga"),
-            DailyJobData(day, ItemId.SMOKED_FISH, 1, 10, "Smoked Trail Catfish", "Antar 1 Lele Asap"),
-            DailyJobData(day, ItemId.BANDAGE, 1, 12, "Emergency Herbal Gauze", "Antar 1 Perban Kasa"),
-            DailyJobData(day, ItemId.BLUEGILL, 3, 13, "Bluegill Fry Basket", "Antar 3 Ikan Bluegill"),
-            DailyJobData(day, ItemId.YELLOW_PERCH, 2, 20, "Golden Perch Catch", "Antar 2 Ikan Perch Kuning"),
-            DailyJobData(day, ItemId.CHANTERELLE, 2, 18, "Wild Chanterelle Order", "Antar 2 Jamur Chanterelle"),
-            DailyJobData(day, ItemId.SHEET_METAL, 2, 19, "Sheet Metal Patching", "Antar 2 Pelat Baja"),
-            DailyJobData(day, ItemId.RIVER_SAND, 3, 13, "Masonry River Sand", "Antar 3 Pasir Sungai")
+            DailyJobData(day, ItemId.HERBS, 2, 12, "Clinic Yarrow Supply", "Antar 2 Daun Yarrow"),
+            DailyJobData(day, ItemId.COPPER_WIRE, 2, 15, "Spare Copper Coils", "Antar 2 Gulungan Tembaga"),
+            DailyJobData(day, ItemId.SMOKED_FISH, 1, 12, "Smoked Trail Catfish", "Antar 1 Lele Asap"),
+            DailyJobData(day, ItemId.BANDAGE, 1, 11, "Emergency Herbal Gauze", "Antar 1 Perban Kasa"),
+            DailyJobData(day, ItemId.BLUEGILL, 3, 14, "Bluegill Fry Basket", "Antar 3 Ikan Bluegill"),
+            DailyJobData(day, ItemId.YELLOW_PERCH, 2, 30, "Golden Perch Catch", "Antar 2 Ikan Perch Kuning"),
+            DailyJobData(day, ItemId.CHANTERELLE, 2, 28, "Wild Chanterelle Order", "Antar 2 Jamur Chanterelle"),
+            DailyJobData(day, ItemId.SHEET_METAL, 2, 28, "Sheet Metal Patching", "Antar 2 Pelat Baja"),
+            DailyJobData(day, ItemId.RIVER_SAND, 3, 14, "Masonry River Sand", "Antar 3 Pasir Sungai")
         )
         val idx = deterministicRollPercent(worldSeed, day * 419L + 11L) % pool.size
         return pool[idx]
+    }
+
+    /**
+     * Exact single-hook fishing species percentages (always sum to 100% -> 1 cast = 1 fish!).
+     * Returns Triple(bluegillPct, catfishPct, perchPct).
+     */
+    fun fishingSpeciesOdds(state: GameState, isPerfect: Boolean): Triple<Int, Int, Int> {
+        val wetOrDusk = state.weather == WeatherType.RAIN || state.minuteOfDay >= 17 * 60
+        var (blue, cat, perch) = when {
+            state.location == LocationId.DAM && wetOrDusk ->
+                if (isPerfect) Triple(5, 50, 45) else Triple(15, 60, 25)
+            state.location == LocationId.DAM ->
+                if (isPerfect) Triple(15, 40, 45) else Triple(30, 40, 30)
+            wetOrDusk ->
+                if (isPerfect) Triple(10, 55, 35) else Triple(25, 60, 15)
+            else ->
+                if (isPerfect) Triple(25, 40, 35) else Triple(55, 30, 15)
+        }
+        // Gentle quest assist during Silas Stage 1 if player still needs River Catfish
+        if (state.silasQuestStage == 1 && (state.pack[ItemId.FISH] ?: 0) < 2 && blue >= 10) {
+            blue -= 10
+            cat += 10
+        }
+        return Triple(blue, cat, perch)
+    }
+
+    /**
+     * Authoritative per-map Drop Rate Guide displayed in Buku Panduan / Guide.
+     * Kept 100% synced with GameEngine drop rolls and sell prices!
+     */
+    fun dropTableForLocation(loc: LocationId): List<MapDropEntry> = when (loc) {
+        LocationId.GARAGE -> listOf(
+            MapDropEntry(ItemId.PRODUCE, "Garden Bed Harvest", "Panen Kebun Sayur", "100% (3× after 2 watered dawns)", "100% (3× setelah 2 fajar disiram)"),
+            MapDropEntry(ItemId.SMOKED_FISH, "Camp Stove Cook", "Masak Kompor Kayu", "100% (2×; +1 on PERFECT)", "100% (2×; +1 saat PERFECT)"),
+            MapDropEntry(ItemId.CAMP_STEW, "Camp Stove Cook", "Masak Kompor Kayu", "100% (1×; +1 on PERFECT)", "100% (1×; +1 saat PERFECT)"),
+            MapDropEntry(ItemId.BANDAGE, "Stove / Workbench", "Kompor / Meja Kerja", "100% (2 Yarrow + 1 Scrap)", "100% (2 Yarrow + 1 Rongsok)")
+        )
+        LocationId.MARKET -> listOf(
+            MapDropEntry(ItemId.SEED_PACKET, "Bell's Market Shop", "Toko Bell's Market", "Buy $2 (8 AM–6 PM)", "Beli $2 (08:00–18:00)"),
+            MapDropEntry(ItemId.RATION, "Bell's Market Shop", "Toko Bell's Market", "Buy $3 or Trade 1 Tomato", "Beli $3 atau Tukar 1 Tomat"),
+            MapDropEntry(ItemId.BANDAGE, "Bell's Market Shop", "Toko Bell's Market", "Buy $6 (8 AM–6 PM)", "Beli $6 (08:00–18:00)"),
+            MapDropEntry(ItemId.PUMP_BEARING, "Bell's Market Shop", "Toko Bell's Market", "Buy $12 (spare part)", "Beli $12 (suku cadang)"),
+            MapDropEntry(ItemId.BP_FISHING_ROD, "Daily Market Jobs", "Kontrak Harian Market", "100% on 2nd Job completed", "100% selesai Kontrak ke-2")
+        )
+        LocationId.QUARRY -> listOf(
+            MapDropEntry(ItemId.LUMBER, "Mine / Gather", "Tambang / Kumpul", "100% (2×, 3× Hatchet, +1 PERFECT)", "100% (2×, 3× Kapak, +1 PERFECT)"),
+            MapDropEntry(ItemId.SCRAP, "Mine Scrap", "Tambang Besi", "100% (2×; +1 PERFECT)", "100% (2×; +1 PERFECT)"),
+            MapDropEntry(ItemId.STONE, "Mine Slate", "Tambang Batu Slate", "100% (2×; +1 PERFECT)", "100% (2×; +1 PERFECT)"),
+            MapDropEntry(ItemId.RIVER_SAND, "Side-drop (Slate)", "Sampingan (Batu)", "35% Normal · 50% PERFECT (1×)", "35% Biasa · 50% PERFECT (1×)"),
+            MapDropEntry(ItemId.SHEET_METAL, "Side-drop (Scrap/Slate)", "Sampingan (Besi/Batu)", "Scrap 12% (22%★) · Slate 8% (15%★)", "Besi 12% (22%★) · Batu 8% (15%★)"),
+            MapDropEntry(ItemId.BP_IRON_AXE, "Rare Blueprint", "Blueprint Langka", "10% base + pity + PERFECT", "10% dasar + pity + PERFECT")
+        )
+        LocationId.RAIL_YARD -> listOf(
+            MapDropEntry(ItemId.BLUEGILL, "Dock Fishing (1 fish)", "Memancing (1 ikan)", "55% Day (25%★) · 25% Rain/Dusk", "55% Siang (25%★) · 25% Hujan/Sore"),
+            MapDropEntry(ItemId.FISH, "Dock Fishing (1 fish)", "Memancing (1 ikan)", "30% Day (40%★) · 60% Rain/Dusk", "30% Siang (40%★) · 60% Hujan/Sore"),
+            MapDropEntry(ItemId.YELLOW_PERCH, "Dock Fishing (1 fish)", "Memancing (1 ikan)", "15% Normal · 35% PERFECT!", "15% Biasa · 35% PERFECT!"),
+            MapDropEntry(ItemId.RIVER_SAND, "Dredge / Low Water", "Kerukan / Low Water", "18% Fish (28% Low) · 20% Crate", "18% Mancing (28% Low) · 20% Peti"),
+            MapDropEntry(ItemId.SCRAP, "Crates & Boxcar", "Peti & Gerbong", "50% Crate (2×) · 10% Fish Dredge", "50% Peti (2×) · 10% Kerukan"),
+            MapDropEntry(ItemId.RATION, "Ordinary Crates", "Peti Biasa", "30% Crate (1×)", "30% Peti (1×)"),
+            MapDropEntry(ItemId.SHEET_METAL, "Crates & Boxcar", "Peti & Gerbong Biru", "Crate 12% (22%★) · Boxcar 30% (50%★)", "Peti 12% (22%★) · Gerbong 30% (50%★)"),
+            MapDropEntry(ItemId.PUMP_BEARING, "Blue Boxcar", "Gerbong Biru", "100% Low Water (7–12) if needed", "100% Low Water (7–12) jika perlu"),
+            MapDropEntry(ItemId.BP_RAINCOAT, "Crates & Boxcar", "Peti & Gerbong", "10% Clear · 22% Rain + pity", "10% Cerah · 22% Hujan + pity")
+        )
+        LocationId.WOODS -> listOf(
+            MapDropEntry(ItemId.LUMBER, "Chop Pine Trees", "Tebang Pinus", "100% (3×; +1 Hatchet/Storm/★)", "100% (3×; +1 Kapak/Badai/★)"),
+            MapDropEntry(ItemId.BERRIES, "Forest Forage", "Forage Hutan", "82% combined (1–2× + Fog/★)", "82% gabungan (1–2× + Kabut/★)"),
+            MapDropEntry(ItemId.HERBS, "Forest Forage", "Forage Hutan", "55% combined (1× + Fog/★)", "55% gabungan (1× + Kabut/★)"),
+            MapDropEntry(ItemId.SEED_PACKET, "Forest Forage", "Forage Hutan", "18% (1× Tomato Seeds)", "18% (1× Bibit Tomat)"),
+            MapDropEntry(ItemId.CHANTERELLE, "Forage ONLY (Damp)", "KHUSUS Forage Hutan", "10% Clear (15%★) · 35% Rain/Fog (55%★)", "10% Cerah (15%★) · 35% Hujan/Kabut (55%★)"),
+            MapDropEntry(ItemId.RATION, "Wire Snare Trap", "Jerat Kawat (Besok)", "100% (1× Ration + 2× Berries)", "100% (1× Ransum + 2× Beri)"),
+            MapDropEntry(ItemId.BP_SNARE_TRAP, "Rare Blueprint", "Blueprint Langka", "12% Clear · 25% Storm + pity", "12% Cerah · 25% Badai + pity")
+        )
+        LocationId.DAM -> listOf(
+            MapDropEntry(ItemId.YELLOW_PERCH, "Dam Fishing (1 fish)", "Memancing (1 ikan)", "30% Clear/Fog · 45% PERFECT!", "30% Cerah/Kabut · 45% PERFECT!"),
+            MapDropEntry(ItemId.FISH, "Dam Fishing (1 fish)", "Memancing (1 ikan)", "40% Clear · 60% Rain/Dusk (50%★)", "40% Cerah · 60% Hujan/Sore (50%★)"),
+            MapDropEntry(ItemId.BLUEGILL, "Dam Fishing (1 fish)", "Memancing (1 ikan)", "30% Clear · 5–15% Rain/PERFECT", "30% Cerah · 5–15% Hujan/PERFECT"),
+            MapDropEntry(ItemId.COPPER_WIRE, "Turbine Salvage", "Salvage Turbin", "85% Salvage (1–2×) · 12% Fish", "85% Salvage (1–2×) · 12% Mancing"),
+            MapDropEntry(ItemId.BATTERY_CELL, "Turbine Salvage", "Salvage Turbin", "50% Salvage (1–2× + Lantern)", "50% Salvage (1–2× + Lentera)"),
+            MapDropEntry(ItemId.SHEET_METAL, "Salvage / Fish Dredge", "Salvage / Kerukan", "Salvage 18% (+10% Lamp/+12%★) · Fish 6% (12%★)", "Salvage 18% (+10% Lampu/+12%★) · Mancing 6% (12%★)"),
+            MapDropEntry(ItemId.RIVER_SAND, "Dam Fishing Dredge", "Kerukan Mancing", "12% side-drop (1×)", "12% sampingan (1×)"),
+            MapDropEntry(ItemId.TURBINE_FUSE, "Turbine Salvage", "Salvage Turbin", "100% 1st salvage / Dam Surge", "100% salvage ke-1 / Dam Surge"),
+            MapDropEntry(ItemId.BP_LANTERN, "Rare Blueprint", "Blueprint Langka", "12% Normal · 30% Dam Surge", "12% Biasa · 30% Dam Surge")
+        )
     }
 
     fun selectDialogueNode(

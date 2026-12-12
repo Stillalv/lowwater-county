@@ -382,10 +382,11 @@ class InventoryAndObjectivesTest {
         assertFalse(state.snareReady)
         assertEquals("Wire Snare Trap must return physically to Pack when checked", 1, state.pack[ItemId.SNARE_TRAP])
 
-        // 5. Fish at Old Hydro Dam, Salvage Turbine Fuse, and Cook Smoked Fish + Camp Stew + Bandage!
+        // 5. Fish at Old Hydro Dam (1 cast = exactly 1 fish!), Salvage Turbine Fuse, and Cook!
         state = GameEngine.travelTo(state, LocationId.DAM).also { assertTrue(it.success) }.state
         state = GameEngine.fishAtWater(state).also { assertTrue(it.success) }.state
-        assertTrue((state.pack[ItemId.FISH] ?: 0) >= 1)
+        val damFishCaught = (state.pack[ItemId.FISH] ?: 0) + (state.pack[ItemId.BLUEGILL] ?: 0) + (state.pack[ItemId.YELLOW_PERCH] ?: 0)
+        assertEquals("Single-hook fishing must yield exactly 1 fish per cast", 1, damFishCaught)
         state = GameEngine.salvageOldDam(state).also { assertTrue(it.success) }.state
         assertTrue((state.pack[ItemId.TURBINE_FUSE] ?: 0) >= 1)
 
@@ -626,16 +627,24 @@ class InventoryAndObjectivesTest {
         assertEquals(1, rescued.pack[ItemId.IRON_AXE])
         assertEquals(1, rescued.pack[ItemId.FISHING_ROD])
 
-        // 5. Catfish Prime Time triggers during Rain, Dusk/Night (>=17:00), or Old Hydro Dam!
+        // 5. Catfish Prime Time shifts odds toward River Catfish while keeping realistic 1-fish-per-cast!
         val noonClearRail = GameState(location = LocationId.RAIL_YARD, minuteOfDay = 12 * 60, weather = WeatherType.CLEAR)
         assertFalse(GameRules.isCatfishPrimeTime(noonClearRail))
         val duskClearRail = noonClearRail.copy(minuteOfDay = 18 * 60)
         assertTrue(GameRules.isCatfishPrimeTime(duskClearRail))
         val rainNoonRail = noonClearRail.copy(weather = WeatherType.RAIN)
         assertTrue(GameRules.isCatfishPrimeTime(rainNoonRail))
+        val (dayBlue, dayCat, dayPerch) = GameRules.fishingSpeciesOdds(noonClearRail, isPerfect = false)
+        val (primeBlue, primeCat, primePerch) = GameRules.fishingSpeciesOdds(duskClearRail, isPerfect = false)
+        assertEquals(100, dayBlue + dayCat + dayPerch)
+        assertEquals(100, primeBlue + primeCat + primePerch)
+        assertTrue("Catfish Prime must boost River Catfish odds ($primeCat% > $dayCat%)", primeCat > dayCat)
         val fishRes = GameEngine.fishAtWater(duskClearRail.copy(pack = mapOf(ItemId.FISHING_ROD to 1)))
         assertTrue(fishRes.success)
-        assertTrue("Expected Catfish Prime bonus (>=2 Catfish), got ${fishRes.state.pack[ItemId.FISH]}", (fishRes.state.pack[ItemId.FISH] ?: 0) >= 2)
+        val singleCastFish = (fishRes.state.pack[ItemId.FISH] ?: 0) +
+            (fishRes.state.pack[ItemId.BLUEGILL] ?: 0) +
+            (fishRes.state.pack[ItemId.YELLOW_PERCH] ?: 0)
+        assertEquals("Each cast must catch exactly 1 fish (single-hook realism)", 1, singleCastFish)
 
         // 6. Legacy save migration moves craftedTools cleanly into physical Pack/Stash without loss!
         val legacySave = GameState(
@@ -655,7 +664,7 @@ class InventoryAndObjectivesTest {
 
     @Test
     fun valleyEcologyExpansionDropsMultiSpeciesFishChanterelleSheetMetalAndRiverSand() {
-        // 1. Multi-species fishing at Clear daytime Rail Yard + Old Hydro Dam produces Bluegill, Yellow Perch, River Catfish & River Sand
+        // 1. Single-hook multi-species fishing: ALWAYS exactly 1 fish per cast across Rail Yard & Dam!
         var sawBluegill = false
         var sawPerch = false
         var sawCatfish = false
@@ -671,6 +680,10 @@ class InventoryAndObjectivesTest {
             )
             val res = GameEngine.fishAtWater(clearRail)
             assertTrue(res.success)
+            val fishCount = (res.state.pack[ItemId.BLUEGILL] ?: 0) +
+                (res.state.pack[ItemId.YELLOW_PERCH] ?: 0) +
+                (res.state.pack[ItemId.FISH] ?: 0)
+            assertEquals("Single cast must catch exactly 1 fish", 1, fishCount)
             if ((res.state.pack[ItemId.BLUEGILL] ?: 0) > 0) sawBluegill = true
             if ((res.state.pack[ItemId.YELLOW_PERCH] ?: 0) > 0) sawPerch = true
             if ((res.state.pack[ItemId.FISH] ?: 0) > 0) sawCatfish = true
@@ -681,9 +694,9 @@ class InventoryAndObjectivesTest {
         assertTrue("Expected River Catfish catch across fishing", sawCatfish)
         assertTrue("Expected River Sand dredge bonus while fishing", sawSandDredge)
 
-        // 2. Old Hydro Dam PERFECT fishing grants bonus Yellow Perch alongside River Catfish
+        // 2. Old Hydro Dam PERFECT fishing still catches exactly 1 fish, boosting Rare Yellow Perch odds to 45%!
         var sawDamPerch = false
-        for (day in 1..10) {
+        for (day in 1..12) {
             val dam = GameState(
                 worldSeed = 77L,
                 day = day,
@@ -693,14 +706,17 @@ class InventoryAndObjectivesTest {
             )
             val res = GameEngine.fishAtWater(dam, MinigameResult(grade = MinigameGrade.PERFECT, bonusYield = 1))
             assertTrue(res.success)
-            assertTrue((res.state.pack[ItemId.FISH] ?: 0) >= 3)
+            val fishCount = (res.state.pack[ItemId.BLUEGILL] ?: 0) +
+                (res.state.pack[ItemId.YELLOW_PERCH] ?: 0) +
+                (res.state.pack[ItemId.FISH] ?: 0)
+            assertEquals("PERFECT cast at Dam must still catch exactly 1 fish (higher rarity odds, not multi-fish)", 1, fishCount)
             if ((res.state.pack[ItemId.YELLOW_PERCH] ?: 0) > 0) sawDamPerch = true
         }
-        assertTrue("Expected bonus Yellow Perch at Old Hydro Dam", sawDamPerch)
+        assertTrue("Expected Rare Yellow Perch catch at Old Hydro Dam", sawDamPerch)
 
-        // 3. Wet-weather PERFECT Forest Forage drops rare Chanterelle, and eating it restores Hunger, Stamina & HP
+        // 3. Chanterelle drops ONLY from damp Pine Ridge Woods Forage (max 1 per forage, NEVER in Snare Trap!)
         var sawChanterelle = false
-        for (day in 1..10) {
+        for (day in 1..12) {
             val woods = GameState(
                 worldSeed = 99L,
                 day = day,
@@ -709,9 +725,27 @@ class InventoryAndObjectivesTest {
             )
             val res = GameEngine.forageWoods(woods, MinigameResult(grade = MinigameGrade.PERFECT, bonusYield = 1))
             assertTrue(res.success)
-            if ((res.state.pack[ItemId.CHANTERELLE] ?: 0) > 0) sawChanterelle = true
+            val cQty = res.state.pack[ItemId.CHANTERELLE] ?: 0
+            assertTrue("Chanterelle must drop at most 1 per forage, got $cQty", cQty <= 1)
+            if (cQty > 0) sawChanterelle = true
         }
         assertTrue("Expected rare Chanterelle drop during rainy PERFECT forage", sawChanterelle)
+
+        val snareReadyRain = GameState(
+            location = LocationId.WOODS,
+            weather = WeatherType.RAIN,
+            snareSetDay = 1,
+            snareReady = true
+        )
+        val snareCheck = GameEngine.checkWoodsSnare(snareReadyRain)
+        assertTrue(snareCheck.success)
+        assertNull("Wire Snare Trap must never drop mushrooms", snareCheck.state.pack[ItemId.CHANTERELLE])
+
+        // Rare Chanterelle is protected from auto-eat HUD when hunger > 40%, yet manually eatable anytime!
+        val fullHungerChant = GameState(hunger = 98, stamina = 17, pack = mapOf(ItemId.CHANTERELLE to 1))
+        assertNull("Rare $10 Chanterelle must NOT be auto-suggested on Quick-Eat at 98% hunger", GameRules.bestEdibleItem(fullHungerChant))
+        val starvingChant = fullHungerChant.copy(hunger = 35)
+        assertEquals(ItemId.CHANTERELLE, GameRules.bestEdibleItem(starvingChant))
 
         val hungryState = GameState(
             health = 70,
@@ -768,11 +802,21 @@ class InventoryAndObjectivesTest {
         assertEquals(6, damRes.state.damScrap)
         assertNull(damRes.state.pack[ItemId.SHEET_METAL])
 
-        // 6. Rarity metadata sanity check across all 5 new items
+        // 6. Rarity, sell-price tier ladder, and per-map Drop Rate Guide completeness!
         assertEquals(ItemRarity.COMMON, ItemId.BLUEGILL.rarity)
-        assertEquals(ItemRarity.UNCOMMON, ItemId.YELLOW_PERCH.rarity)
+        assertEquals(ItemRarity.RARE, ItemId.YELLOW_PERCH.rarity)
         assertEquals(ItemRarity.RARE, ItemId.CHANTERELLE.rarity)
         assertEquals(ItemRarity.RARE, ItemId.SHEET_METAL.rarity)
         assertEquals(ItemRarity.COMMON, ItemId.RIVER_SAND.rarity)
+        assertTrue(
+            "Proportional sell ladder: Bluegill ($3) < Catfish ($6) < Yellow Perch ($11)",
+            (ItemId.BLUEGILL.sellPrice ?: 0) < (ItemId.FISH.sellPrice ?: 0) &&
+                (ItemId.FISH.sellPrice ?: 0) < (ItemId.YELLOW_PERCH.sellPrice ?: 0)
+        )
+        assertEquals(10, ItemId.CHANTERELLE.sellPrice)
+        assertEquals(10, ItemId.SHEET_METAL.sellPrice)
+        for (loc in LocationId.entries) {
+            assertTrue("Expected non-empty Drop Rate Guide for $loc", GameRules.dropTableForLocation(loc).isNotEmpty())
+        }
     }
 }

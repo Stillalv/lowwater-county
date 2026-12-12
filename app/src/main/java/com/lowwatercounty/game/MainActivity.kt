@@ -75,7 +75,7 @@ class MainActivity : AppCompatActivity() {
         data object None : OverlayScreen()
         data class SaveSlots(val mode: SaveSlotModalMode) : OverlayScreen()
         data class Tutorial(val step: Int = 0) : OverlayScreen()
-        data class QuickHint(val refIdx: Int = 0) : OverlayScreen()
+        data class QuickHint(val refIdx: Int = 0, val dropLoc: LocationId? = null) : OverlayScreen()
         data class Dialogue(val npc: NpcId) : OverlayScreen()
         data class Loot(val fromBoxcar: Boolean, val spotIndex: Int) : OverlayScreen()
         data object Settings : OverlayScreen()
@@ -903,21 +903,21 @@ class MainActivity : AppCompatActivity() {
             text = L10n.locationName(gameState.location)
             setTextColor(ui.paper)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-            setTypeface(null, Typeface.BOLD)
+            ui.applyFont(this, bold = true)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = ui.dp(4)
+                marginEnd = ui.dp(6)
             }
         }
         row1.addView(locTitle)
 
-        // Compact Weather + Day/Time Pill (7 rapid taps silently unlocks Admin Book!)
+        // Compact Weather + Day/Time Pill — exact 36dp height matching Guide & Settings buttons!
         val clockLabel = TextView(this@MainActivity).apply {
             text = formatClockText()
             setTextColor(ui.recovery)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTypeface(null, Typeface.BOLD)
+            ui.applyFont(this, bold = true)
             maxLines = 1
         }
         clockTextView = clockLabel
@@ -925,11 +925,11 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             contentDescription = "Day and Time"
-            background = ui.roundedBox(ui.deepSlot, ui.borderDim, radiusDp = 10, strokeWidthDp = 1)
-            setPadding(ui.dp(6), ui.dp(3), ui.dp(7), ui.dp(3))
+            background = ui.roundedBox(ui.deepSlot, ui.borderDim, radiusDp = 7, strokeWidthDp = 1)
+            setPadding(ui.dp(7), 0, ui.dp(8), 0)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                ui.dp(36)
             ).apply { marginEnd = ui.dp(5) }
             addView(ui.pixelIcon(gameState.weather.iconAsset, 15).apply {
                 (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
@@ -939,26 +939,26 @@ class MainActivity : AppCompatActivity() {
         }
         row1.addView(clockPill)
 
-        // Quick Guide & Smart Hint button (using ic_hint_bulb_24.png)
+        // Quick Guide & Drop Rates button (exact 36x36dp square!)
         val hintBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             background = ui.rippleBox(ui.cardDark, ui.amber, radiusDp = 7, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
             contentDescription = "Hints, Objectives and Tutorial"
-            layoutParams = LinearLayout.LayoutParams(ui.dp(38), ui.dp(36)).apply {
-                marginEnd = ui.dp(4)
+            layoutParams = LinearLayout.LayoutParams(ui.dp(36), ui.dp(36)).apply {
+                marginEnd = ui.dp(5)
             }
             addView(ui.pixelIcon("runtime/ui/ic_hint_bulb_24.png", 18))
             setOnClickListener {
                 ui.haptic(it)
                 sound.playSfx(SfxCue.UI_CONFIRM)
-                currentOverlay = if (currentOverlay is OverlayScreen.QuickHint) OverlayScreen.None else OverlayScreen.QuickHint()
+                currentOverlay = if (currentOverlay is OverlayScreen.QuickHint) OverlayScreen.None else OverlayScreen.QuickHint(refIdx = 0, dropLoc = gameState.location)
                 updateModalOnly()
             }
         }
         row1.addView(hintBtn)
 
-        // Settings / Auto-Update Button
+        // Settings / Auto-Update Button (exact 36x36dp square, or 44x36dp with update badge)
         val updateBadge = updateUiState is UpdateUiState.Available || updateUiState is UpdateUiState.ReadyToInstall
         val settingsBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -970,14 +970,14 @@ class MainActivity : AppCompatActivity() {
                 strokeWidthDp = 1
             )
             contentDescription = if (updateBadge) "Settings. Update available." else "Settings and game updates"
-            layoutParams = LinearLayout.LayoutParams(ui.dp(if (updateBadge) 48 else 38), ui.dp(36))
+            layoutParams = LinearLayout.LayoutParams(ui.dp(if (updateBadge) 44 else 36), ui.dp(36))
             addView(ui.pixelIcon("runtime/ui/ic_settings_24.png", 18))
             if (updateBadge) {
                 addView(TextView(this@MainActivity).apply {
                     text = "!"
                     setTextColor(ui.riverInk)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     setPadding(ui.dp(2), 0, 0, 0)
                 })
             }
@@ -1004,7 +1004,7 @@ class MainActivity : AppCompatActivity() {
         val hudRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, ui.dp(4), 0, 0)
+            setPadding(0, ui.dp(5), 0, 0)
         }
 
         hudRow.addView(
@@ -1014,7 +1014,7 @@ class MainActivity : AppCompatActivity() {
                 color = if (gameState.health <= 30) ui.alert else ui.paper,
                 ratio = gameState.health / GameState.MAX_HEALTH.toFloat(),
                 barColor = if (gameState.health <= 30) ui.alert else ui.recovery,
-                marginEndDp = 4,
+                marginEndDp = 5,
                 contentDesc = "Health ${gameState.health} of ${GameState.MAX_HEALTH}"
             )
         )
@@ -1025,7 +1025,7 @@ class MainActivity : AppCompatActivity() {
                 color = if (gameState.stamina <= 10) ui.alert else ui.amber,
                 ratio = gameState.stamina / GameState.MAX_STAMINA.toFloat(),
                 barColor = if (gameState.stamina <= 10) ui.alert else ui.amber,
-                marginEndDp = 4,
+                marginEndDp = 5,
                 contentDesc = "Stamina ${gameState.stamina} of ${GameState.MAX_STAMINA}"
             )
         )
@@ -1036,7 +1036,7 @@ class MainActivity : AppCompatActivity() {
                 color = hungerColor,
                 ratio = gameState.hunger / GameState.MAX_HUNGER.toFloat(),
                 barColor = hungerColor,
-                marginEndDp = 4,
+                marginEndDp = 5,
                 contentDesc = "Hunger ${gameState.hunger} percent",
                 onClick = if (bestFood != null && gameState.hunger < GameState.MAX_HUNGER) {
                     { applyOutcome(GameEngine.eatItem(gameState, bestFood), "hud_eat_${bestFood.id}") }
@@ -1045,13 +1045,19 @@ class MainActivity : AppCompatActivity() {
         )
         val curW = GameRules.packWeightHalfLb(gameState)
         val capW = GameRules.packLimitHalfLb(gameState)
+        val packRatio = if (capW > 0) (curW.toFloat() / capW.toFloat()).coerceIn(0f, 1f) else 0f
+        val packBarColor = when {
+            packRatio >= 0.9f -> ui.alert
+            packRatio >= 0.7f -> ui.amber
+            else -> ui.recovery
+        }
         hudRow.addView(
             hudStatCell(
                 icon = "runtime/ui/ic_cash_24.png",
                 label = "$${gameState.cash}",
                 color = ui.recovery,
-                ratio = null,
-                barColor = ui.recovery,
+                ratio = packRatio,
+                barColor = packBarColor,
                 marginEndDp = 0,
                 contentDesc = "Cash ${gameState.cash} dollars, pack ${GameClock.formatWeightHalfLb(curW)} of ${GameClock.formatWeightHalfLb(capW)} lb",
                 onClick = {
@@ -1064,8 +1070,8 @@ class MainActivity : AppCompatActivity() {
         )
         topBarContainer.addView(hudRow)
 
-        // Row 3: Static 1-Tap Quick Survival Bar (Eat / Bandage appear automatically when hungry or injured!) + Status Pills
-        val showQuickEat = (gameState.hunger <= 70 || gameState.stamina <= 24) && bestFood != null
+        // Row 3: Static 1-Tap Quick Survival Bar (Eat / Bandage appear automatically when hungry, low-stam w/ stamina food, or injured!)
+        val showQuickEat = bestFood != null && (gameState.hunger <= 70 || (gameState.stamina <= 24 && bestFood.staminaRestore >= 10))
         val showQuickHeal = (gameState.health <= 75 || gameState.bruised) && GameRules.hasBandageAccessible(gameState)
         val statusBadges = buildList {
             if (GameRules.isRested(gameState)) add("Rested(${gameState.restedCharges})")
@@ -1090,9 +1096,12 @@ class MainActivity : AppCompatActivity() {
 
             if (showQuickEat && bestFood != null) {
                 val urgentHunger = gameState.hunger <= 35
+                val staminaOnly = gameState.hunger > 85 && bestFood.staminaRestore > 0
+                val gainStr = if (staminaOnly) "+${bestFood.staminaRestore}⚡" else "+${bestFood.hungerRestore}%"
                 val eatBtn = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = ui.dp(30)
                     background = ui.rippleBox(
                         if (urgentHunger) ui.alert else ui.amber,
                         if (urgentHunger) ui.paper else ui.amber,
@@ -1106,17 +1115,21 @@ class MainActivity : AppCompatActivity() {
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply { marginEnd = ui.dp(6) }
-                    addView(ui.pixelIcon("runtime/ui/ic_hunger_24.png", 16).apply {
+                    addView(ui.pixelIcon("runtime/ui/ic_hunger_24.png", 15).apply {
                         (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
                     })
                     addView(TextView(this@MainActivity).apply {
-                        text = L10n.t(
-                            "Eat ${L10n.itemShortTag(bestFood)} (+${bestFood.hungerRestore}%)",
-                            "Makan ${L10n.itemShortTag(bestFood)} (+${bestFood.hungerRestore}%)"
+                        text = ui.withStaminaIcons(
+                            L10n.t(
+                                "Eat ${L10n.itemShortTag(bestFood)} ($gainStr)",
+                                "Makan ${L10n.itemShortTag(bestFood)} ($gainStr)"
+                            ),
+                            iconSizeDp = 11,
+                            tintColor = if (urgentHunger) ui.paper else ui.riverInk
                         )
                         setTextColor(if (urgentHunger) ui.paper else ui.riverInk)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                        setTypeface(null, Typeface.BOLD)
+                        ui.applyFont(this, bold = true)
                         maxLines = 1
                     })
                     setOnClickListener {
@@ -1131,6 +1144,7 @@ class MainActivity : AppCompatActivity() {
                 val healBtn = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = ui.dp(30)
                     background = ui.rippleBox(ui.recovery, ui.paper, radiusDp = 6, strokeWidthDp = 1)
                     contentDescription = "Quick Heal with Field Bandage"
                     setPadding(ui.dp(8), ui.dp(4), ui.dp(9), ui.dp(4))
@@ -1138,14 +1152,14 @@ class MainActivity : AppCompatActivity() {
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply { marginEnd = ui.dp(6) }
-                    addView(ui.pixelIcon("runtime/ui/ic_first_aid_24.png", 16).apply {
+                    addView(ui.pixelIcon("runtime/ui/ic_first_aid_24.png", 15).apply {
                         (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
                     })
                     addView(TextView(this@MainActivity).apply {
                         text = L10n.t("Heal +30HP", "Perban +30HP")
                         setTextColor(ui.riverInk)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                        setTypeface(null, Typeface.BOLD)
+                        ui.applyFont(this, bold = true)
                         maxLines = 1
                     })
                     setOnClickListener {
@@ -1205,7 +1219,7 @@ class MainActivity : AppCompatActivity() {
                 text = stripText
                 setTextColor(if (urgentHint.isUrgent) ui.alert else ui.paper)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                setTypeface(null, Typeface.BOLD)
+                ui.applyFont(this, bold = true)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -1213,16 +1227,16 @@ class MainActivity : AppCompatActivity() {
                 }
             })
             addView(TextView(this@MainActivity).apply {
-                text = L10n.t("Hint ›", "Info ›")
+                text = L10n.t("Guide ›", "Panduan ›")
                 setTextColor(ui.amber)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                setTypeface(null, Typeface.BOLD)
+                ui.applyFont(this, bold = true)
                 maxLines = 1
             })
             setOnClickListener {
                 ui.haptic(it)
                 sound.playSfx(SfxCue.UI_CONFIRM)
-                currentOverlay = OverlayScreen.QuickHint()
+                currentOverlay = OverlayScreen.QuickHint(refIdx = 0, dropLoc = gameState.location)
                 updateModalOnly()
             }
         }
@@ -1241,13 +1255,14 @@ class MainActivity : AppCompatActivity() {
     ): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = ui.dp(38)
         background = if (onClick != null) {
             ui.rippleBox(ui.cardDark, ui.borderDim, radiusDp = 6, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
         } else {
             ui.roundedBox(ui.cardDark, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
         }
         if (contentDesc != null) contentDescription = contentDesc
-        setPadding(ui.dp(5), ui.dp(4), ui.dp(5), ui.dp(4))
+        setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(5))
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
             if (marginEndDp > 0) marginEnd = ui.dp(marginEndDp)
         }
@@ -1256,13 +1271,13 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(ui.pixelIcon(icon, 14).apply {
-                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(3)
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
             })
             addView(TextView(this@MainActivity).apply {
                 text = label
                 setTextColor(color)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setTypeface(null, Typeface.BOLD)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                ui.applyFont(this, bold = true)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -1321,7 +1336,7 @@ class MainActivity : AppCompatActivity() {
                         text = "♪ $sub"
                         setTextColor(ui.amber)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                        setTypeface(null, Typeface.BOLD)
+                        ui.applyFont(this, bold = true)
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
                     })
@@ -1331,6 +1346,7 @@ class MainActivity : AppCompatActivity() {
                         text = ui.withStaminaIcons(msg, iconSizeDp = 12)
                         setTextColor(ui.paper)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                        ui.applyFont(this, bold = false)
                         maxLines = 3
                         ellipsize = TextUtils.TruncateAt.END
                     })
@@ -1340,7 +1356,7 @@ class MainActivity : AppCompatActivity() {
                 text = "✕"
                 setTextColor(ui.recovery)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                setTypeface(null, Typeface.BOLD)
+                ui.applyFont(this, bold = true)
                 setPadding(ui.dp(8), ui.dp(4), ui.dp(4), ui.dp(4))
             })
             setOnClickListener {
@@ -1419,7 +1435,7 @@ class MainActivity : AppCompatActivity() {
                         gravity = Gravity.CENTER
                         setTextColor(ui.riverInk)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                        setTypeface(null, Typeface.BOLD)
+                        ui.applyFont(this, bold = true)
                         minWidth = ui.dp(42)
                         minHeight = ui.dp(34)
                         background = ui.roundedBox(ui.recovery, null, radiusDp = 6, strokeWidthDp = 0)
@@ -1556,18 +1572,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderAreaTab() {
         val cb = createLocationCallbacks()
-        val sceneMaxH = ui.dp(if (ui.screenHeightDp() < 640f) 152 else 198)
+        val hDp = ui.screenHeightDp()
+        val sceneMaxH = ui.dp(when {
+            hDp < 640f -> 154
+            hDp < 720f -> 206
+            else -> 244
+        })
         persistentSceneView.setMaxHeightPx(sceneMaxH)
         persistentSceneView.bind(gameState, prefs.reduceMotion)
 
-        // Centered tight 4:3 frame hugging exact artwork edges — ZERO dark left/right pillarboxes!
+        // Centered tight 4:3 frame matching card rhythm cleanly — crisp full-width postcard on tall phones!
         val sceneFrame = ui.wrapInRoundedFrame(persistentSceneView, ui.borderDim).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = ui.dp(5)
+                bottomMargin = ui.dp(6)
             }
         }
         contentColumn.addView(sceneFrame)
@@ -1672,8 +1693,13 @@ class MainActivity : AppCompatActivity() {
                     state = gameState,
                     pinnedGoalId = prefs.pinnedGoalId,
                     selectedRefIdx = ov.refIdx,
+                    selectedDropLoc = ov.dropLoc,
                     onSelectRefIdx = { idx ->
-                        currentOverlay = OverlayScreen.QuickHint(idx)
+                        currentOverlay = ov.copy(refIdx = idx)
+                        renderModalOverlay()
+                    },
+                    onSelectDropLoc = { loc ->
+                        currentOverlay = ov.copy(dropLoc = loc)
                         renderModalOverlay()
                     },
                     onJumpToLocation = { loc ->
@@ -1973,12 +1999,11 @@ class MainActivity : AppCompatActivity() {
             val highlightBadge = (tab == MainTab.HERO && gameState.cp > 0) || (tab == MainTab.PACK && hasUnlearnedBp)
             val tabView = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                minimumHeight = ui.dp(52)
+                gravity = Gravity.CENTER_HORIZONTAL
                 isSelected = selected
                 background = ui.rippleBox(ui.panelPine, null, radiusDp = 0, strokeWidthDp = 0, rippleColor = ui.rippleAmber)
                 contentDescription = if (selected) "$label tab, selected" else "$label tab"
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = LinearLayout.LayoutParams(0, ui.dp(54), 1f)
 
                 // Non-color top selection indicator bar (PRD Gate G4)
                 addView(View(this@MainActivity).apply {
@@ -1992,8 +2017,18 @@ class MainActivity : AppCompatActivity() {
                 val inner = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    setPadding(ui.dp(3), ui.dp(5), ui.dp(3), ui.dp(5))
-                    addView(ui.pixelIcon(icon, 20))
+                    setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        0,
+                        1f
+                    )
+                    addView(ui.pixelIcon(icon, 20).apply {
+                        (layoutParams as LinearLayout.LayoutParams).apply {
+                            gravity = Gravity.CENTER_HORIZONTAL
+                            bottomMargin = ui.dp(2)
+                        }
+                    })
                     addView(TextView(this@MainActivity).apply {
                         text = if (selected) "● $label" else label
                         setTextColor(
@@ -2004,10 +2039,14 @@ class MainActivity : AppCompatActivity() {
                             }
                         )
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                        setTypeface(null, if (selected || highlightBadge) Typeface.BOLD else Typeface.NORMAL)
+                        ui.applyFont(this, bold = selected || highlightBadge)
                         gravity = Gravity.CENTER
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        )
                     })
                 }
                 addView(inner)

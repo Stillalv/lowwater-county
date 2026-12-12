@@ -82,7 +82,7 @@ object MinigameOverlayBuilder {
                 text = title
                 setTextColor(ui.amber)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                setTypeface(null, Typeface.BOLD)
+                ui.applyFont(this, bold = true)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     marginEnd = ui.dp(6)
                 }
@@ -151,7 +151,7 @@ object MinigameOverlayBuilder {
                     gravity = Gravity.CENTER
                     setTextColor(ui.riverInk)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     background = ui.pixelButtonDrawable(isPrimary = true, enabled = true)
                     minHeight = ui.dp(48)
                     contentDescription = "Minigame Hold"
@@ -214,7 +214,7 @@ object MinigameOverlayBuilder {
         is MinigameAction.Fishing -> Triple(
             "runtime/ui/ic_fish_24.png",
             L10n.t("River Fishing · Tension Bobber", "Memancing · Jaga Pelampung"),
-            L10n.t("Hold to lift the green zone over the catfish until the bar fills!", "Tahan agar zona hijau menutupi ikan lele sampai penuh!")
+            L10n.t("Hold to keep fish in green zone — PERFECT boosts Rare Perch & Catfish odds!", "Tahan agar ikan di zona hijau — PERFECT naikkan peluang Perch & Lele!")
         )
         is MinigameAction.WoodsChop -> Triple(
             "runtime/ui/ic_chop_24.png",
@@ -224,7 +224,7 @@ object MinigameOverlayBuilder {
         is MinigameAction.WoodsForage -> Triple(
             "runtime/ui/ic_forage_24.png",
             L10n.t("Forest Forage · Bush Spotter", "Forage Hutan · Cek Semak"),
-            L10n.t("Tap glowing Redberries, Yarrow & rare Blueprints — dodge thorns!", "Ketuk kilau Beri Merah, Yarrow & Blueprint biru — hindari duri!")
+            L10n.t("Tap glowing Berries, Yarrow, Chanterelles & Blueprints — dodge thorns!", "Ketuk kilau Beri, Yarrow, Jamur & Blueprint — hindari duri!")
         )
         is MinigameAction.RailLockpick -> Triple(
             "runtime/facilities/prop_crate_closed_32.png",
@@ -263,7 +263,7 @@ private class MinigameCanvasView(
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = ui.fontBold
     }
     private val srcRect = Rect()
     private val dstRect = RectF()

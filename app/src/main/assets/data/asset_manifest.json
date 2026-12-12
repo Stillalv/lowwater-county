@@ -401,8 +401,8 @@
   },
   {
     "path": "runtime/items/item_yellow_perch_32.png",
-    "bytes": 850,
-    "sha256": "a83780109c1f427a4ffbd08d68f326c84e532d6a62a60b5df27f03bff9491814"
+    "bytes": 1937,
+    "sha256": "01e1a992bc7f442006adc85d37c3c8fd076c7032ff80c957b86dcce155d976d6"
   },
   {
     "path": "runtime/map/county_terrain_320.png",

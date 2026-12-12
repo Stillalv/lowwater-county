@@ -330,7 +330,7 @@ object TitleAndLoadingScreenBuilder {
                         text = "×"
                         setTextColor(ui.alert)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                        setTypeface(null, Typeface.BOLD)
+                        ui.applyFont(this, bold = true)
                         setPadding(0, 0, ui.dp(5), ui.dp(2))
                         layoutParams = FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -362,7 +362,7 @@ object TitleAndLoadingScreenBuilder {
                     gravity = Gravity.CENTER
                     setTextColor(ui.paper)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                    setTypeface(null, Typeface.BOLD)
+                    ui.applyFont(this, bold = true)
                     layoutParams = FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT,
@@ -392,7 +392,7 @@ object TitleAndLoadingScreenBuilder {
                         text = "★"
                         setTextColor(ui.riverInk)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-                        setTypeface(null, Typeface.BOLD)
+                        ui.applyFont(this, bold = true)
                         setPadding(0, ui.dp(2), ui.dp(4), 0)
                         layoutParams = FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -592,7 +592,7 @@ object TitleAndLoadingScreenBuilder {
                 text = title
                 setTextColor(if (isPrimary) ui.riverInk else ui.paper)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isPrimary) 15.5f else 13.5f)
-                setTypeface(null, Typeface.BOLD)
+                ui.applyFont(this, bold = true)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
@@ -811,7 +811,7 @@ object TitleAndLoadingScreenBuilder {
             gravity = Gravity.CENTER
             setTextColor(ui.amber)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            setTypeface(null, Typeface.BOLD)
+            ui.applyFont(this, bold = true)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -826,7 +826,7 @@ object TitleAndLoadingScreenBuilder {
             gravity = Gravity.CENTER
             setTextColor(ui.recovery)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            setTypeface(null, Typeface.BOLD)
+            ui.applyFont(this, bold = true)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT

@@ -34,8 +34,10 @@ import android.widget.Space
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import com.lowwatercounty.game.R
 import com.lowwatercounty.game.media.PixelAssetStore
+import com.lowwatercounty.game.sim.ItemRarity
 
 class UiKit(
     private val context: Context,
@@ -55,8 +57,29 @@ class UiKit(
     val borderDim = Color.parseColor("#465B6B")
     val disabledBg = Color.parseColor("#1C2A35")
     val disabledText = Color.parseColor("#798E9D")
+    val rarityRareBlue = Color.parseColor("#6EB5FF")
     val rippleAmber = Color.parseColor("#44FFCA58")
     val rippleLight = Color.parseColor("#33F1F5F6")
+
+    // Authentic Pixel-RPG typography (Pixelify Sans OFL) with safe fallback for headless tests
+    val fontRegular: Typeface = runCatching {
+        ResourcesCompat.getFont(context, R.font.lc_pixel_regular)
+    }.getOrNull() ?: Typeface.DEFAULT
+
+    val fontBold: Typeface = runCatching {
+        ResourcesCompat.getFont(context, R.font.lc_pixel_bold)
+    }.getOrNull() ?: Typeface.DEFAULT_BOLD
+
+    fun applyFont(tv: TextView, bold: Boolean = false) {
+        tv.typeface = if (bold) fontBold else fontRegular
+    }
+
+    fun rarityColor(rarity: ItemRarity): Int = when (rarity) {
+        ItemRarity.COMMON -> paper
+        ItemRarity.UNCOMMON -> recovery
+        ItemRarity.RARE -> rarityRareBlue
+        ItemRarity.EPIC -> amber
+    }
 
     fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), context.resources.displayMetrics).toInt()
@@ -215,11 +238,11 @@ class UiKit(
         }
     }
 
-    fun titleText(text: String, color: Int = paper, sizeSp: Float = 18f): TextView = TextView(context).apply {
+    fun titleText(text: String, color: Int = paper, sizeSp: Float = 17.5f): TextView = TextView(context).apply {
         this.text = text
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-        setTypeface(null, Typeface.BOLD)
+        applyFont(this, bold = true)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -230,8 +253,8 @@ class UiKit(
         this.text = text.uppercase(java.util.Locale.US)
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-        setTypeface(null, Typeface.BOLD)
-        letterSpacing = 0.06f
+        applyFont(this, bold = true)
+        letterSpacing = 0.05f
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -292,12 +315,12 @@ class UiKit(
         return ssb
     }
 
-    fun bodyText(text: String, color: Int = paper, bold: Boolean = false, sizeSp: Float = 14.5f): TextView =
+    fun bodyText(text: String, color: Int = paper, bold: Boolean = false, sizeSp: Float = 14f): TextView =
         TextView(context).apply {
             this.text = withStaminaIcons(text, iconSizeDp = (sizeSp - 1f).toInt().coerceIn(11, 16))
             setTextColor(color)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-            if (bold) setTypeface(null, Typeface.BOLD)
+            applyFont(this, bold = bold)
             setLineSpacing(dp(2).toFloat(), 1.05f)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -306,17 +329,18 @@ class UiKit(
         }
 
     fun smallText(text: String, color: Int = recovery, bold: Boolean = false): TextView =
-        bodyText(text, color, bold, sizeSp = 12.5f)
+        bodyText(text, color, bold, sizeSp = 12f)
 
     fun pillBadge(text: String, bgColor: Int, textColor: Int, strokeColor: Int? = null): TextView =
         TextView(context).apply {
             this.text = text
             setTextColor(textColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setTypeface(null, Typeface.BOLD)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            applyFont(this, bold = true)
+            gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            background = roundedBox(bgColor, strokeColor, radiusDp = 12, strokeWidthDp = 1)
+            background = roundedBox(bgColor, strokeColor, radiusDp = 10, strokeWidthDp = 1)
             setPadding(dp(8), dp(3), dp(8), dp(3))
         }
 
@@ -358,10 +382,11 @@ class UiKit(
         val iconTint = if (enabled) riverInk else disabledText
         return Button(context).apply {
             text = withStaminaIcons(label, iconSizeDp = if (compact) 13 else 14, tintColor = iconTint)
+            gravity = Gravity.CENTER
             background = pixelButtonDrawable(isPrimary = true, enabled = enabled)
             setTextColor(if (enabled) riverInk else disabledText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 13.5f else 14.5f)
-            setTypeface(null, Typeface.BOLD)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 13f else 14f)
+            applyFont(this, bold = true)
             isAllCaps = false
             stateListAnimator = null
             minHeight = dp(if (compact) 42 else 46)
@@ -381,10 +406,11 @@ class UiKit(
         val iconTint = if (enabled) null else disabledText
         return Button(context).apply {
             text = withStaminaIcons(label, iconSizeDp = if (compact) 13 else 14, tintColor = iconTint)
+            gravity = Gravity.CENTER
             background = pixelButtonDrawable(isPrimary = false, enabled = enabled)
             setTextColor(if (enabled) paper else disabledText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 13f else 14f)
-            setTypeface(null, Typeface.BOLD)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 12.5f else 13.5f)
+            applyFont(this, bold = true)
             isAllCaps = false
             stateListAnimator = null
             minHeight = dp(if (compact) 42 else 46)
@@ -401,7 +427,9 @@ class UiKit(
     }
 
     /**
-     * Compact tactile tile button for 2-column or 3-column zero-scroll action grids.
+     * Uniform tactile tile button for 2-column action grids:
+     * locked single-line title + single-line subtitle and uniform 58dp height so Row 1 and Row 2
+     * ALWAYS share identical pixel dimensions and vertical text alignment.
      */
     fun actionTile(
         iconAsset: String? = null,
@@ -411,16 +439,6 @@ class UiKit(
         enabled: Boolean = true,
         onClick: () -> Unit
     ): LinearLayout {
-        val fill = when {
-            !enabled -> disabledBg
-            highlight -> amber
-            else -> cardDark
-        }
-        val stroke = when {
-            !enabled -> borderDim
-            highlight -> amber
-            else -> moss
-        }
         val titleColor = when {
             !enabled -> disabledText
             highlight -> riverInk
@@ -437,9 +455,9 @@ class UiKit(
             isClickable = enabled
             isFocusable = enabled
             isEnabled = enabled
-            minimumHeight = dp(54)
+            minimumHeight = dp(58)
             background = pixelButtonDrawable(isPrimary = highlight, enabled = enabled)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(10), dp(7), dp(10), dp(7))
 
             val staminaTint = when {
                 !enabled -> disabledText
@@ -449,6 +467,10 @@ class UiKit(
             val header = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
                 if (iconAsset != null) {
                     addView(pixelIcon(iconAsset, 18).apply {
                         alpha = if (enabled) 1f else 0.45f
@@ -456,10 +478,10 @@ class UiKit(
                     })
                 }
                 addView(TextView(context).apply {
-                    text = withStaminaIcons(title, iconSizeDp = 13, tintColor = staminaTint)
+                    text = withStaminaIcons(title, iconSizeDp = 12, tintColor = staminaTint)
                     setTextColor(titleColor)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                    setTypeface(null, Typeface.BOLD)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                    applyFont(this, bold = true)
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -469,12 +491,17 @@ class UiKit(
 
             if (subtitle.isNotBlank()) {
                 addView(TextView(context).apply {
-                    text = withStaminaIcons(subtitle, iconSizeDp = 12, tintColor = staminaTint)
+                    text = withStaminaIcons(subtitle, iconSizeDp = 11, tintColor = staminaTint)
                     setTextColor(subColor)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                    maxLines = 2
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    applyFont(this, bold = false)
+                    maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
-                    setPadding(0, dp(2), 0, 0)
+                    setPadding(0, dp(3), 0, 0)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
                 })
             }
 
@@ -486,7 +513,7 @@ class UiKit(
 
     /**
      * Vertical centered tile for 3-column Quarry Gather and Market Buy grids:
-     * places icon above title so narrow 320dp–360dp columns never truncate labels.
+     * uniform 76dp height, centered icon + single-line title + single-line subtitle.
      */
     fun compactGridTile(
         iconAsset: String,
@@ -496,16 +523,6 @@ class UiKit(
         enabled: Boolean = true,
         onClick: () -> Unit
     ): LinearLayout {
-        val fill = when {
-            !enabled -> disabledBg
-            highlight -> amber
-            else -> cardDark
-        }
-        val stroke = when {
-            !enabled -> borderDim
-            highlight -> amber
-            else -> moss
-        }
         val titleColor = when {
             !enabled -> disabledText
             highlight -> riverInk
@@ -522,7 +539,7 @@ class UiKit(
             isClickable = enabled
             isFocusable = enabled
             isEnabled = enabled
-            minimumHeight = dp(72)
+            minimumHeight = dp(76)
             background = pixelButtonDrawable(isPrimary = highlight, enabled = enabled)
             setPadding(dp(6), dp(7), dp(6), dp(7))
 
@@ -530,7 +547,7 @@ class UiKit(
                 alpha = if (enabled) 1f else 0.45f
                 (layoutParams as LinearLayout.LayoutParams).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
-                    bottomMargin = dp(3)
+                    bottomMargin = dp(4)
                 }
             })
             val staminaTint = when {
@@ -542,8 +559,8 @@ class UiKit(
                 text = withStaminaIcons(title, iconSizeDp = 12, tintColor = staminaTint)
                 gravity = Gravity.CENTER
                 setTextColor(titleColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                setTypeface(null, Typeface.BOLD)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                applyFont(this, bold = true)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(
@@ -553,11 +570,12 @@ class UiKit(
             })
             if (subtitle.isNotBlank()) {
                 addView(TextView(context).apply {
-                    text = withStaminaIcons(subtitle, iconSizeDp = 11, tintColor = staminaTint)
+                    text = withStaminaIcons(subtitle, iconSizeDp = 10, tintColor = staminaTint)
                     gravity = Gravity.CENTER
                     setTextColor(subColor)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                    maxLines = 2
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                    applyFont(this, bold = false)
+                    maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                     setPadding(0, dp(2), 0, 0)
                     layoutParams = LinearLayout.LayoutParams(
@@ -574,7 +592,7 @@ class UiKit(
     }
 
     /**
-     * Compact horizontal pill tab switcher (equal width, never overflows narrow screens).
+     * Compact horizontal pill tab switcher (equal width, uniform height, never overflows narrow screens).
      */
     fun segmentedTabs(
         labels: List<String>,
@@ -582,13 +600,15 @@ class UiKit(
         onSelect: (Int) -> Unit
     ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         background = roundedBox(deepSlot, borderDim, radiusDp = 8, strokeWidthDp = 1)
         setPadding(dp(3), dp(3), dp(3), dp(3))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(8) }
+        ).apply { bottomMargin = dp(6) }
 
+        val tabSp = if (labels.size >= 5) 11f else 12f
         labels.forEachIndexed { idx, label ->
             val selected = idx == selectedIndex
             val tabBtn = TextView(context).apply {
@@ -597,16 +617,16 @@ class UiKit(
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setTextColor(if (selected) riverInk else paper)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                setTypeface(null, Typeface.BOLD)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, tabSp)
+                applyFont(this, bold = true)
                 minHeight = dp(36)
-                setPadding(dp(6), dp(6), dp(6), dp(6))
+                setPadding(dp(4), dp(6), dp(4), dp(6))
                 background = if (selected) {
                     roundedBox(amber, null, radiusDp = 6, strokeWidthDp = 0)
                 } else {
                     rippleBox(Color.TRANSPARENT, null, radiusDp = 6, strokeWidthDp = 0, rippleColor = rippleAmber)
                 }
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     if (idx > 0) marginStart = dp(3)
                 }
                 setOnClickListener {
@@ -631,13 +651,13 @@ class UiKit(
         // IMPORTANT: Every child MUST share MATCH_PARENT height (never mix MATCH_PARENT with a 1px spacer!),
         // otherwise Android LinearLayout(WRAP_CONTENT) sets allFillParent=false and crushes real buttons to 1px!
         left.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-            marginEnd = dp(4)
+            marginEnd = dp(3)
         }
         addView(left)
 
         if (right != null) {
             right.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                marginStart = dp(4)
+                marginStart = dp(3)
             }
             addView(right)
         } else {
@@ -645,7 +665,7 @@ class UiKit(
             // while keeping MATCH_PARENT so allFillParent stays true and sibling buttons never collapse to 1px.
             addView(Space(context).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                    marginStart = dp(4)
+                    marginStart = dp(3)
                 }
             })
         }
@@ -697,7 +717,7 @@ class UiKit(
                 contentDescription = contentDesc
             }
             layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)).apply {
-                gravity = Gravity.CENTER_VERTICAL
+                gravity = Gravity.CENTER
             }
         }
     }
@@ -744,7 +764,7 @@ class UiKit(
             this.text = withStaminaIcons(text, iconSizeDp = (textSizeSp - 1f).toInt().coerceIn(11, 16))
             setTextColor(color)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
-            if (bold) setTypeface(null, Typeface.BOLD)
+            applyFont(this, bold = bold)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
     }
