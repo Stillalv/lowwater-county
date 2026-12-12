@@ -742,7 +742,7 @@ class InventoryAndObjectivesTest {
         assertNull("Wire Snare Trap must never drop mushrooms", snareCheck.state.pack[ItemId.CHANTERELLE])
 
         // Rare Chanterelle is protected from auto-eat HUD when hunger > 40%, yet manually eatable anytime!
-        val fullHungerChant = GameState(hunger = 98, stamina = 17, pack = mapOf(ItemId.CHANTERELLE to 1))
+        val fullHungerChant = GameState(location = LocationId.WOODS, hunger = 98, stamina = 17, pack = mapOf(ItemId.CHANTERELLE to 1), stash = emptyMap())
         assertNull("Rare $10 Chanterelle must NOT be auto-suggested on Quick-Eat at 98% hunger", GameRules.bestEdibleItem(fullHungerChant))
         val starvingChant = fullHungerChant.copy(hunger = 35)
         assertEquals(ItemId.CHANTERELLE, GameRules.bestEdibleItem(starvingChant))
