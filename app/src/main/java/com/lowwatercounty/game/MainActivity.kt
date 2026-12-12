@@ -57,6 +57,7 @@ import com.lowwatercounty.game.ui.SaveSlotModalMode
 import com.lowwatercounty.game.ui.SceneCanvasView
 import com.lowwatercounty.game.ui.SettingsScreenBuilder
 import com.lowwatercounty.game.ui.TitleAndLoadingScreenBuilder
+import com.lowwatercounty.game.ui.TitleBackdropView
 import com.lowwatercounty.game.ui.UiKit
 import com.lowwatercounty.game.updater.GitHubApkUpdater
 import com.lowwatercounty.game.updater.UpdateUiState
