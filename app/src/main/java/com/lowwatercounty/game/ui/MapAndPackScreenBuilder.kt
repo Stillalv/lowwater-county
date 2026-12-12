@@ -72,8 +72,8 @@ object MapAndPackScreenBuilder {
                 addView(TextView(context).apply {
                     text = L10n.t("Valley Map (6 Locations)", "Peta Lembah (6 Lokasi)")
                     setTextColor(ui.amber)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    ui.applyFont(this, bold = true)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+                    ui.applyFont(this, display = true)
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 val statusLabel = if (GameRules.isDamPowered(state)) {
@@ -597,8 +597,8 @@ object MapAndPackScreenBuilder {
                 addView(TextView(context).apply {
                     text = "${L10n.itemName(item)} (×$qty)"
                     setTextColor(ui.amber)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                    ui.applyFont(this, bold = true)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    ui.applyFont(this, display = true)
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                     layoutParams = LinearLayout.LayoutParams(

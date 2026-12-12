@@ -591,8 +591,8 @@ object TitleAndLoadingScreenBuilder {
             addView(TextView(context).apply {
                 text = title
                 setTextColor(if (isPrimary) ui.riverInk else ui.paper)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isPrimary) 15.5f else 13.5f)
-                ui.applyFont(this, bold = true)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isPrimary) 16.5f else 13.5f)
+                ui.applyFont(this, bold = true, display = isPrimary)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
@@ -810,8 +810,8 @@ object TitleAndLoadingScreenBuilder {
             text = titleStr
             gravity = Gravity.CENTER
             setTextColor(ui.amber)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            ui.applyFont(this, bold = true)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            ui.applyFont(this, display = true)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT

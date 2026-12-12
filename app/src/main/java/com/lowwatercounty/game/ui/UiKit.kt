@@ -61,17 +61,27 @@ class UiKit(
     val rippleAmber = Color.parseColor("#44FFCA58")
     val rippleLight = Color.parseColor("#33F1F5F6")
 
-    // Authentic Pixel-RPG typography (Pixelify Sans OFL) with safe fallback for headless tests
+    // Hybrid Pixel-RPG typography:
+    // - Rubik (Regular + Bold) for crisp, cozy, effortless readability on body, buttons, HUD & tables
+    // - Pixelify Sans (Bold) for iconic 16-bit pixel-art display headers & big RPG titles (14.5sp+)
     val fontRegular: Typeface = runCatching {
-        ResourcesCompat.getFont(context, R.font.lc_pixel_regular)
+        ResourcesCompat.getFont(context, R.font.lc_body_regular)
     }.getOrNull() ?: Typeface.DEFAULT
 
     val fontBold: Typeface = runCatching {
-        ResourcesCompat.getFont(context, R.font.lc_pixel_bold)
+        ResourcesCompat.getFont(context, R.font.lc_body_bold)
     }.getOrNull() ?: Typeface.DEFAULT_BOLD
 
-    fun applyFont(tv: TextView, bold: Boolean = false) {
-        tv.typeface = if (bold) fontBold else fontRegular
+    val fontDisplay: Typeface = runCatching {
+        ResourcesCompat.getFont(context, R.font.lc_pixel_bold)
+    }.getOrNull() ?: fontBold
+
+    fun applyFont(tv: TextView, bold: Boolean = false, display: Boolean = false) {
+        tv.typeface = when {
+            display -> fontDisplay
+            bold -> fontBold
+            else -> fontRegular
+        }
     }
 
     fun rarityColor(rarity: ItemRarity): Int = when (rarity) {
@@ -238,11 +248,11 @@ class UiKit(
         }
     }
 
-    fun titleText(text: String, color: Int = paper, sizeSp: Float = 17.5f): TextView = TextView(context).apply {
+    fun titleText(text: String, color: Int = paper, sizeSp: Float = 18f): TextView = TextView(context).apply {
         this.text = text
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-        applyFont(this, bold = true)
+        applyFont(this, display = true)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -252,8 +262,8 @@ class UiKit(
     fun sectionHeader(text: String, color: Int = amber): TextView = TextView(context).apply {
         this.text = text.uppercase(java.util.Locale.US)
         setTextColor(color)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-        applyFont(this, bold = true)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+        applyFont(this, display = true)
         letterSpacing = 0.05f
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,

@@ -160,8 +160,8 @@ object GuideAndTutorialBuilder {
                 addView(TextView(context).apply {
                     text = L10n.t("Guide & Drop Rates", "Buku Panduan & Drop")
                     setTextColor(ui.amber)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-                    ui.applyFont(this, bold = true)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
+                    ui.applyFont(this, display = true)
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 addView(ui.pillBadge("${L10n.t("Goals", "Misi")} $doneCnt/$totalCnt", ui.deepSlot, ui.recovery, ui.borderDim))

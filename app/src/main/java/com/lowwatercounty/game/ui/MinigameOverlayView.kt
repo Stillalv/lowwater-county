@@ -81,8 +81,8 @@ object MinigameOverlayBuilder {
             addView(TextView(context).apply {
                 text = title
                 setTextColor(ui.amber)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                ui.applyFont(this, bold = true)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                ui.applyFont(this, display = true)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     marginEnd = ui.dp(6)
                 }
@@ -263,7 +263,7 @@ private class MinigameCanvasView(
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = ui.fontBold
+        typeface = ui.fontDisplay
     }
     private val srcRect = Rect()
     private val dstRect = RectF()

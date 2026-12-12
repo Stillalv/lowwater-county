@@ -86,8 +86,8 @@ object AdminBookBuilder {
                 addView(TextView(context).apply {
                     text = L10n.t("Admin Book · Compendium", "Buku Admin · Ensiklopedia")
                     setTextColor(ui.amber)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-                    ui.applyFont(this, bold = true)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
+                    ui.applyFont(this, display = true)
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 addView(TextView(context).apply {

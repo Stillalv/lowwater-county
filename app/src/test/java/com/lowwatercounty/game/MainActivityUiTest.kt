@@ -930,5 +930,11 @@ class MainActivityUiTest {
         layoutAtDp(activity, 360, 780)
         assertNotNull("Expected Yellow Perch in Old Dam Drop Rate Guide", findTextView(modal) { it == "Yellow Perch" })
         assertNotNull("Expected $11 sell price in Old Dam Drop Rate Guide", findTextView(modal) { it == "$11" })
+
+        // 6. Verify Hybrid Typography resources (Rubik Regular + Rubik Bold + Pixelify Sans Bold) all exist cleanly!
+        val res = activity.resources
+        assertTrue(res.getResourceEntryName(R.font.lc_body_regular) == "lc_body_regular")
+        assertTrue(res.getResourceEntryName(R.font.lc_body_bold) == "lc_body_bold")
+        assertTrue(res.getResourceEntryName(R.font.lc_pixel_bold) == "lc_pixel_bold")
     }
 }

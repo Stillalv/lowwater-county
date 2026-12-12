@@ -902,8 +902,8 @@ class MainActivity : AppCompatActivity() {
         val locTitle = TextView(this).apply {
             text = L10n.locationName(gameState.location)
             setTextColor(ui.paper)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-            ui.applyFont(this, bold = true)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
+            ui.applyFont(this, display = true)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {

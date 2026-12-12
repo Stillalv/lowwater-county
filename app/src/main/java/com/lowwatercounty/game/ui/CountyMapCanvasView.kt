@@ -50,7 +50,7 @@ class CountyMapCanvasView(
     private val labelTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#F1F5F6")
         textAlign = Paint.Align.CENTER
-        typeface = runCatching { ResourcesCompat.getFont(context, R.font.lc_pixel_bold) }.getOrNull()
+        typeface = runCatching { ResourcesCompat.getFont(context, R.font.lc_body_bold) }.getOrNull()
             ?: android.graphics.Typeface.DEFAULT_BOLD
     }
     private val pressedHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

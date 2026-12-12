@@ -5,8 +5,8 @@
         <item name="android:colorBackground">@color/lc_river_ink</item>
         <item name="android:textColorPrimary">@color/lc_paper</item>
         <item name="android:textColorSecondary">@color/lc_recovery</item>
-        <item name="android:fontFamily">@font/lc_pixel_family</item>
-        <item name="fontFamily">@font/lc_pixel_family</item>
+        <item name="android:fontFamily">@font/lc_body_family</item>
+        <item name="fontFamily">@font/lc_body_family</item>
         <item name="android:statusBarColor">@color/lc_river_ink</item>
         <item name="android:navigationBarColor">@color/lc_river_ink</item>
         <item name="colorPrimary">@color/lc_signal_amber</item>
