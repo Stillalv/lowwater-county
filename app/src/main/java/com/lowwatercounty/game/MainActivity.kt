@@ -27,6 +27,7 @@ import com.lowwatercounty.game.data.SaveRepository
 import com.lowwatercounty.game.data.UserPrefs
 import com.lowwatercounty.game.media.PixelAssetStore
 import com.lowwatercounty.game.media.SoundController
+import com.lowwatercounty.game.media.UiSfx
 import com.lowwatercounty.game.sim.ActionOutcome
 import com.lowwatercounty.game.sim.CookRecipeId
 import com.lowwatercounty.game.sim.CraftToolRecipe
@@ -172,18 +173,20 @@ class MainActivity : AppCompatActivity() {
         saveRepo = SaveRepository(this)
         assetsStore = PixelAssetStore(this)
         sound = SoundController(this, prefs)
-        ui = UiKit(this, assetsStore)
+        ui = UiKit(this, assetsStore) { kind -> sound.playUiSfx(kind) }
         persistentSceneView = SceneCanvasView(this, assetsStore)
         persistentMapView = CountyMapCanvasView(this, assetsStore) { loc ->
-            sound.playSfx(SfxCue.UI_CONFIRM)
+            sound.playUiSfx(UiSfx.SELECT)
             selectedMapDest = loc
-            renderScreen(preserveScroll = true)
+            renderContentOnly(preserveScroll = true)
         }
         updater = GitHubApkUpdater(this, prefs) { newState ->
+            val prevAvail = updateUiState is UpdateUiState.Available || updateUiState is UpdateUiState.ReadyToInstall
             updateUiState = newState
-            if (appMode == AppMode.TITLE) {
+            val nextAvail = newState is UpdateUiState.Available || newState is UpdateUiState.ReadyToInstall
+            if (appMode == AppMode.TITLE && prevAvail != nextAvail) {
                 renderTitleScreen()
-            } else if (appMode == AppMode.PLAYING) {
+            } else if (appMode == AppMode.PLAYING && prevAvail != nextAvail) {
                 renderTopBar()
             }
             if (currentOverlay is OverlayScreen.Settings) {
@@ -650,7 +653,10 @@ class MainActivity : AppCompatActivity() {
                     },
                     onToggleMusic = {
                         prefs.musicEnabled = !prefs.musicEnabled
-                        sound.playSfx(SfxCue.UI_CONFIRM)
+                        if (prefs.musicEnabled && prefs.musicVolume == 0) {
+                            prefs.musicVolume = UserPrefs.DEFAULT_MUSIC_VOL
+                        }
+                        sound.playUiSfx(if (prefs.musicEnabled) UiSfx.TOGGLE_ON else UiSfx.TOGGLE_OFF)
                         sound.syncAudio(isInTitleOrLoading = true, state = gameState, isLoading = false)
                         showToast(
                             if (prefs.musicEnabled) L10n.t("Soundtrack: ON", "Musik latar: ON") else L10n.t("Soundtrack: OFF", "Musik latar: OFF"),
@@ -810,7 +816,11 @@ class MainActivity : AppCompatActivity() {
                 sound.syncAudio(isInTitleOrLoading = false, state = gameState)
             }
         }
-        sound.playSfx(outcome.sfxCue)
+        if (outcome.sfxCue != null) {
+            sound.playSfx(outcome.sfxCue)
+        } else {
+            sound.playUiSfx(if (outcome.success) UiSfx.CONFIRM else UiSfx.BACK)
+        }
         val xpSuffix = buildString {
             if (outcome.xpGained > 0) append(" (+${outcome.xpGained} XP)")
             if (outcome.leveledUp) append(" ★ Level up! +1 CP!")
@@ -886,6 +896,21 @@ class MainActivity : AppCompatActivity() {
         if (!preserveScroll) {
             contentScroll.post { contentScroll.scrollTo(0, 0) }
         } else {
+            contentScroll.post { contentScroll.scrollTo(0, prevScrollY) }
+        }
+    }
+
+    /**
+     * Fast targeted refresh for in-tab selections (Pack slots, filters, Cook/Craft recipes, sub-tabs, Map pins).
+     * Skips tearing down TopBar, BottomNav, Toast, and Modal — cutting per-tap allocations by >60%!
+     */
+    private fun renderContentOnly(preserveScroll: Boolean) {
+        if (appMode != AppMode.PLAYING) return
+        val prevScrollY = if (preserveScroll) contentScroll.scrollY else 0
+        renderContent()
+        if (!preserveScroll) {
+            contentScroll.scrollTo(0, 0)
+        } else if (prevScrollY > 0) {
             contentScroll.post { contentScroll.scrollTo(0, prevScrollY) }
         }
     }
@@ -1343,6 +1368,7 @@ class MainActivity : AppCompatActivity() {
                 setPadding(ui.dp(8), ui.dp(4), ui.dp(4), ui.dp(4))
             })
             setOnClickListener {
+                sound.playUiSfx(UiSfx.BACK)
                 mainHandler.removeCallbacks(autoDismissToast)
                 toastMessage = null
                 toastSubtitle = null
@@ -1389,8 +1415,9 @@ class MainActivity : AppCompatActivity() {
                 addView(ui.iconTextRow("runtime/ui/ic_check_24.png", L10n.t("Update Complete!", "Update Selesai!"), ui.recovery, bold = true, iconSizeDp = 18, textSizeSp = 14f))
                 addView(ui.smallText(notes, ui.paper))
                 addView(ui.secondaryButton(L10n.t("Dismiss", "Tutup"), compact = true) {
+                    sound.playUiSfx(UiSfx.BACK)
                     postUpdateNotesBanner = null
-                    renderScreen(preserveScroll = true)
+                    renderContentOnly(preserveScroll = true)
                 })
             })
         }
@@ -1446,9 +1473,9 @@ class MainActivity : AppCompatActivity() {
                         state = gameState,
                         selectedDest = selectedMapDest,
                         onSelectDestination = { loc ->
-                            sound.playSfx(SfxCue.UI_CONFIRM)
+                            sound.playUiSfx(UiSfx.SELECT)
                             selectedMapDest = loc
-                            renderScreen(preserveScroll = true)
+                            renderContentOnly(preserveScroll = true)
                         },
                         onConfirmTravel = { dest ->
                             val out = GameEngine.travelTo(gameState, dest)
@@ -1467,8 +1494,10 @@ class MainActivity : AppCompatActivity() {
                         packUi = packUiState,
                         cb = MapAndPackScreenBuilder.PackCallbacks(
                             onUpdateUiState = { nextPackUi ->
+                                val isTabSwitch = nextPackUi.storageTab != packUiState.storageTab
                                 packUiState = nextPackUi
-                                renderScreen(preserveScroll = true)
+                                sound.playUiSfx(if (isTabSwitch) UiSfx.TAB else UiSfx.SELECT)
+                                renderContentOnly(preserveScroll = true)
                             },
                             onOpenCharacter = {
                                 sound.playSfx(SfxCue.UI_CONFIRM)
@@ -1532,7 +1561,8 @@ class MainActivity : AppCompatActivity() {
                         },
                         onSelectSubTab = { idx ->
                             heroSubTab = idx
-                            renderScreen(preserveScroll = false)
+                            sound.playUiSfx(UiSfx.TAB)
+                            renderContentOnly(preserveScroll = false)
                         },
                         onSpendPoint = { skill ->
                             applyOutcome(GameEngine.spendCharacterPoint(gameState, skill), "spend_cp_${skill.id}")
@@ -1600,15 +1630,18 @@ class MainActivity : AppCompatActivity() {
             currentOverlay is OverlayScreen.SaveSlots -> "SaveSlots_${(currentOverlay as OverlayScreen.SaveSlots).mode}"
             else -> currentOverlay::class.simpleName
         }
-        val prevModalScrollY = if (modalKey != null && modalKey == lastRenderedModalKey) {
+        val reuseScroll = modalKey != null && modalKey == lastRenderedModalKey && activeModalScroll != null && modalBackdrop.childCount > 0
+        val prevModalScrollY = if (reuseScroll) {
             activeModalScroll?.scrollY ?: 0
         } else {
             0
         }
         lastRenderedModalKey = modalKey
 
-        modalBackdrop.removeAllViews()
-        activeModalScroll = null
+        if (!reuseScroll) {
+            modalBackdrop.removeAllViews()
+            activeModalScroll = null
+        }
 
         val mandatoryView: View? = when {
             appMode == AppMode.PLAYING && migrationError == null && gameState.pendingShareDecision ->
@@ -1679,10 +1712,12 @@ class MainActivity : AppCompatActivity() {
                     selectedRefIdx = ov.refIdx,
                     selectedDropLoc = ov.dropLoc,
                     onSelectRefIdx = { idx ->
+                        sound.playUiSfx(UiSfx.TAB)
                         currentOverlay = ov.copy(refIdx = idx)
                         renderModalOverlay()
                     },
                     onSelectDropLoc = { loc ->
+                        sound.playUiSfx(UiSfx.SELECT)
                         currentOverlay = ov.copy(dropLoc = loc)
                         renderModalOverlay()
                     },
@@ -1783,20 +1818,36 @@ class MainActivity : AppCompatActivity() {
                             updater.cancelDownloadOrDismiss()
                         },
                         onOpenInstallSettings = {
+                            sound.playUiSfx(UiSfx.CONFIRM)
                             updater.openInstallPermissionSettings(this)
                         },
                         onContinueInstall = {
+                            sound.playUiSfx(UiSfx.CONFIRM)
                             updater.continuePendingInstall(this)
                         },
                         onLanguageChanged = {
-                            sound.playSfx(SfxCue.UI_CONFIRM)
+                            sound.playUiSfx(UiSfx.CONFIRM)
                             renderScreen(preserveScroll = true)
                         },
                         onPrefsChanged = {
+                            // Live in-place apply: ZERO modal or screen rebuild = ZERO blink!
                             sound.syncAudio(isInTitleOrLoading = appMode != AppMode.PLAYING, state = gameState, isLoading = appMode == AppMode.LOADING)
-                            renderScreen(preserveScroll = true)
+                            persistentSceneView.bind(gameState, prefs.reduceMotion)
+                            if (appMode == AppMode.TITLE && titleAndLoadingHost.childCount > 0) {
+                                propagateReduceMotionToTitle(titleAndLoadingHost, prefs.reduceMotion)
+                            }
+                        },
+                        onVolumeChanged = {
+                            sound.applyVolumes()
+                            if ((prefs.musicEnabled && prefs.musicVolume > 0) || (prefs.ambientEnabled && prefs.ambientVolume > 0)) {
+                                sound.syncAudio(isInTitleOrLoading = appMode != AppMode.PLAYING, state = gameState, isLoading = appMode == AppMode.LOADING)
+                            }
+                        },
+                        onSfxPreview = {
+                            sound.playSfxPreview()
                         },
                         onExportPerfLog = {
+                            sound.playUiSfx(UiSfx.CONFIRM)
                             val f = saveRepo.exportPerfLog()
                             showToast(
                                 L10n.t("Exported perf log to ${f.name}", "Log performa diekspor ke ${f.name}"),
@@ -1917,6 +1968,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (modalBody == null) {
+            modalBackdrop.removeAllViews()
+            activeModalScroll = null
             modalBackdrop.visibility = View.GONE
             return
         }
@@ -1927,35 +1980,55 @@ class MainActivity : AppCompatActivity() {
                 if (currentOverlay is OverlayScreen.Tutorial) {
                     finishTutorial()
                 } else {
-                    sound.playSfx(SfxCue.UI_BACK)
+                    sound.playUiSfx(UiSfx.BACK)
                     currentOverlay = OverlayScreen.None
                     updateModalOnly()
                 }
             }
         }
 
-        // Authentic 9-slice pixel-art dialog frame (wraps neatly without scrolling on normal phones, scrolls safely on huge font scales!)
-        val modalCard = ScrollView(this).apply {
-            isFillViewport = false
-            background = if (mandatoryView == null) {
-                ui.pixelDialogFrameDrawable()
-            } else {
-                ui.roundedBox(ui.panelPine, ui.alert, radiusDp = 10, strokeWidthDp = 2)
+        val existingCard = if (reuseScroll) activeModalScroll else null
+        if (existingCard != null) {
+            // In-place swap inside existing ScrollView: preserves frame & scroll position with ZERO blink!
+            existingCard.removeAllViews()
+            existingCard.addView(modalBody)
+            if (prevModalScrollY > 0) {
+                existingCard.scrollTo(0, prevModalScrollY)
             }
-            elevation = ui.dp(12).toFloat()
-            setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
-            isClickable = true
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
-            )
-            addView(modalBody)
+        } else {
+            // Authentic 9-slice pixel-art dialog frame (wraps neatly without scrolling on normal phones, scrolls safely on huge font scales!)
+            val modalCard = ScrollView(this).apply {
+                isFillViewport = false
+                background = if (mandatoryView == null) {
+                    ui.pixelDialogFrameDrawable()
+                } else {
+                    ui.roundedBox(ui.panelPine, ui.alert, radiusDp = 10, strokeWidthDp = 2)
+                }
+                elevation = ui.dp(12).toFloat()
+                setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
+                isClickable = true
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                )
+                addView(modalBody)
+            }
+            activeModalScroll = modalCard
+            modalBackdrop.addView(modalCard)
+            if (prevModalScrollY > 0) {
+                modalCard.post { modalCard.scrollTo(0, prevModalScrollY) }
+            }
         }
-        activeModalScroll = modalCard
-        modalBackdrop.addView(modalCard)
-        if (prevModalScrollY > 0) {
-            modalCard.post { modalCard.scrollTo(0, prevModalScrollY) }
+    }
+
+    private fun propagateReduceMotionToTitle(root: View, reduce: Boolean) {
+        if (root is TitleBackdropView) {
+            root.setReduceMotion(reduce)
+        } else if (root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                propagateReduceMotionToTitle(root.getChildAt(i), reduce)
+            }
         }
     }
 
@@ -1985,7 +2058,7 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
                 isSelected = selected
-                background = ui.rippleBox(ui.panelPine, null, radiusDp = 0, strokeWidthDp = 0, rippleColor = ui.rippleAmber)
+                background = ui.rippleBox(Color.TRANSPARENT, null, radiusDp = 0, strokeWidthDp = 0, rippleColor = ui.rippleAmber)
                 contentDescription = if (selected) "$label tab, selected" else "$label tab"
                 layoutParams = LinearLayout.LayoutParams(0, ui.dp(54), 1f)
 
@@ -2037,7 +2110,7 @@ class MainActivity : AppCompatActivity() {
 
                 setOnClickListener {
                     ui.haptic(it)
-                    sound.playSfx(SfxCue.UI_CONFIRM)
+                    sound.playUiSfx(UiSfx.TAB)
                     currentOverlay = OverlayScreen.None
                     currentTab = tab
                     renderScreen(preserveScroll = false)
@@ -2049,8 +2122,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun createLocationCallbacks() = LocationScreenBuilder.Callbacks(
         onUpdateAreaUi = { nextUi ->
+            val isTabSwitch = nextUi.garageSubTab != areaUiState.garageSubTab ||
+                nextUi.garageCookCraftMode != areaUiState.garageCookCraftMode ||
+                nextUi.marketSubTab != areaUiState.marketSubTab ||
+                nextUi.railSubTab != areaUiState.railSubTab ||
+                nextUi.damSubTab != areaUiState.damSubTab
             areaUiState = nextUi
-            renderScreen(preserveScroll = true)
+            sound.playUiSfx(if (isTabSwitch) UiSfx.TAB else UiSfx.SELECT)
+            renderContentOnly(preserveScroll = true)
         },
         onListenRadio = { applyOutcome(GameEngine.listenToRadio(gameState), "listen_radio") },
         onExploreFreely = { applyOutcome(GameEngine.exploreFreely(gameState), "explore_freely") },

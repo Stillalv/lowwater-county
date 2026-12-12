@@ -37,12 +37,20 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import com.lowwatercounty.game.R
 import com.lowwatercounty.game.media.PixelAssetStore
+import com.lowwatercounty.game.media.UiSfx
 import com.lowwatercounty.game.sim.ItemRarity
 
 class UiKit(
     private val context: Context,
-    private val assets: PixelAssetStore
+    private val assets: PixelAssetStore,
+    private val onPlayUiSfx: (UiSfx) -> Unit = {}
 ) {
+    private val displayDensity: Float = context.resources.displayMetrics.density
+    private val staminaIconBmp: Bitmap? by lazy { assets.getBitmap("runtime/ui/ic_stamina_24.png") }
+
+    fun playUiSfx(kind: UiSfx) {
+        onPlayUiSfx(kind)
+    }
     val riverInk = ContextCompat.getColor(context, R.color.lc_river_ink)
     val panelPine = ContextCompat.getColor(context, R.color.lc_panel_pine)
     val paper = ContextCompat.getColor(context, R.color.lc_paper)
@@ -90,8 +98,7 @@ class UiKit(
         ItemRarity.EPIC -> amber
     }
 
-    fun dp(value: Int): Int =
-        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), context.resources.displayMetrics).toInt()
+    fun dp(value: Int): Int = (value * displayDensity + 0.5f).toInt()
 
     fun screenWidthDp(): Float =
         context.resources.displayMetrics.widthPixels / context.resources.displayMetrics.density
@@ -179,6 +186,10 @@ class UiKit(
         }
         private val src = Rect()
         private val dst = Rect()
+        private val sx = IntArray(4)
+        private val sy = IntArray(4)
+        private val dx = IntArray(4)
+        private val dy = IntArray(4)
 
         override fun draw(canvas: Canvas) {
             val b = bounds
@@ -190,10 +201,10 @@ class UiKit(
             val borderX = dstBorderXPx.coerceAtMost(b.width() / 2)
             val borderY = dstBorderYPx.coerceAtMost(b.height() / 2)
 
-            val sx = intArrayOf(0, insX, sw - insX, sw)
-            val sy = intArrayOf(0, insY, sh - insY, sh)
-            val dx = intArrayOf(b.left, b.left + borderX, b.right - borderX, b.right)
-            val dy = intArrayOf(b.top, b.top + borderY, b.bottom - borderY, b.bottom)
+            sx[0] = 0; sx[1] = insX; sx[2] = sw - insX; sx[3] = sw
+            sy[0] = 0; sy[1] = insY; sy[2] = sh - insY; sy[3] = sh
+            dx[0] = b.left; dx[1] = b.left + borderX; dx[2] = b.right - borderX; dx[3] = b.right
+            dy[0] = b.top; dy[1] = b.top + borderY; dy[2] = b.bottom - borderY; dy[3] = b.bottom
 
             for (row in 0..2) {
                 for (col in 0..2) {
@@ -417,7 +428,7 @@ class UiKit(
      */
     fun withStaminaIcons(raw: String, iconSizeDp: Int = 13, tintColor: Int? = null): CharSequence {
         if (!raw.contains("⚡") && !raw.contains("[STAM]")) return raw
-        val bmp = assets.getBitmap("runtime/ui/ic_stamina_24.png") ?: return raw.replace("[STAM]", "⚡")
+        val bmp = staminaIconBmp ?: return raw.replace("[STAM]", "⚡")
         val normalized = raw.replace("[STAM]", "⚡")
         val ssb = SpannableStringBuilder(normalized)
         val px = dp(iconSizeDp).coerceAtLeast(1)
@@ -559,7 +570,7 @@ class UiKit(
         }
     }
 
-    private fun guardedClick(debounceMs: Long = 150L, onClick: () -> Unit): View.OnClickListener {
+    private fun guardedClick(debounceMs: Long = 80L, onClick: () -> Unit): View.OnClickListener {
         var lastClickMs = 0L
         return View.OnClickListener { v ->
             val now = SystemClock.elapsedRealtime()
@@ -824,6 +835,7 @@ class UiKit(
                 setOnClickListener {
                     if (!selected) {
                         haptic(it)
+                        playUiSfx(UiSfx.TAB)
                         onSelect(idx)
                     }
                 }
@@ -984,10 +996,12 @@ class UiKit(
         box.addView(titleText(title, amber, sizeSp = 18f))
         box.addView(bodyText(message, paper))
         box.addView(primaryButton(confirmLabel) {
+            playUiSfx(UiSfx.CONFIRM)
             dialog?.dismiss()
             onConfirm()
         })
         box.addView(secondaryButton(cancelLabel) {
+            playUiSfx(UiSfx.BACK)
             dialog?.dismiss()
         })
         scroll.addView(box)

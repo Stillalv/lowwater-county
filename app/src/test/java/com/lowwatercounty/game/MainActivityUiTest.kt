@@ -1055,4 +1055,106 @@ class MainActivityUiTest {
         layoutAtDp(activity, 360, 780)
         assertNotNull("Locked Gear should still display its materials checklist", findTextView(activity.testWindowRoot()) { it.contains("Slate 0/2") })
     }
+
+    @Test
+    fun settingsVolumeSlidersZeroTo100AndZeroBlinkInPlaceTogglesAndFastPackSlotSelection() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val prefs = UserPrefs(ctx)
+        prefs.musicEnabled = true
+        prefs.sfxEnabled = true
+        prefs.ambientEnabled = true
+        prefs.musicVolume = 80
+        prefs.sfxVolume = 85
+        prefs.ambientVolume = 75
+        prefs.reduceMotion = false
+        prefs.perfLoggingEnabled = false
+
+        // 1. Verify SoundController 0-100% volume scaling math
+        val sc = com.lowwatercounty.game.media.SoundController(ctx, prefs)
+        assertTrue(sc.effectiveMusicVolume(com.lowwatercounty.game.sim.BgmTrack.TITLE) > 0f)
+        assertTrue(sc.effectiveSfxVolume() > 0f)
+        assertTrue(sc.effectiveAmbientVolume() > 0f)
+        prefs.musicVolume = 0
+        prefs.sfxVolume = 0
+        prefs.ambientVolume = 0
+        sc.refreshCachedPrefs()
+        assertEquals(0f, sc.effectiveMusicVolume(com.lowwatercounty.game.sim.BgmTrack.TITLE), 0.0001f)
+        assertEquals(0f, sc.effectiveSfxVolume(), 0.0001f)
+        assertEquals(0f, sc.effectiveAmbientVolume(), 0.0001f)
+        prefs.musicVolume = 100
+        prefs.sfxVolume = 100
+        prefs.ambientVolume = 100
+        sc.refreshCachedPrefs()
+        assertTrue(sc.effectiveMusicVolume(com.lowwatercounty.game.sim.BgmTrack.VALLEY_DAY) > 0.4f)
+        assertTrue(sc.effectiveSfxVolume() > 0.8f)
+        sc.release()
+
+        // Reset clean defaults before launching activity
+        prefs.musicVolume = 80
+        prefs.sfxVolume = 85
+        prefs.ambientVolume = 75
+
+        val activity = launchWithLang(AppLang.EN)
+        findTextView(activity.testModalBackdrop()) { it.contains("Skip") }?.performClick()
+        activity.testApplyGameState(
+            GameState(
+                location = LocationId.GARAGE,
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard"),
+                pack = mapOf(ItemId.LUMBER to 3, ItemId.SCRAP to 2, ItemId.BERRIES to 2)
+            )
+        )
+        layoutAtDp(activity, 360, 780)
+
+        // 2. Open Settings -> verify 3 volume sliders (0-100%) exist & toggling switches NEVER blinks/rebuilds modal!
+        val settingsBtn = findByContentDesc(activity.testTopBar()) { it.startsWith("Settings") }!!
+        settingsBtn.performClick()
+        layoutAtDp(activity, 360, 780)
+
+        val modal = activity.testModalBackdrop()
+        assertEquals(View.VISIBLE, modal.visibility)
+        val initialModalCard = modal.getChildAt(0)
+        assertNotNull(initialModalCard)
+
+        val musicSlider = findByContentDesc(modal) { it == "Music volume slider" } as? android.widget.SeekBar
+        val sfxSlider = findByContentDesc(modal) { it == "SFX volume slider" } as? android.widget.SeekBar
+        val ambientSlider = findByContentDesc(modal) { it == "Ambient volume slider" } as? android.widget.SeekBar
+        assertNotNull("Expected 0-100 Music volume SeekBar", musicSlider)
+        assertNotNull("Expected 0-100 SFX volume SeekBar", sfxSlider)
+        assertNotNull("Expected 0-100 Ambient volume SeekBar", ambientSlider)
+        assertEquals(100, musicSlider!!.max)
+        assertEquals(100, sfxSlider!!.max)
+        assertEquals(100, ambientSlider!!.max)
+
+        // Toggle Reduce motion & Local perf logs -> MUST keep exact same modal card & switch instances (ZERO blink!)
+        val reduceSwitch = findByContentDesc(modal) { it == "Reduce motion" } as androidx.appcompat.widget.SwitchCompat
+        val perfSwitch = findByContentDesc(modal) { it == "Local perf logs (opt-in)" } as androidx.appcompat.widget.SwitchCompat
+        val exportBtnBefore = findTextView(modal) { it == "Export local performance log" }!!
+        assertEquals(View.GONE, exportBtnBefore.visibility)
+
+        reduceSwitch.performClick()
+        perfSwitch.performClick()
+
+        assertTrue("Reduce motion pref must persist", prefs.reduceMotion)
+        assertTrue("Perf log pref must persist", prefs.perfLoggingEnabled)
+        assertSame("Settings modal ScrollView MUST NOT be destroyed/recreated on toggle (zero blink!)", initialModalCard, modal.getChildAt(0))
+        assertSame("SwitchCompat instance MUST stay live in-place so animation never blinks", reduceSwitch, findByContentDesc(modal) { it == "Reduce motion" })
+        assertEquals("Export perf log button must appear in-place without modal rebuild", View.VISIBLE, exportBtnBefore.visibility)
+
+        // Close Settings cleanly
+        findTextView(modal) { it == "Close" }!!.performClick()
+        assertEquals(View.GONE, modal.visibility)
+
+        // 3. Open Pack tab -> tapping another item slot refreshes content in-place WITHOUT tearing down TopBar!
+        val packTab = findByContentDesc(activity.testBottomNav()) { it.startsWith("Pack") }!!
+        packTab.performClick()
+        layoutAtDp(activity, 360, 780)
+
+        val topBarChildBefore = activity.testTopBar().getChildAt(0)
+        val scrapSlot = findTextView(activity.testWindowRoot()) { it == "Scrap" }!!.parent.parent as View
+        scrapSlot.performClick()
+        layoutAtDp(activity, 360, 780)
+
+        assertSame("Tapping a Pack slot must use fast renderContentOnly without rebuilding TopBar!", topBarChildBefore, activity.testTopBar().getChildAt(0))
+        assertNotNull("Inspector should update to Rusty Scrap after slot tap", findTextView(activity.testWindowRoot()) { it.contains("Rusty Scrap") })
+    }
 }
