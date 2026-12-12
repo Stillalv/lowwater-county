@@ -264,6 +264,7 @@ private class MinigameCanvasView(
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = ui.fontDisplay
+        isFakeBoldText = true
     }
     private val srcRect = Rect()
     private val dstRect = RectF()

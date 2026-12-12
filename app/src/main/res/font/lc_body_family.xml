@@ -4,15 +4,15 @@
     <font
         android:fontStyle="normal"
         android:fontWeight="400"
-        android:font="@font/lc_body_regular"
+        android:font="@font/lc_font_jersey15"
         app:fontStyle="normal"
         app:fontWeight="400"
-        app:font="@font/lc_body_regular" />
+        app:font="@font/lc_font_jersey15" />
     <font
         android:fontStyle="normal"
         android:fontWeight="700"
-        android:font="@font/lc_body_bold"
+        android:font="@font/lc_font_jersey15"
         app:fontStyle="normal"
         app:fontWeight="700"
-        app:font="@font/lc_body_bold" />
+        app:font="@font/lc_font_jersey15" />
 </font-family>

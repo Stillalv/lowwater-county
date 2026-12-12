@@ -318,7 +318,7 @@ object TitleAndLoadingScreenBuilder {
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Toggle Music"
-                background = ui.pixelButtonDrawable(isPrimary = false, enabled = true)
+                background = ui.pixelIconButtonDrawable(highlight = false)
                 alpha = if (musicEnabled) 0.95f else 0.72f
                 layoutParams = LinearLayout.LayoutParams(btnPx, btnPx)
                 addView(ui.pixelIcon("runtime/ui/ic_music_24.png", 19).apply {
@@ -354,7 +354,7 @@ object TitleAndLoadingScreenBuilder {
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Toggle Language"
-                background = ui.pixelButtonDrawable(isPrimary = false, enabled = true)
+                background = ui.pixelIconButtonDrawable(highlight = false)
                 alpha = 0.95f
                 layoutParams = LinearLayout.LayoutParams(btnPx, btnPx).apply { marginEnd = ui.dp(6) }
                 addView(TextView(context).apply {
@@ -381,7 +381,7 @@ object TitleAndLoadingScreenBuilder {
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Title Check Update"
-                background = ui.pixelButtonDrawable(isPrimary = updateAvailable, enabled = true)
+                background = ui.pixelIconButtonDrawable(highlight = updateAvailable)
                 alpha = 0.95f
                 layoutParams = LinearLayout.LayoutParams(btnPx, btnPx).apply { marginEnd = ui.dp(6) }
                 addView(ui.pixelIcon("runtime/ui/ic_update_24.png", 19).apply {
@@ -412,7 +412,7 @@ object TitleAndLoadingScreenBuilder {
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Title Settings"
-                background = ui.pixelButtonDrawable(isPrimary = false, enabled = true)
+                background = ui.pixelIconButtonDrawable(highlight = false)
                 alpha = 0.95f
                 layoutParams = LinearLayout.LayoutParams(btnPx, btnPx)
                 addView(ui.pixelIcon("runtime/ui/ic_settings_24.png", 19).apply {
@@ -755,12 +755,13 @@ object TitleAndLoadingScreenBuilder {
             )
         }
 
-        // Subtle dimmed scenic background behind loading card
-        val bgBmp = assets.getBitmap("runtime/title/title_bg_360x640.png")
+        // Dedicated twilight misty road pixel-art Loading Screen backdrop (falls back gracefully to title bg)
+        val loadingBg = assets.getBitmap("runtime/title/loading_bg_360x640.png")
+        val bgBmp = loadingBg ?: assets.getBitmap("runtime/title/title_bg_360x640.png")
         if (bgBmp != null) {
             frame.addView(ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                alpha = 0.22f
+                alpha = if (loadingBg != null) 0.88f else 0.22f
                 setImageDrawable(BitmapDrawable(context.resources, bgBmp).apply {
                     setFilterBitmap(false)
                     setAntiAlias(false)
@@ -770,6 +771,16 @@ object TitleAndLoadingScreenBuilder {
                     FrameLayout.LayoutParams.MATCH_PARENT
                 )
             })
+            if (loadingBg != null) {
+                // Soft vignette veil so ornate center loading card pops crisply over twilight scenery
+                frame.addView(View(context).apply {
+                    setBackgroundColor(Color.parseColor("#660E1720"))
+                    layoutParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                })
+            }
         }
 
         val centerWrap = LinearLayout(context).apply {
@@ -785,8 +796,8 @@ object TitleAndLoadingScreenBuilder {
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = ui.pixelDialogFrameDrawable()
-            setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(16))
+            background = ui.pixelLoadingCardDrawable()
+            setPadding(ui.dp(22), ui.dp(22), ui.dp(22), ui.dp(20))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -833,14 +844,14 @@ object TitleAndLoadingScreenBuilder {
             ).apply { bottomMargin = ui.dp(12) }
         })
 
-        // Smooth pixel-art progress bar container
+        // Dedicated antique-brass & lantern-gold pixel-art loading progress bar
         val barHost = FrameLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = ui.dp(6) }
+            ).apply { bottomMargin = ui.dp(7) }
         }
-        barHost.addView(ui.progressBar(0.15f, ui.amber, heightDp = 10))
+        barHost.addView(ui.loadingProgressBar(0.15f))
         card.addView(barHost)
 
         val statusView = TextView(context).apply {
@@ -848,6 +859,7 @@ object TitleAndLoadingScreenBuilder {
             gravity = Gravity.CENTER
             setTextColor(ui.paper)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            ui.applyFont(this, bold = false)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -864,6 +876,7 @@ object TitleAndLoadingScreenBuilder {
                 text = tip
                 setTextColor(ui.paper)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                ui.applyFont(this, bold = false)
                 setLineSpacing(ui.dp(2).toFloat(), 1.05f)
             })
         })
@@ -875,7 +888,7 @@ object TitleAndLoadingScreenBuilder {
             root = frame,
             updateProgress = { pct, label ->
                 barHost.removeAllViews()
-                barHost.addView(ui.progressBar(pct.coerceIn(0, 100) / 100f, ui.amber, heightDp = 10))
+                barHost.addView(ui.loadingProgressBar(pct.coerceIn(0, 100) / 100f))
                 statusView.text = label
             }
         )

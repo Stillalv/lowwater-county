@@ -2295,11 +2295,12 @@ object GameEngine {
             )
         }
         if (GameRules.hasBlueprintLearned(state, targetTool)) {
+            val dupPrice = bpItem.sellPrice ?: 15
             return fail(
                 state,
                 L10n.t(
-                    "Blueprint already learned! ${targetTool.displayName} is already unlocked at your Workbench — you can sell the extra scroll at Bell's Market ($10).",
-                    "Blueprint sudah dipelajari sebelumnya! ${L10n.itemName(targetTool)} sudah terbuka di Meja Kerja — kamu bisa jual duplikatnya di Bell's Market ($10)."
+                    "Blueprint already learned! ${targetTool.displayName} is already unlocked at your Workbench — you can sell the extra scroll at Bell's Market ($$dupPrice).",
+                    "Blueprint sudah dipelajari sebelumnya! ${L10n.itemName(targetTool)} sudah terbuka di Meja Kerja — kamu bisa jual duplikatnya di Bell's Market ($$dupPrice)."
                 )
             )
         }

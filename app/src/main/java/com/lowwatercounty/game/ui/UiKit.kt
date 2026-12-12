@@ -61,26 +61,25 @@ class UiKit(
     val rippleAmber = Color.parseColor("#44FFCA58")
     val rippleLight = Color.parseColor("#33F1F5F6")
 
-    // Hybrid Pixel-RPG typography:
-    // - Rubik (Regular + Bold) for crisp, cozy, effortless readability on body, buttons, HUD & tables
-    // - Pixelify Sans (Bold) for iconic 16-bit pixel-art display headers & big RPG titles (14.5sp+)
+    // Unified Pixel-RPG typography:
+    // Jersey 15 across every header, HUD counter, button, table & dialog.
+    // Because Jersey 15 is slightly condensed with a smaller optical x-height than sans-serif,
+    // applyFont applies a 1.15x optical bump (keeping line width ~1.01x identical while crisp & readable)
+    // and enables fakeBold on bold/display roles for clear visual hierarchy.
     val fontRegular: Typeface = runCatching {
-        ResourcesCompat.getFont(context, R.font.lc_body_regular)
+        ResourcesCompat.getFont(context, R.font.lc_font_jersey15)
     }.getOrNull() ?: Typeface.DEFAULT
 
-    val fontBold: Typeface = runCatching {
-        ResourcesCompat.getFont(context, R.font.lc_body_bold)
-    }.getOrNull() ?: Typeface.DEFAULT_BOLD
+    val fontBold: Typeface = fontRegular
 
-    val fontDisplay: Typeface = runCatching {
-        ResourcesCompat.getFont(context, R.font.lc_pixel_bold)
-    }.getOrNull() ?: fontBold
+    val fontDisplay: Typeface = fontRegular
 
     fun applyFont(tv: TextView, bold: Boolean = false, display: Boolean = false) {
-        tv.typeface = when {
-            display -> fontDisplay
-            bold -> fontBold
-            else -> fontRegular
+        tv.typeface = fontRegular
+        tv.paint.isFakeBoldText = bold || display
+        if (tv.getTag(R.id.lc_tag_font_scaled) == null) {
+            tv.setTag(R.id.lc_tag_font_scaled, true)
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, tv.textSize * JERSEY_OPTICAL_SCALE)
         }
     }
 
@@ -132,16 +131,47 @@ class UiKit(
         return RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask)
     }
 
+    enum class PillStyle(val assetPath: String) {
+        DARK("runtime/ui/ui_pill_dark_32x24.png"),
+        AMBER("runtime/ui/ui_pill_amber_32x24.png"),
+        GREEN("runtime/ui/ui_pill_green_32x24.png"),
+        BLUE("runtime/ui/ui_pill_blue_32x24.png"),
+        ALERT("runtime/ui/ui_pill_alert_32x24.png")
+    }
+
+    fun rarityPillStyle(rarity: ItemRarity): PillStyle = when (rarity) {
+        ItemRarity.COMMON -> PillStyle.DARK
+        ItemRarity.UNCOMMON -> PillStyle.GREEN
+        ItemRarity.RARE -> PillStyle.BLUE
+        ItemRarity.EPIC -> PillStyle.AMBER
+    }
+
+    fun rarityEmblemAsset(rarity: ItemRarity): String = when (rarity) {
+        ItemRarity.COMMON -> "runtime/ui/ic_rarity_common_16.png"
+        ItemRarity.UNCOMMON -> "runtime/ui/ic_rarity_uncommon_16.png"
+        ItemRarity.RARE -> "runtime/ui/ic_rarity_rare_16.png"
+        ItemRarity.EPIC -> "runtime/ui/ic_rarity_epic_16.png"
+    }
+
     /**
-     * Crisp nearest-neighbor 9-slice pixel-art drawable per BACA_SAYA.txt:
-     * 8px inset for ui_frame_panel_48 / ui_frame_dialog_48 / ui_slot_{empty,filled,selected}_48,
-     * 14px inset for ui_slot_quest_48 so the quest ribbon stays razor-sharp.
+     * Crisp nearest-neighbor 9-slice pixel-art drawable supporting both symmetrical and asymmetric X/Y insets
+     * (per BACA_SAYA.txt and Lowwater_UI_26/insets_ltrb_px.json).
      */
     class NineSlicePixelDrawable(
         private val bitmap: Bitmap,
-        private val insetSrcPx: Int,
-        private val dstBorderPx: Int
+        private val insetXSrcPx: Int,
+        private val insetYSrcPx: Int,
+        private val dstBorderXPx: Int,
+        private val dstBorderYPx: Int
     ) : Drawable() {
+        constructor(bitmap: Bitmap, insetSrcPx: Int, dstBorderPx: Int) : this(
+            bitmap = bitmap,
+            insetXSrcPx = insetSrcPx,
+            insetYSrcPx = insetSrcPx,
+            dstBorderXPx = dstBorderPx,
+            dstBorderYPx = dstBorderPx
+        )
+
         private val paint = Paint().apply {
             isFilterBitmap = false
             isAntiAlias = false
@@ -155,13 +185,15 @@ class UiKit(
             if (b.width() <= 0 || b.height() <= 0) return
             val sw = bitmap.width
             val sh = bitmap.height
-            val ins = insetSrcPx.coerceIn(1, minOf(sw, sh) / 2 - 1)
-            val border = dstBorderPx.coerceAtMost(minOf(b.width(), b.height()) / 2)
+            val insX = insetXSrcPx.coerceIn(1, (sw / 2 - 1).coerceAtLeast(1))
+            val insY = insetYSrcPx.coerceIn(1, (sh / 2 - 1).coerceAtLeast(1))
+            val borderX = dstBorderXPx.coerceAtMost(b.width() / 2)
+            val borderY = dstBorderYPx.coerceAtMost(b.height() / 2)
 
-            val sx = intArrayOf(0, ins, sw - ins, sw)
-            val sy = intArrayOf(0, ins, sh - ins, sh)
-            val dx = intArrayOf(b.left, b.left + border, b.right - border, b.right)
-            val dy = intArrayOf(b.top, b.top + border, b.bottom - border, b.bottom)
+            val sx = intArrayOf(0, insX, sw - insX, sw)
+            val sy = intArrayOf(0, insY, sh - insY, sh)
+            val dx = intArrayOf(b.left, b.left + borderX, b.right - borderX, b.right)
+            val dy = intArrayOf(b.top, b.top + borderY, b.bottom - borderY, b.bottom)
 
             for (row in 0..2) {
                 for (col in 0..2) {
@@ -179,10 +211,26 @@ class UiKit(
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
-    fun pixelFrameDrawable(assetPath: String, insetSrcPx: Int = 8, borderDp: Int = 8, fallbackFill: Int = panelPine, fallbackStroke: Int = borderDim): Drawable {
+    fun pixelFrameDrawable(
+        assetPath: String,
+        insetSrcPx: Int = 8,
+        borderDp: Int = 8,
+        fallbackFill: Int = panelPine,
+        fallbackStroke: Int = borderDim
+    ): Drawable = pixelNineSlice(assetPath, insetSrcPx, insetSrcPx, borderDp, borderDp, fallbackFill, fallbackStroke)
+
+    fun pixelNineSlice(
+        assetPath: String,
+        insetXSrcPx: Int,
+        insetYSrcPx: Int,
+        borderXDp: Int,
+        borderYDp: Int,
+        fallbackFill: Int = panelPine,
+        fallbackStroke: Int = borderDim
+    ): Drawable {
         val bmp = assets.getBitmap(assetPath)
         return if (bmp != null) {
-            NineSlicePixelDrawable(bmp, insetSrcPx, dp(borderDp))
+            NineSlicePixelDrawable(bmp, insetXSrcPx, insetYSrcPx, dp(borderXDp), dp(borderYDp))
         } else {
             roundedBox(fallbackFill, fallbackStroke, radiusDp = 6, strokeWidthDp = 1)
         }
@@ -193,6 +241,70 @@ class UiKit(
 
     fun pixelHudFrameDrawable(): Drawable =
         pixelFrameDrawable("runtime/ui/ui_hud_frame_48.png", insetSrcPx = 8, borderDp = 6, fallbackFill = panelPine, fallbackStroke = borderDim)
+
+    fun pixelNavBarDrawable(): Drawable =
+        pixelFrameDrawable("runtime/ui/ui_nav_bar_bg_48x56.png", insetSrcPx = 6, borderDp = 6, fallbackFill = panelPine, fallbackStroke = borderDim)
+
+    fun pixelToastDrawable(isWarning: Boolean, withRipple: Boolean = false): Drawable {
+        val content = if (isWarning) {
+            pixelFrameDrawable("runtime/ui/ui_toast_warn_48.png", insetSrcPx = 8, borderDp = 8, fallbackFill = Color.parseColor("#2A2024"), fallbackStroke = alert)
+        } else {
+            pixelFrameDrawable("runtime/ui/ui_toast_frame_48.png", insetSrcPx = 8, borderDp = 8, fallbackFill = Color.parseColor("#1B2A37"), fallbackStroke = moss)
+        }
+        if (!withRipple) return content
+        val mask = roundedBox(Color.WHITE, null, radiusDp = 4, strokeWidthDp = 0)
+        return RippleDrawable(ColorStateList.valueOf(rippleAmber), content, mask)
+    }
+
+    fun pixelSubCardDrawable(selected: Boolean = false, withRipple: Boolean = false): Drawable {
+        val content = if (selected) {
+            pixelFrameDrawable("runtime/ui/ui_subcard_selected_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = Color.parseColor("#243746"), fallbackStroke = amber)
+        } else {
+            pixelFrameDrawable("runtime/ui/ui_subcard_dark_48.png", insetSrcPx = 8, borderDp = 7, fallbackFill = cardDark, fallbackStroke = borderDim)
+        }
+        if (!withRipple) return content
+        val mask = roundedBox(Color.WHITE, null, radiusDp = 4, strokeWidthDp = 0)
+        return RippleDrawable(ColorStateList.valueOf(rippleAmber), content, mask)
+    }
+
+    fun pixelPillDrawable(style: PillStyle, withRipple: Boolean = false): Drawable {
+        val (fbFill, fbStroke) = when (style) {
+            PillStyle.DARK -> deepSlot to borderDim
+            PillStyle.AMBER -> amber to amber
+            PillStyle.GREEN -> Color.parseColor("#325442") to recovery
+            PillStyle.BLUE -> Color.parseColor("#1E3852") to rarityRareBlue
+            PillStyle.ALERT -> Color.parseColor("#6A2828") to alert
+        }
+        val content = pixelFrameDrawable(style.assetPath, insetSrcPx = 6, borderDp = 6, fallbackFill = fbFill, fallbackStroke = fbStroke)
+        if (!withRipple) return content
+        val mask = roundedBox(Color.WHITE, null, radiusDp = 6, strokeWidthDp = 0)
+        val rippleCol = if (style == PillStyle.AMBER) Color.parseColor("#3317232F") else rippleAmber
+        return RippleDrawable(ColorStateList.valueOf(rippleCol), content, mask)
+    }
+
+    fun pixelIconButtonDrawable(highlight: Boolean): Drawable {
+        val path = if (highlight) "runtime/ui/ui_icon_btn_amber_36.png" else "runtime/ui/ui_icon_btn_36.png"
+        val bmp = assets.getBitmap(path)
+        val content: Drawable = if (bmp != null) {
+            BitmapDrawable(context.resources, bmp).apply {
+                setFilterBitmap(false)
+                setAntiAlias(false)
+            }
+        } else {
+            roundedBox(cardDark, if (highlight) amber else borderDim, radiusDp = 7, strokeWidthDp = 1)
+        }
+        val mask = roundedBox(Color.WHITE, null, radiusDp = 4, strokeWidthDp = 0)
+        return RippleDrawable(ColorStateList.valueOf(rippleAmber), content, mask)
+    }
+
+    fun pixelTabTrackDrawable(): Drawable =
+        pixelFrameDrawable("runtime/ui/ui_tab_track_48x32.png", insetSrcPx = 6, borderDp = 6, fallbackFill = deepSlot, fallbackStroke = borderDim)
+
+    fun pixelTabActiveDrawable(): Drawable =
+        pixelFrameDrawable("runtime/ui/ui_tab_active_48x32.png", insetSrcPx = 6, borderDp = 6, fallbackFill = amber, fallbackStroke = amber)
+
+    fun pixelLoadingCardDrawable(): Drawable =
+        pixelFrameDrawable("runtime/title/loading_card_frame_96x96.png", insetSrcPx = 16, borderDp = 16, fallbackFill = panelPine, fallbackStroke = amber)
 
     fun pixelButtonDrawable(isPrimary: Boolean, enabled: Boolean): Drawable {
         val content = when {
@@ -238,7 +350,7 @@ class UiKit(
         bottomMarginDp: Int = 6
     ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        background = roundedBox(fillColor, strokeColor, radiusDp = 6, strokeWidthDp = 1)
+        background = pixelSubCardDrawable(selected = strokeColor == amber, withRipple = false)
         setPadding(dp(paddingH), dp(paddingV), dp(paddingH), dp(paddingV))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -350,25 +462,95 @@ class UiKit(
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            background = roundedBox(bgColor, strokeColor, radiusDp = 10, strokeWidthDp = 1)
+            val style = when {
+                bgColor == alert || strokeColor == alert -> PillStyle.ALERT
+                bgColor == amber -> PillStyle.AMBER
+                bgColor == recovery || strokeColor == recovery || strokeColor == moss -> PillStyle.GREEN
+                strokeColor == rarityRareBlue -> PillStyle.BLUE
+                else -> PillStyle.DARK
+            }
+            background = pixelPillDrawable(style, withRipple = false)
             setPadding(dp(8), dp(3), dp(8), dp(3))
         }
 
-    fun progressBar(ratio: Float, fillColor: Int, trackColor: Int = deepSlot, heightDp: Int = 6): View {
+    fun progressBar(ratio: Float, fillColor: Int, trackColor: Int = deepSlot, heightDp: Int = 8): View {
         val clamped = ratio.coerceIn(0f, 1f)
+        val barH = heightDp.coerceAtLeast(7)
+        val fillAsset = when (fillColor) {
+            alert -> "runtime/ui/ui_bar_fill_red_32x12.png"
+            amber -> "runtime/ui/ui_bar_fill_amber_32x12.png"
+            else -> "runtime/ui/ui_bar_fill_green_32x12.png"
+        }
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = roundedBox(trackColor, borderDim, radiusDp = heightDp, strokeWidthDp = 1)
+            gravity = Gravity.CENTER_VERTICAL
+            background = pixelNineSlice(
+                assetPath = "runtime/ui/ui_bar_track_48x16.png",
+                insetXSrcPx = 5,
+                insetYSrcPx = 4,
+                borderXDp = 5,
+                borderYDp = 3,
+                fallbackFill = trackColor,
+                fallbackStroke = borderDim
+            )
+            setPadding(dp(2), dp(1), dp(2), dp(1))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(heightDp)
+                dp(barH)
             )
             if (clamped > 0f) {
                 addView(View(context).apply {
-                    background = roundedBox(fillColor, null, radiusDp = heightDp, strokeWidthDp = 0)
+                    background = pixelNineSlice(
+                        assetPath = fillAsset,
+                        insetXSrcPx = 4,
+                        insetYSrcPx = 4,
+                        borderXDp = 3,
+                        borderYDp = 2,
+                        fallbackFill = fillColor,
+                        fallbackStroke = fillColor
+                    )
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, clamped)
                 })
             }
+            if (clamped < 1f) {
+                addView(View(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f - clamped)
+                })
+            }
+        }
+    }
+
+    fun loadingProgressBar(ratio: Float): View {
+        val clamped = ratio.coerceIn(0.06f, 1f)
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = pixelNineSlice(
+                assetPath = "runtime/title/loading_bar_track_160x20.png",
+                insetXSrcPx = 8,
+                insetYSrcPx = 8,
+                borderXDp = 8,
+                borderYDp = 6,
+                fallbackFill = deepSlot,
+                fallbackStroke = amber
+            )
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(20)
+            )
+            addView(View(context).apply {
+                background = pixelNineSlice(
+                    assetPath = "runtime/title/loading_bar_fill_160x14.png",
+                    insetXSrcPx = 6,
+                    insetYSrcPx = 6,
+                    borderXDp = 6,
+                    borderYDp = 4,
+                    fallbackFill = amber,
+                    fallbackStroke = amber
+                )
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, clamped)
+            })
             if (clamped < 1f) {
                 addView(View(context).apply {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f - clamped)
@@ -611,8 +793,8 @@ class UiKit(
     ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        background = roundedBox(deepSlot, borderDim, radiusDp = 8, strokeWidthDp = 1)
-        setPadding(dp(3), dp(3), dp(3), dp(3))
+        background = pixelTabTrackDrawable()
+        setPadding(dp(4), dp(4), dp(4), dp(4))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -632,9 +814,9 @@ class UiKit(
                 minHeight = dp(36)
                 setPadding(dp(4), dp(6), dp(4), dp(6))
                 background = if (selected) {
-                    roundedBox(amber, null, radiusDp = 6, strokeWidthDp = 0)
+                    pixelTabActiveDrawable()
                 } else {
-                    rippleBox(Color.TRANSPARENT, null, radiusDp = 6, strokeWidthDp = 0, rippleColor = rippleAmber)
+                    rippleBox(Color.TRANSPARENT, null, radiusDp = 4, strokeWidthDp = 0, rippleColor = rippleAmber)
                 }
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     if (idx > 0) marginStart = dp(3)
@@ -825,5 +1007,9 @@ class UiKit(
         background = roundedBox(deepSlot, strokeColor, radiusDp = 8, strokeWidthDp = 1)
         setPadding(dp(2), dp(2), dp(2), dp(2))
         addView(child)
+    }
+
+    companion object {
+        private const val JERSEY_OPTICAL_SCALE = 1.15f
     }
 }

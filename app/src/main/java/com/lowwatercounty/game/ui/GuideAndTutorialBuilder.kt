@@ -245,12 +245,11 @@ object GuideAndTutorialBuilder {
                             ui.applyFont(this, bold = true)
                             maxLines = 1
                             minHeight = ui.dp(30)
-                            background = if (active) {
-                                ui.roundedBox(ui.amber, ui.amber, radiusDp = 6, strokeWidthDp = 1)
-                            } else {
-                                ui.rippleBox(ui.cardDark, ui.borderDim, radiusDp = 6, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
-                            }
-                            setPadding(ui.dp(9), ui.dp(4), ui.dp(9), ui.dp(4))
+                            background = ui.pixelPillDrawable(
+                                if (active) UiKit.PillStyle.AMBER else UiKit.PillStyle.DARK,
+                                withRipple = true
+                            )
+                            setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4))
                             layoutParams = LinearLayout.LayoutParams(
                                 LinearLayout.LayoutParams.WRAP_CONTENT,
                                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -302,6 +301,9 @@ object GuideAndTutorialBuilder {
                                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                                             marginEnd = ui.dp(4)
                                         }
+                                    })
+                                    addView(ui.pixelIcon(ui.rarityEmblemAsset(item.rarity), 12).apply {
+                                        (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(3)
                                     })
                                     addView(TextView(context).apply {
                                         text = L10n.rarityLabel(item.rarity)

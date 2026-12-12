@@ -931,10 +931,128 @@ class MainActivityUiTest {
         assertNotNull("Expected Yellow Perch in Old Dam Drop Rate Guide", findTextView(modal) { it == "Yellow Perch" })
         assertNotNull("Expected $11 sell price in Old Dam Drop Rate Guide", findTextView(modal) { it == "$11" })
 
-        // 6. Verify Hybrid Typography resources (Rubik Regular + Rubik Bold + Pixelify Sans Bold) all exist cleanly!
+        // 6. Verify Unified Pixel-RPG Typography resource (Jersey 15 + lc_body_family) exists cleanly!
         val res = activity.resources
-        assertTrue(res.getResourceEntryName(R.font.lc_body_regular) == "lc_body_regular")
-        assertTrue(res.getResourceEntryName(R.font.lc_body_bold) == "lc_body_bold")
-        assertTrue(res.getResourceEntryName(R.font.lc_pixel_bold) == "lc_pixel_bold")
+        assertTrue(res.getResourceEntryName(R.font.lc_font_jersey15) == "lc_font_jersey15")
+        assertTrue(res.getResourceEntryName(R.font.lc_body_family) == "lc_body_family")
+    }
+
+    @Test
+    fun v2100UiAssetsDecodeAndRpgCookCraftAllowsRepeatGearCrafting() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val store = com.lowwatercounty.game.media.PixelAssetStore(ctx)
+
+        // 1. Verify all 26 Lowwater_UI_26 pixel-art UI & Loading Screen assets decode with exact pixel dimensions
+        val expectedAssets = mapOf(
+            "runtime/ui/ui_pill_dark_32x24.png" to (32 to 24),
+            "runtime/ui/ui_pill_amber_32x24.png" to (32 to 24),
+            "runtime/ui/ui_pill_green_32x24.png" to (32 to 24),
+            "runtime/ui/ui_pill_blue_32x24.png" to (32 to 24),
+            "runtime/ui/ui_pill_alert_32x24.png" to (32 to 24),
+            "runtime/ui/ui_subcard_dark_48.png" to (48 to 48),
+            "runtime/ui/ui_subcard_selected_48.png" to (48 to 48),
+            "runtime/ui/ui_tab_track_48x32.png" to (48 to 32),
+            "runtime/ui/ui_tab_active_48x32.png" to (48 to 32),
+            "runtime/ui/ui_icon_btn_36.png" to (36 to 36),
+            "runtime/ui/ui_icon_btn_amber_36.png" to (36 to 36),
+            "runtime/ui/ui_bar_track_48x16.png" to (48 to 16),
+            "runtime/ui/ui_bar_fill_green_32x12.png" to (32 to 12),
+            "runtime/ui/ui_bar_fill_amber_32x12.png" to (32 to 12),
+            "runtime/ui/ui_bar_fill_red_32x12.png" to (32 to 12),
+            "runtime/ui/ui_toast_frame_48.png" to (48 to 48),
+            "runtime/ui/ui_toast_warn_48.png" to (48 to 48),
+            "runtime/ui/ui_nav_bar_bg_48x56.png" to (48 to 56),
+            "runtime/ui/ic_rarity_common_16.png" to (16 to 16),
+            "runtime/ui/ic_rarity_uncommon_16.png" to (16 to 16),
+            "runtime/ui/ic_rarity_rare_16.png" to (16 to 16),
+            "runtime/ui/ic_rarity_epic_16.png" to (16 to 16),
+            "runtime/title/loading_card_frame_96x96.png" to (96 to 96),
+            "runtime/title/loading_bar_track_160x20.png" to (160 to 20),
+            "runtime/title/loading_bar_fill_160x14.png" to (160 to 14),
+            "runtime/title/loading_bg_360x640.png" to (360 to 640)
+        )
+        assertEquals(26, expectedAssets.size)
+        for ((path, dims) in expectedAssets) {
+            val bmp = store.getBitmap(path)
+            assertNotNull("Missing or undecodable UI asset: $path", bmp)
+            assertEquals("Wrong width for $path", dims.first, bmp!!.width)
+            assertEquals("Wrong height for $path", dims.second, bmp.height)
+        }
+
+        // 2. Launch at Mercer Garage with Camp Stove + Workbench, ALREADY owning 1 Fishing Rod + learned Blueprint + mats for 2 more!
+        val activity = launchWithLang(AppLang.EN)
+        findTextView(activity.testModalBackdrop()) { it.contains("Skip") }?.performClick()
+
+        activity.testApplyGameState(
+            GameState(
+                location = LocationId.GARAGE,
+                cash = 40,
+                facilities = setOf(FacilityId.WORKBENCH, FacilityId.CAMP_STOVE),
+                unlockedBlueprints = setOf(ItemId.FISHING_ROD),
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard"),
+                pack = mapOf(ItemId.FISHING_ROD to 1),
+                stash = mapOf(
+                    ItemId.LUMBER to 8,
+                    ItemId.SCRAP to 8,
+                    ItemId.FISH to 2
+                )
+            )
+        )
+        layoutAtDp(activity, 360, 780)
+
+        // Open Cook/Craft tab
+        val cookCraftTab = findTextView(activity.testWindowRoot()) { it == "Cook/Craft" }
+        assertNotNull("Expected Cook/Craft tab at Mercer Garage", cookCraftTab)
+        cookCraftTab!!.performClick()
+        layoutAtDp(activity, 360, 780)
+
+        // 3. Cook station: Camp Stew is missing Tomato/Berries but STILL selectable & displays live ingredient counts!
+        assertNotNull(findTextView(activity.testWindowRoot()) { it.contains("Tomato 0/1") })
+        val cookBtnMissing = findByContentDesc(activity.testWindowRoot()) { it == "Confirm Cook Recipe" }
+        assertNotNull(cookBtnMissing)
+        assertFalse("Cook button should be disabled when ingredients are missing", cookBtnMissing!!.isEnabled)
+
+        // Select Smoked Catfish (have Fish 2/1 & Planks 8/1) -> Cook button becomes enabled!
+        val smokedSelector = findByContentDesc(activity.testWindowRoot()) { it == "Select cook recipe Smoked Catfish" }
+        assertNotNull("Expected selectable Smoked Catfish recipe card", smokedSelector)
+        smokedSelector!!.performClick()
+        layoutAtDp(activity, 360, 780)
+        val cookBtnReady = findByContentDesc(activity.testWindowRoot()) { it == "Confirm Cook Recipe" }
+        assertNotNull(cookBtnReady)
+        assertTrue("Cook button should be enabled when ingredients are sufficient", cookBtnReady!!.isEnabled)
+
+        // 4. Switch to Craft Gear -> already owning 1 Fishing Rod MUST NOT lock crafting a 2nd & 3rd!
+        val gearModeTab = findTextView(activity.testWindowRoot()) { it.startsWith("Craft Gear") }
+        assertNotNull("Expected Craft Gear sub-tab", gearModeTab)
+        gearModeTab!!.performClick()
+        layoutAtDp(activity, 360, 780)
+
+        assertNotNull("Owned badge should show Owned: 1", findTextView(activity.testWindowRoot()) { it == "Owned: 1" })
+        val craftBtn1 = findByContentDesc(activity.testWindowRoot()) { it == "Confirm Craft Gear" }
+        assertNotNull(craftBtn1)
+        assertTrue("Learned Gear with materials MUST stay craftable even when already owned!", craftBtn1!!.isEnabled)
+
+        // Craft a 2nd Fishing Rod!
+        craftBtn1.performClick()
+        layoutAtDp(activity, 360, 780)
+        assertEquals(2, com.lowwatercounty.game.sim.GameRules.totalOwnedStock(activity.testGameState(), ItemId.FISHING_ROD))
+        assertNotNull("Owned badge should update to Owned: 2", findTextView(activity.testWindowRoot()) { it == "Owned: 2" })
+
+        // Craft a 3rd Fishing Rod right away (wait >150ms debounce via SystemClock advance)!
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(250L, TimeUnit.MILLISECONDS)
+        val craftBtn2 = findByContentDesc(activity.testWindowRoot()) { it == "Confirm Craft Gear" }
+        assertNotNull(craftBtn2)
+        assertTrue("Craft button MUST remain enabled for a 3rd craft!", craftBtn2!!.isEnabled)
+        craftBtn2.performClick()
+        layoutAtDp(activity, 320, 640)
+        assertEquals(3, com.lowwatercounty.game.sim.GameRules.totalOwnedStock(activity.testGameState(), ItemId.FISHING_ROD))
+        assertNotNull("Owned badge should update to Owned: 3", findTextView(activity.testWindowRoot()) { it == "Owned: 3" })
+
+        // Selecting a locked recipe (Forged Hatchet) still displays its live materials & Blueprint source hint!
+        val hatchetSelector = findByContentDesc(activity.testWindowRoot()) { it == "Select craft recipe Forged Hatchet" }
+        assertNotNull(hatchetSelector)
+        hatchetSelector!!.performClick()
+        layoutAtDp(activity, 360, 780)
+        assertNotNull("Locked Gear should still display its materials checklist", findTextView(activity.testWindowRoot()) { it.contains("Slate 0/2") })
     }
 }

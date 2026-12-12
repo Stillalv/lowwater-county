@@ -32,6 +32,8 @@ object LocationScreenBuilder {
     data class AreaUiState(
         val garageSubTab: Int = 0, // 0 = Home & Garden, 1 = Cook & Craft, 2 = Build
         val garageCookCraftMode: Int = 0, // 0 = Cook, 1 = Craft Gear
+        val selectedCookRecipe: CookRecipeId = CookRecipeId.CAMP_STEW,
+        val selectedCraftRecipe: CraftToolRecipe = CraftToolRecipe.FISHING_ROD,
         val selectedBuildFacility: FacilityId = FacilityId.GARDEN_BED,
         val marketSubTab: Int = 0, // 0 = Buy & Aid, 1 = Sell, 2 = Jobs & Bridge
         val selectedSellItem: ItemId? = null,
@@ -132,6 +134,7 @@ object LocationScreenBuilder {
                     text = L10n.t("Nobody here right now", "Tidak ada warga di sini")
                     setTextColor(ui.recovery)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    ui.applyFont(this, bold = false)
                     setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(8))
                 })
             } else {
@@ -153,13 +156,8 @@ object LocationScreenBuilder {
                         isFocusable = true
                         contentDescription = "Talk to ${npc.displayName}"
                         minimumHeight = ui.dp(42)
-                        background = ui.rippleBox(
-                            ui.cardDark,
-                            if (hasAlert) ui.amber else ui.moss,
-                            radiusDp = 6,
-                            strokeWidthDp = if (hasAlert) 2 else 1
-                        )
-                        setPadding(ui.dp(5), ui.dp(4), ui.dp(8), ui.dp(4))
+                        background = ui.pixelSubCardDrawable(selected = hasAlert, withRipple = true)
+                        setPadding(ui.dp(6), ui.dp(4), ui.dp(8), ui.dp(4))
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.WRAP_CONTENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -459,54 +457,368 @@ object LocationScreenBuilder {
             }
 
             1 -> {
-                // Cook & Craft Gear Sub-tab
+                // Standard RPG Cook & Craft Station:
+                // - All recipes remain tappable to inspect live ingredient checklists
+                // - Blueprints unlock Gear permanently (1x learn -> craft repeatedly forever as long as materials exist!)
+                val hasStove = FacilityId.CAMP_STOVE in state.facilities
+                val hasBench = FacilityId.WORKBENCH in state.facilities
                 root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
                     addView(
                         ui.segmentedTabs(
                             labels = listOf(
                                 L10n.t("Cook & Meds", "Masak & Obat"),
-                                L10n.t("Craft Gear (${GameRules.ownedToolCount(state)}/5)", "Alat (${GameRules.ownedToolCount(state)}/5)")
+                                L10n.t(
+                                    "Craft Gear (${state.unlockedBlueprints.size}/${CraftToolRecipe.entries.size})",
+                                    "Craft Alat (${state.unlockedBlueprints.size}/${CraftToolRecipe.entries.size})"
+                                )
                             ),
                             selectedIndex = areaUi.garageCookCraftMode.coerceIn(0, 1)
                         ) { m -> cb.onUpdateAreaUi(areaUi.copy(garageCookCraftMode = m)) }
                     )
 
                     if (areaUi.garageCookCraftMode == 0) {
-                        val hasStove = FacilityId.CAMP_STOVE in state.facilities
-                        if (!hasStove) {
-                            addView(ui.smallText(L10n.t("Build Camp Stove (Build tab) to cook Catfish Stew & Smoked Catfish!", "Bangun Kompor Kayu (tab Bangun) untuk masak Sup Lele & Lele Asap!"), ui.amber))
+                        val selected = areaUi.selectedCookRecipe
+                        // 1. Always-clickable 3-recipe selector row
+                        val selectorTiles = CookRecipeId.entries.map { r ->
+                            val isSel = r == selected
+                            val stationOk = (!r.requiresStove || hasStove) && (r.requiresStove || hasStove || hasBench)
+                            val matsOk = r.ingredients.all { (item, qty) -> GameRules.totalOwnedStock(state, item) >= qty }
+                            val ready = stationOk && matsOk
+                            LinearLayout(context).apply {
+                                orientation = LinearLayout.VERTICAL
+                                gravity = Gravity.CENTER
+                                isClickable = true
+                                isFocusable = true
+                                minimumHeight = ui.dp(56)
+                                contentDescription = "Select cook recipe ${r.outputItem.displayName}"
+                                background = ui.pixelSubCardDrawable(selected = isSel, withRipple = true)
+                                setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(5))
+                                addView(ui.pixelIcon(r.outputItem.iconAsset, 24).apply {
+                                    (layoutParams as LinearLayout.LayoutParams).bottomMargin = ui.dp(2)
+                                })
+                                addView(TextView(context).apply {
+                                    text = "${r.outputQty}× ${L10n.itemShortTag(r.outputItem)}"
+                                    gravity = Gravity.CENTER
+                                    setTextColor(if (isSel) ui.amber else ui.paper)
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                                    ui.applyFont(this, bold = true)
+                                    maxLines = 1
+                                    ellipsize = TextUtils.TruncateAt.END
+                                })
+                                addView(TextView(context).apply {
+                                    text = when {
+                                        ready -> L10n.t("✓ Ready", "✓ Siap")
+                                        !stationOk -> L10n.t("Stove", "Kompor")
+                                        else -> L10n.t("Missing", "Kurang")
+                                    }
+                                    gravity = Gravity.CENTER
+                                    setTextColor(when {
+                                        ready -> ui.recovery
+                                        !stationOk -> ui.amber
+                                        else -> ui.disabledText
+                                    })
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                                    ui.applyFont(this, bold = ready)
+                                    maxLines = 1
+                                })
+                                setOnClickListener {
+                                    ui.haptic(it)
+                                    cb.onUpdateAreaUi(areaUi.copy(selectedCookRecipe = r))
+                                }
+                            }
                         }
-                        val tiles = CookRecipeId.entries.map { r ->
-                            val reqOk = (!r.requiresStove || hasStove) &&
-                                (r.requiresStove || hasStove || FacilityId.WORKBENCH in state.facilities) &&
-                                r.ingredients.all { (item, qty) -> GameRules.totalOwnedStock(state, item) >= qty }
-                            val ingStr = r.ingredients.entries.joinToString("+") { "${it.value}${L10n.itemShortTag(it.key)}" }
-                            ui.compactGridTile(
-                                iconAsset = r.outputItem.iconAsset,
-                                title = "${r.outputQty}× ${L10n.itemShortTag(r.outputItem)}",
-                                subtitle = ingStr,
-                                highlight = reqOk,
-                                enabled = reqOk
-                            ) { cb.onCookRecipe(r) }
-                        }
-                        addView(ui.threeColumnRow(tiles, bottomMarginDp = 0))
+                        addView(ui.threeColumnRow(selectorTiles, bottomMarginDp = 6))
+
+                        // 2. Selected Cook Recipe Detail Card with Live Ingredient Checklist
+                        val stationOk = (!selected.requiresStove || hasStove) && (selected.requiresStove || hasStove || hasBench)
+                        val matsOk = selected.ingredients.all { (item, qty) -> GameRules.totalOwnedStock(state, item) >= qty }
+                        val canCook = stationOk && matsOk
+                        val ownedOut = GameRules.totalOwnedStock(state, selected.outputItem)
+
+                        addView(ui.subCard(ui.deepSlot, if (canCook) ui.amber else ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 0).apply {
+                            // Header: icon + name + informational Owned badge
+                            addView(LinearLayout(context).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                ).apply { bottomMargin = ui.dp(5) }
+                                addView(ui.pixelIcon(selected.outputItem.iconAsset, 28).apply {
+                                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(7)
+                                })
+                                addView(LinearLayout(context).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                        marginEnd = ui.dp(6)
+                                    }
+                                    addView(TextView(context).apply {
+                                        text = "${selected.outputQty}× ${L10n.itemName(selected.outputItem)}"
+                                        setTextColor(ui.amber)
+                                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                                        ui.applyFont(this, bold = true)
+                                        maxLines = 1
+                                        ellipsize = TextUtils.TruncateAt.END
+                                    })
+                                    addView(TextView(context).apply {
+                                        text = ui.withStaminaIcons(cookEffectSummary(selected.outputItem), iconSizeDp = 11)
+                                        setTextColor(ui.recovery)
+                                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                                        ui.applyFont(this, bold = false)
+                                        maxLines = 1
+                                        ellipsize = TextUtils.TruncateAt.END
+                                    })
+                                })
+                                addView(ui.pillBadge(
+                                    L10n.t("Owned: $ownedOut", "Dimiliki: $ownedOut"),
+                                    ui.deepSlot,
+                                    ui.paper
+                                ))
+                            })
+
+                            // Live ingredient checklist strip
+                            val ingScroll = HorizontalScrollView(context).apply {
+                                isHorizontalScrollBarEnabled = false
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                ).apply { bottomMargin = ui.dp(4) }
+                            }
+                            val ingRow = LinearLayout(context).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
+                            }
+                            for ((ing, req) in selected.ingredients) {
+                                val have = GameRules.totalOwnedStock(state, ing)
+                                val ok = have >= req
+                                ingRow.addView(buildIngredientChip(context, ui, ing.iconAsset, "${L10n.itemShortTag(ing)} $have/$req", ok))
+                            }
+                            ingScroll.addView(ingRow)
+                            addView(ingScroll)
+
+                            // Action button (always craftable repeatedly whenever ingredients & station are ready!)
+                            if (!stationOk) {
+                                val targetFac = if (selected.requiresStove) FacilityId.CAMP_STOVE else FacilityId.WORKBENCH
+                                addView(ui.secondaryButton(
+                                    L10n.t("Build ${L10n.facilityName(targetFac)} first →", "Bangun ${L10n.facilityName(targetFac)} dulu →"),
+                                    compact = true
+                                ) {
+                                    cb.onUpdateAreaUi(areaUi.copy(garageSubTab = 2, selectedBuildFacility = targetFac))
+                                })
+                            } else {
+                                val verb = if (selected == CookRecipeId.FIELD_BANDAGE) {
+                                    L10n.t("Craft", "Buat")
+                                } else {
+                                    L10n.t("Cook", "Masak")
+                                }
+                                val btnLabel = if (matsOk) {
+                                    "$verb ×${selected.outputQty} · ${selected.minutes}m"
+                                } else {
+                                    L10n.t("Need more ingredients", "Bahan belum lengkap")
+                                }
+                                addView(ui.primaryButton(btnLabel, enabled = matsOk, compact = true) {
+                                    cb.onCookRecipe(selected)
+                                }.apply {
+                                    contentDescription = "Confirm Cook Recipe"
+                                })
+                            }
+                        })
                     } else {
-                        val hasBench = FacilityId.WORKBENCH in state.facilities
-                        val unlearnedHeld = CraftToolRecipe.entries.any { !GameRules.hasBlueprintLearned(state, it.tool) && GameRules.ownsBlueprintItem(state, it.blueprintItem) }
-                        if (!hasBench) {
-                            addView(ui.smallText(L10n.t("Build Workbench first to craft physical Gear for your Pack!", "Bangun Meja Kerja dulu untuk craft Alat fisik ke Tas!"), ui.amber))
-                        } else if (unlearnedHeld) {
-                            addView(ui.smallText(L10n.t("You hold an unlearned Blueprint! Open Pack → tap 'Learn Blueprint'.", "Kamu punya Blueprint belum dipelajari! Buka Tas → ketuk 'Pelajari Blueprint'."), ui.amber, bold = true))
-                        } else if (state.unlockedBlueprints.size < CraftToolRecipe.entries.size) {
-                            addView(ui.smallText(L10n.t("Carry Gear in Pack to use its bonuses (tap 🔒 for Blueprint hint).", "Bawa Alat di Tas agar aktif dipakai (ketuk 🔒 untuk lokasi Blueprint)."), ui.recovery))
-                        } else {
-                            addView(ui.smallText(L10n.t("Carry crafted Gear in Pack to use (stored tools stay safe in Garage Stash).", "Bawa Alat di Tas agar aktif dipakai (alat yang disimpan tetap aman di Gudang)."), ui.recovery))
+                        val selected = areaUi.selectedCraftRecipe
+                        // 1. Always-clickable 5-gear RPG Workbench recipe strip (single compact 58dp row!)
+                        val recipeRow = LinearLayout(context).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            isBaselineAligned = false
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT
+                            ).apply { bottomMargin = ui.dp(6) }
                         }
-                        val recipes = CraftToolRecipe.entries
-                        val row1 = recipes.take(3).map { r -> buildToolTile(ui, state, r, hasBench, cb) }
-                        val row2 = recipes.drop(3).map { r -> buildToolTile(ui, state, r, hasBench, cb) }
-                        addView(ui.threeColumnRow(row1, bottomMarginDp = 5))
-                        addView(ui.twoColumnRow(row2[0], row2[1], bottomMarginDp = 0))
+                        CraftToolRecipe.entries.forEachIndexed { idx, r ->
+                            val isSel = r == selected
+                            val learned = GameRules.hasBlueprintLearned(state, r.tool)
+                            val holdsScroll = !learned && GameRules.ownsBlueprintItem(state, r.blueprintItem)
+                            val matsReady = learned && hasBench && state.cash >= r.cashCost &&
+                                r.materials.all { (item, qty) -> GameRules.totalOwnedStock(state, item) >= qty }
+                            val iconPath = if (holdsScroll) r.blueprintItem.iconAsset else r.tool.iconAsset
+                            val tile = LinearLayout(context).apply {
+                                orientation = LinearLayout.VERTICAL
+                                gravity = Gravity.CENTER
+                                isClickable = true
+                                isFocusable = true
+                                minimumHeight = ui.dp(58)
+                                contentDescription = "Select craft recipe ${r.tool.displayName}"
+                                background = ui.pixelSubCardDrawable(selected = isSel, withRipple = true)
+                                setPadding(ui.dp(3), ui.dp(5), ui.dp(3), ui.dp(5))
+                                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                                    if (idx > 0) marginStart = ui.dp(3)
+                                }
+                                addView(ui.pixelIcon(iconPath, 24).apply {
+                                    alpha = if (learned || holdsScroll) 1f else 0.45f
+                                    (layoutParams as LinearLayout.LayoutParams).bottomMargin = ui.dp(2)
+                                })
+                                addView(TextView(context).apply {
+                                    text = L10n.itemShortTag(r.tool)
+                                    gravity = Gravity.CENTER
+                                    setTextColor(if (isSel) ui.amber else if (learned) ui.paper else ui.disabledText)
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                                    ui.applyFont(this, bold = isSel || learned)
+                                    maxLines = 1
+                                    ellipsize = TextUtils.TruncateAt.END
+                                })
+                                addView(TextView(context).apply {
+                                    text = when {
+                                        matsReady -> "✓"
+                                        holdsScroll -> "BP!"
+                                        !learned -> "🔒"
+                                        else -> "·"
+                                    }
+                                    gravity = Gravity.CENTER
+                                    setTextColor(when {
+                                        matsReady -> ui.recovery
+                                        holdsScroll -> ui.amber
+                                        else -> ui.disabledText
+                                    })
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                                    ui.applyFont(this, bold = matsReady || holdsScroll)
+                                    maxLines = 1
+                                })
+                                setOnClickListener {
+                                    ui.haptic(it)
+                                    cb.onUpdateAreaUi(areaUi.copy(selectedCraftRecipe = r))
+                                }
+                            }
+                            recipeRow.addView(tile)
+                        }
+                        addView(recipeRow)
+
+                        // 2. Selected Gear Craft Detail Card (1x Blueprint -> unlimited repeat crafting whenever materials exist!)
+                        val learned = GameRules.hasBlueprintLearned(state, selected.tool)
+                        val holdsScroll = !learned && GameRules.ownsBlueprintItem(state, selected.blueprintItem)
+                        val matsOk = selected.materials.all { (item, qty) -> GameRules.totalOwnedStock(state, item) >= qty }
+                        val cashOk = state.cash >= selected.cashCost
+                        val canCraftNow = learned && hasBench && matsOk && cashOk
+                        val ownedTotal = GameRules.totalOwnedStock(state, selected.tool)
+
+                        addView(ui.subCard(ui.deepSlot, if (canCraftNow || holdsScroll) ui.amber else ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 0).apply {
+                            // Header: icon + full gear name + weight/sell + informational Owned badge (never locks!)
+                            addView(LinearLayout(context).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                ).apply { bottomMargin = ui.dp(4) }
+                                addView(ui.pixelIcon(selected.tool.iconAsset, 28).apply {
+                                    alpha = if (learned) 1f else 0.65f
+                                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(7)
+                                })
+                                addView(LinearLayout(context).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                        marginEnd = ui.dp(6)
+                                    }
+                                    addView(TextView(context).apply {
+                                        text = L10n.itemName(selected.tool)
+                                        setTextColor(ui.amber)
+                                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                                        ui.applyFont(this, bold = true)
+                                        maxLines = 1
+                                        ellipsize = TextUtils.TruncateAt.END
+                                    })
+                                    addView(TextView(context).apply {
+                                        val wt = GameClock.formatWeightHalfLb(selected.tool.weightHalfLb)
+                                        val sell = selected.tool.sellPrice?.let { " · ${L10n.t("Sell", "Jual")} $$it" }.orEmpty()
+                                        text = "$wt lb$sell · ${gearShortRole(selected.tool)}"
+                                        setTextColor(ui.recovery)
+                                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                                        ui.applyFont(this, bold = false)
+                                        maxLines = 1
+                                        ellipsize = TextUtils.TruncateAt.END
+                                    })
+                                })
+                                addView(ui.pillBadge(
+                                    L10n.t("Owned: $ownedTotal", "Dimiliki: $ownedTotal"),
+                                    ui.deepSlot,
+                                    ui.paper
+                                ))
+                            })
+
+                            // Blueprint 1-time unlock status banner (only shown while locked)
+                            if (!learned) {
+                                val bpMsg = if (holdsScroll) {
+                                    L10n.t(
+                                        "Blueprint in Pack! Open Pack → tap 'Learn Blueprint' once to unlock unlimited crafting.",
+                                        "Blueprint sudah di Tas! Buka Tas → ketuk 'Pelajari Blueprint' sekali, lalu bebas craft seterusnya."
+                                    )
+                                } else {
+                                    L10n.t(
+                                        "🔒 Needs 1× Blueprint: ${selected.blueprintItem.sourceHint}",
+                                        "🔒 Butuh 1× Blueprint: ${L10n.itemSource(selected.blueprintItem)}"
+                                    )
+                                }
+                                addView(ui.smallText(bpMsg, if (holdsScroll) ui.amber else ui.recovery, bold = holdsScroll))
+                            }
+
+                            // Live Materials + Cash checklist (always visible so player can plan ahead!)
+                            val matScroll = HorizontalScrollView(context).apply {
+                                isHorizontalScrollBarEnabled = false
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                ).apply { bottomMargin = ui.dp(4) }
+                            }
+                            val matRow = LinearLayout(context).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
+                            }
+                            for ((mat, req) in selected.materials) {
+                                val have = GameRules.totalOwnedStock(state, mat)
+                                matRow.addView(buildIngredientChip(context, ui, mat.iconAsset, "${L10n.itemShortTag(mat)} $have/$req", have >= req))
+                            }
+                            matRow.addView(buildIngredientChip(context, ui, "runtime/ui/ic_cash_24.png", "$${state.cash}/$${selected.cashCost}", cashOk))
+                            matScroll.addView(matRow)
+                            addView(matScroll)
+
+                            // Primary Craft button (enabled repeatedly whenever Workbench + Blueprint + Materials + Cash are ready!)
+                            when {
+                                !hasBench -> addView(ui.secondaryButton(
+                                    L10n.t("Build Workbench first →", "Bangun Meja Kerja dulu →"),
+                                    compact = true
+                                ) {
+                                    cb.onUpdateAreaUi(areaUi.copy(garageSubTab = 2, selectedBuildFacility = FacilityId.WORKBENCH))
+                                })
+                                !learned && holdsScroll -> addView(ui.primaryButton(
+                                    L10n.t("Learn Blueprint in Pack first", "Pelajari Blueprint di Tas dulu"),
+                                    enabled = true,
+                                    compact = true
+                                ) {
+                                    cb.onCraftTool(selected)
+                                }.apply { contentDescription = "Confirm Craft Gear" })
+                                !learned -> addView(ui.secondaryButton(
+                                    L10n.t("🔒 Locked · Tap for Blueprint hint", "🔒 Terkunci · Ketuk info Blueprint"),
+                                    enabled = true,
+                                    compact = true
+                                ) {
+                                    cb.onCraftTool(selected)
+                                }.apply { contentDescription = "Confirm Craft Gear" })
+                                !matsOk || !cashOk -> addView(ui.primaryButton(
+                                    L10n.t("Missing materials or cash", "Bahan atau uang belum cukup"),
+                                    enabled = false,
+                                    compact = true
+                                ) {}.apply { contentDescription = "Confirm Craft Gear" })
+                                else -> addView(ui.primaryButton(
+                                    L10n.t(
+                                        "Craft ×1 · ${selected.minutes}m ($${selected.cashCost})",
+                                        "Craft ×1 · ${selected.minutes}m ($${selected.cashCost})"
+                                    ),
+                                    enabled = true,
+                                    compact = true
+                                ) {
+                                    cb.onCraftTool(selected)
+                                }.apply { contentDescription = "Confirm Craft Gear" })
+                            }
+                        })
                     }
                 })
             }
@@ -537,8 +849,11 @@ object LocationScreenBuilder {
                             setTextColor(if (isSel) ui.riverInk else if (built) ui.recovery else ui.paper)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                             ui.applyFont(this, bold = true)
-                            background = ui.rippleBox(if (isSel) ui.amber else ui.cardDark, if (isSel) ui.amber else if (ready) ui.amber else ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
-                            setPadding(ui.dp(9), ui.dp(6), ui.dp(9), ui.dp(6))
+                            background = ui.pixelPillDrawable(
+                                if (isSel) UiKit.PillStyle.AMBER else if (ready) UiKit.PillStyle.GREEN else UiKit.PillStyle.DARK,
+                                withRipple = true
+                            )
+                            setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
                             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                                 if (idx > 0) marginStart = ui.dp(4)
                             }
@@ -594,34 +909,47 @@ object LocationScreenBuilder {
         }
     }
 
-    private fun buildToolTile(ui: UiKit, state: GameState, r: CraftToolRecipe, hasBench: Boolean, cb: Callbacks): View {
-        val inPack = GameRules.hasTool(state, r.tool)
-        val inStash = GameRules.hasToolInStash(state, r.tool)
-        val learned = GameRules.hasBlueprintLearned(state, r.tool)
-        val holdsScroll = !learned && GameRules.ownsBlueprintItem(state, r.blueprintItem)
-        val hasMats = learned && hasBench && state.cash >= r.cashCost &&
-            r.materials.all { (item, qty) -> GameRules.totalOwnedStock(state, item) >= qty }
-        val icon = when {
-            inPack || inStash || learned -> r.tool.iconAsset
-            holdsScroll -> r.blueprintItem.iconAsset
-            else -> "runtime/ui/ic_lock_24.png"
-        }
-        val costLine = when {
-            holdsScroll -> L10n.t("Learn in Pack!", "Pelajari di Tas!")
-            !learned -> L10n.t("🔒 Blueprint", "🔒 Blueprint")
-            inPack -> L10n.t("In Pack ✓ · $${r.cashCost}", "Di Tas ✓ · $${r.cashCost}")
-            inStash -> L10n.t("In Stash · $${r.cashCost}", "Di Gudang · $${r.cashCost}")
-            else -> r.materials.entries.joinToString("+") { "${it.value}${L10n.itemShortTag(it.key)}" } + " $${r.cashCost}"
-        }
-        // Always keep locked tiles tappable for Blueprint hint, and learned tiles tappable when craftable!
-        val clickable = hasMats || !learned
-        return ui.compactGridTile(
-            iconAsset = icon,
-            title = L10n.itemShortTag(r.tool),
-            subtitle = costLine,
-            highlight = (hasMats && !inPack && !inStash) || holdsScroll,
-            enabled = clickable
-        ) { cb.onCraftTool(r) }
+    private fun buildIngredientChip(
+        context: Context,
+        ui: UiKit,
+        iconAsset: String,
+        label: String,
+        satisfied: Boolean
+    ): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = ui.pixelPillDrawable(if (satisfied) UiKit.PillStyle.GREEN else UiKit.PillStyle.ALERT)
+        setPadding(ui.dp(7), ui.dp(3), ui.dp(7), ui.dp(3))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = ui.dp(4) }
+        addView(ui.pixelIcon(iconAsset, 14).apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+        })
+        addView(TextView(context).apply {
+            text = if (satisfied) "$label ✓" else label
+            setTextColor(ui.paper)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            ui.applyFont(this, bold = true)
+            maxLines = 1
+        })
+    }
+
+    private fun cookEffectSummary(item: ItemId): String = when (item) {
+        ItemId.CAMP_STEW -> L10n.t("+75% Hung · +35⚡ · +15HP · Sell $14", "+75% Lapar · +35⚡ · +15HP · Jual $14")
+        ItemId.SMOKED_FISH -> L10n.t("+45% Hung · +22⚡ · Sell $8", "+45% Lapar · +22⚡ · Jual $8")
+        ItemId.BANDAGE -> L10n.t("+30 HP · Cures Bruised · Sell $5", "+30 HP · Sembuh Bruised · Jual $5")
+        else -> L10n.itemDescription(item)
+    }
+
+    private fun gearShortRole(tool: ItemId): String = when (tool) {
+        ItemId.FISHING_ROD -> L10n.t("Fish at Rail & Dam", "Mancing Rail & Bendungan")
+        ItemId.SNARE_TRAP -> L10n.t("Passive Woods trap", "Jerat pasif Hutan")
+        ItemId.RAINCOAT -> L10n.t("Immune to Soaked", "Kebal Basah/Hujan")
+        ItemId.IRON_AXE -> L10n.t("-2⚡ & +1 Planks", "-2⚡ & +1 Papan")
+        ItemId.LANTERN -> L10n.t("+1 Dam salvage", "+1 Salvage Bendungan")
+        else -> ""
     }
 
     // ==================== 2. BELL'S MARKET ====================

@@ -819,4 +819,36 @@ class InventoryAndObjectivesTest {
             assertTrue("Expected non-empty Drop Rate Guide for $loc", GameRules.dropTableForLocation(loc).isNotEmpty())
         }
     }
+
+    @Test
+    fun learnedBlueprintAllowsUnlimitedRepeatGearCraftingAndReportsActualDuplicatePrice() {
+        L10n.lang = AppLang.EN
+        var state = GameState(
+            location = LocationId.GARAGE,
+            cash = 30,
+            facilities = setOf(FacilityId.WORKBENCH),
+            pack = mapOf(ItemId.BP_FISHING_ROD to 2),
+            stash = mapOf(ItemId.LUMBER to 6, ItemId.SCRAP to 6)
+        )
+
+        // 1. Learn Blueprint once -> consumes 1 scroll, unlocks permanent Workbench recipe
+        val learnRes = GameEngine.learnBlueprint(state, ItemId.BP_FISHING_ROD)
+        assertTrue(learnRes.success)
+        state = learnRes.state
+        assertTrue(GameRules.hasBlueprintLearned(state, ItemId.FISHING_ROD))
+
+        // 2. Learning duplicate scroll reports accurate $15 sell price
+        val dupRes = GameEngine.learnBlueprint(state, ItemId.BP_FISHING_ROD)
+        assertFalse(dupRes.success)
+        assertTrue("Expected $15 duplicate blueprint price in message, got: ${dupRes.message}", dupRes.message.contains("$15"))
+
+        // 3. Craft 3 Fishing Rods consecutively using the single permanent Blueprint unlock!
+        repeat(3) { idx ->
+            val craftRes = GameEngine.craftTool(state, CraftToolRecipe.FISHING_ROD)
+            assertTrue("Craft #${idx + 1} should succeed without ownership cap: ${craftRes.message}", craftRes.success)
+            state = craftRes.state
+            assertEquals(idx + 1, GameRules.totalOwnedStock(state, ItemId.FISHING_ROD))
+        }
+        assertEquals(15, state.cash)
+    }
 }

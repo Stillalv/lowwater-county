@@ -334,8 +334,11 @@ object MapAndPackScreenBuilder {
                     setTextColor(if (active) ui.riverInk else ui.paper)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                     ui.applyFont(this, bold = true)
-                    background = ui.rippleBox(if (active) ui.amber else ui.cardDark, if (active) ui.amber else ui.borderDim, radiusDp = 5, strokeWidthDp = 1)
-                    setPadding(ui.dp(7), ui.dp(4), ui.dp(7), ui.dp(4))
+                    background = ui.pixelPillDrawable(
+                        if (active) UiKit.PillStyle.AMBER else UiKit.PillStyle.DARK,
+                        withRipple = true
+                    )
+                    setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4))
                     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                         marginEnd = ui.dp(4)
                     }
@@ -350,8 +353,8 @@ object MapAndPackScreenBuilder {
                 setTextColor(ui.recovery)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 ui.applyFont(this, bold = true)
-                background = ui.rippleBox(ui.deepSlot, ui.borderDim, radiusDp = 5, strokeWidthDp = 1)
-                setPadding(ui.dp(7), ui.dp(4), ui.dp(7), ui.dp(4))
+                background = ui.pixelPillDrawable(UiKit.PillStyle.DARK, withRipple = true)
+                setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4))
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     marginStart = ui.dp(4)
                 }
@@ -476,28 +479,14 @@ object MapAndPackScreenBuilder {
                         text = "${GameClock.formatWeightHalfLb(slot.weightHalfLb)}lb"
                         setTextColor(ui.recovery)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+                        ui.applyFont(this, bold = false)
                         maxLines = 1
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     })
                     if (slot.isQuestProtected) {
-                        addView(TextView(context).apply {
-                            text = "★"
-                            setTextColor(ui.amber)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-                            ui.applyFont(this, bold = true)
-                        })
+                        addView(ui.pixelIcon(ui.rarityEmblemAsset(ItemRarity.EPIC), 12))
                     } else if (item.rarity != ItemRarity.COMMON) {
-                        val pipText = when (item.rarity) {
-                            ItemRarity.EPIC, ItemRarity.RARE -> "◆"
-                            ItemRarity.UNCOMMON -> "•"
-                            ItemRarity.COMMON -> ""
-                        }
-                        addView(TextView(context).apply {
-                            text = pipText
-                            setTextColor(ui.rarityColor(item.rarity))
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-                            ui.applyFont(this, bold = true)
-                        })
+                        addView(ui.pixelIcon(ui.rarityEmblemAsset(item.rarity), 12))
                     }
                 }
                 addView(topRow)
@@ -619,48 +608,67 @@ object MapAndPackScreenBuilder {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
 
-                    fun addChip(label: String, textColor: Int, stroke: Int = ui.borderDim) {
-                        addView(TextView(context).apply {
-                            text = ui.withStaminaIcons(label, iconSizeDp = 11)
-                            setTextColor(textColor)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-                            ui.applyFont(this, bold = true)
-                            maxLines = 1
-                            background = ui.roundedBox(ui.deepSlot, stroke, radiusDp = 6, strokeWidthDp = 1)
-                            setPadding(ui.dp(6), ui.dp(2), ui.dp(6), ui.dp(2))
+                    fun addChip(
+                        label: String,
+                        textColor: Int,
+                        pillStyle: UiKit.PillStyle = UiKit.PillStyle.DARK,
+                        iconAsset: String? = null
+                    ) {
+                        addView(LinearLayout(context).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            background = ui.pixelPillDrawable(pillStyle)
+                            setPadding(ui.dp(7), ui.dp(3), ui.dp(7), ui.dp(3))
                             layoutParams = LinearLayout.LayoutParams(
                                 LinearLayout.LayoutParams.WRAP_CONTENT,
                                 LinearLayout.LayoutParams.WRAP_CONTENT
                             ).apply { marginEnd = ui.dp(4) }
+                            if (iconAsset != null) {
+                                addView(ui.pixelIcon(iconAsset, 12).apply {
+                                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(3)
+                                })
+                            }
+                            addView(TextView(context).apply {
+                                text = ui.withStaminaIcons(label, iconSizeDp = 11)
+                                setTextColor(textColor)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                                ui.applyFont(this, bold = true)
+                                maxLines = 1
+                            })
                         })
                     }
 
-                    val rarityColor = ui.rarityColor(item.rarity)
-                    val rarityStroke = if (item.rarity == ItemRarity.COMMON) ui.borderDim else rarityColor
-                    addChip(L10n.rarityLabel(item.rarity), rarityColor, rarityStroke)
+                    val rarityPill = ui.rarityPillStyle(item.rarity)
+                    val rarityTextCol = if (item.rarity == ItemRarity.EPIC) ui.riverInk else ui.rarityColor(item.rarity)
+                    addChip(
+                        L10n.rarityLabel(item.rarity),
+                        rarityTextCol,
+                        rarityPill,
+                        ui.rarityEmblemAsset(item.rarity)
+                    )
                     addChip("×$qty / ×${item.maxStack}/slot", ui.paper)
                     addChip(if (qty > 1) "$stackW lb ($unitW/ea)" else "$stackW lb", ui.recovery)
                     if (item.isBlueprint) {
                         val learned = GameRules.hasBlueprintLearned(state, item.blueprintForTool!!)
                         addChip(
                             if (learned) L10n.t("✓ Learned", "✓ Dipelajari") else L10n.t("🔒 Unlearned", "🔒 Belum Dipelajari"),
-                            if (learned) ui.recovery else ui.amber,
-                            if (learned) ui.recovery else ui.amber
+                            if (learned) ui.paper else ui.riverInk,
+                            if (learned) UiKit.PillStyle.GREEN else UiKit.PillStyle.AMBER
                         )
                     }
                     if (item.isEquipTool) {
                         val inPackTab = packUi.storageTab == PackStorageTab.BACKPACK
                         addChip(
                             if (inPackTab) L10n.t("✓ Active in Pack", "✓ Aktif di Tas") else L10n.t("Pack to Use", "Bawa utk Pakai"),
-                            if (inPackTab) ui.recovery else ui.amber,
-                            if (inPackTab) ui.recovery else ui.amber
+                            if (inPackTab) ui.paper else ui.riverInk,
+                            if (inPackTab) UiKit.PillStyle.GREEN else UiKit.PillStyle.AMBER
                         )
-                        addChip(L10n.t("Safe on Rescue", "Aman Rescue"), ui.recovery)
+                        addChip(L10n.t("Safe on Rescue", "Aman Rescue"), ui.paper, UiKit.PillStyle.GREEN)
                     }
-                    item.sellPrice?.let { price -> addChip("$$price/ea", ui.amber, ui.amber) }
-                    if (item.hungerRestore > 0) addChip("+${item.hungerRestore}% ${L10n.t("Food", "Lapar")}", ui.recovery)
-                    if (item.staminaRestore > 0) addChip("+${item.staminaRestore}⚡", ui.amber)
-                    if (item.healthRestore > 0) addChip("+${item.healthRestore} HP", ui.recovery)
+                    item.sellPrice?.let { price -> addChip("$$price/ea", ui.amber) }
+                    if (item.hungerRestore > 0) addChip("+${item.hungerRestore}% ${L10n.t("Food", "Lapar")}", ui.paper, UiKit.PillStyle.GREEN)
+                    if (item.staminaRestore > 0) addChip("+${item.staminaRestore}⚡", ui.riverInk, UiKit.PillStyle.AMBER)
+                    if (item.healthRestore > 0) addChip("+${item.healthRestore} HP", ui.paper, UiKit.PillStyle.GREEN)
                 }
                 pillScroll.addView(pillRow)
                 addView(pillScroll)

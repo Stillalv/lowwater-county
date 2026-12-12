@@ -50,8 +50,9 @@ class CountyMapCanvasView(
     private val labelTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#F1F5F6")
         textAlign = Paint.Align.CENTER
-        typeface = runCatching { ResourcesCompat.getFont(context, R.font.lc_body_bold) }.getOrNull()
+        typeface = runCatching { ResourcesCompat.getFont(context, R.font.lc_font_jersey15) }.getOrNull()
             ?: android.graphics.Typeface.DEFAULT_BOLD
+        isFakeBoldText = true
     }
     private val pressedHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#66FFCA58")
@@ -239,7 +240,7 @@ class CountyMapCanvasView(
         val anchor = assets.mapLayout.pinAnchor
         val pinDrawSize = 24f * scale * 1.15f
         val pinScale = pinDrawSize / 24f
-        labelTextPaint.textSize = 9.5f * density
+        labelTextPaint.textSize = 11f * density
 
         for ((loc, pt) in assets.mapLayout.nodeCoords) {
             val nx = offsetX + pt.x * scale

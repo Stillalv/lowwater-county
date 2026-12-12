@@ -397,7 +397,7 @@ class MainActivity : AppCompatActivity() {
 
         bottomNavContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = ui.pixelHudFrameDrawable()
+            background = ui.pixelNavBarDrawable()
         }
 
         mainShell.addView(topBarContainer)
@@ -925,8 +925,8 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             contentDescription = "Day and Time"
-            background = ui.roundedBox(ui.deepSlot, ui.borderDim, radiusDp = 7, strokeWidthDp = 1)
-            setPadding(ui.dp(7), 0, ui.dp(8), 0)
+            background = ui.pixelPillDrawable(UiKit.PillStyle.DARK, withRipple = true)
+            setPadding(ui.dp(8), 0, ui.dp(9), 0)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 ui.dp(36)
@@ -939,11 +939,11 @@ class MainActivity : AppCompatActivity() {
         }
         row1.addView(clockPill)
 
-        // Quick Guide & Drop Rates button (exact 36x36dp square!)
+        // Quick Guide & Drop Rates button (exact 36x36dp square pixel button!)
         val hintBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = ui.rippleBox(ui.cardDark, ui.amber, radiusDp = 7, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
+            background = ui.pixelIconButtonDrawable(highlight = true)
             contentDescription = "Hints, Objectives and Tutorial"
             layoutParams = LinearLayout.LayoutParams(ui.dp(36), ui.dp(36)).apply {
                 marginEnd = ui.dp(5)
@@ -958,17 +958,16 @@ class MainActivity : AppCompatActivity() {
         }
         row1.addView(hintBtn)
 
-        // Settings / Auto-Update Button (exact 36x36dp square, or 44x36dp with update badge)
+        // Settings / Auto-Update Button (exact 36x36dp square, or 44x36dp amber pill with update badge)
         val updateBadge = updateUiState is UpdateUiState.Available || updateUiState is UpdateUiState.ReadyToInstall
         val settingsBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = ui.rippleBox(
-                if (updateBadge) ui.amber else ui.cardDark,
-                if (updateBadge) ui.amber else ui.borderDim,
-                radiusDp = 7,
-                strokeWidthDp = 1
-            )
+            background = if (updateBadge) {
+                ui.pixelPillDrawable(UiKit.PillStyle.AMBER, withRipple = true)
+            } else {
+                ui.pixelIconButtonDrawable(highlight = false)
+            }
             contentDescription = if (updateBadge) "Settings. Update available." else "Settings and game updates"
             layoutParams = LinearLayout.LayoutParams(ui.dp(if (updateBadge) 44 else 36), ui.dp(36))
             addView(ui.pixelIcon("runtime/ui/ic_settings_24.png", 18))
@@ -1102,12 +1101,9 @@ class MainActivity : AppCompatActivity() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = ui.dp(30)
-                    background = ui.rippleBox(
-                        if (urgentHunger) ui.alert else ui.amber,
-                        if (urgentHunger) ui.paper else ui.amber,
-                        radiusDp = 6,
-                        strokeWidthDp = 1,
-                        rippleColor = Color.parseColor("#3317232F")
+                    background = ui.pixelPillDrawable(
+                        if (urgentHunger) UiKit.PillStyle.ALERT else UiKit.PillStyle.AMBER,
+                        withRipple = true
                     )
                     contentDescription = "Quick Eat ${bestFood.displayName}"
                     setPadding(ui.dp(8), ui.dp(4), ui.dp(9), ui.dp(4))
@@ -1145,7 +1141,7 @@ class MainActivity : AppCompatActivity() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = ui.dp(30)
-                    background = ui.rippleBox(ui.recovery, ui.paper, radiusDp = 6, strokeWidthDp = 1)
+                    background = ui.pixelPillDrawable(UiKit.PillStyle.GREEN, withRipple = true)
                     contentDescription = "Quick Heal with Field Bandage"
                     setPadding(ui.dp(8), ui.dp(4), ui.dp(9), ui.dp(4))
                     layoutParams = LinearLayout.LayoutParams(
@@ -1157,7 +1153,7 @@ class MainActivity : AppCompatActivity() {
                     })
                     addView(TextView(this@MainActivity).apply {
                         text = L10n.t("Heal +30HP", "Perban +30HP")
-                        setTextColor(ui.riverInk)
+                        setTextColor(ui.paper)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                         ui.applyFont(this, bold = true)
                         maxLines = 1
@@ -1175,6 +1171,7 @@ class MainActivity : AppCompatActivity() {
                     text = statusBadges.joinToString(" · ")
                     setTextColor(ui.amber)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    ui.applyFont(this, bold = true)
                     maxLines = 1
                 })
             }
@@ -1194,14 +1191,8 @@ class MainActivity : AppCompatActivity() {
         val goalStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ui.rippleBox(
-                ui.deepSlot,
-                if (urgentHint.isUrgent) ui.alert else ui.borderDim,
-                radiusDp = 6,
-                strokeWidthDp = 1,
-                rippleColor = ui.rippleAmber
-            )
-            setPadding(ui.dp(7), ui.dp(4), ui.dp(8), ui.dp(4))
+            background = ui.pixelToastDrawable(isWarning = urgentHint.isUrgent, withRipple = true)
+            setPadding(ui.dp(8), ui.dp(5), ui.dp(8), ui.dp(5))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1255,12 +1246,8 @@ class MainActivity : AppCompatActivity() {
     ): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = ui.dp(38)
-        background = if (onClick != null) {
-            ui.rippleBox(ui.cardDark, ui.borderDim, radiusDp = 6, strokeWidthDp = 1, rippleColor = ui.rippleAmber)
-        } else {
-            ui.roundedBox(ui.cardDark, ui.borderDim, radiusDp = 6, strokeWidthDp = 1)
-        }
+        minimumHeight = ui.dp(40)
+        background = ui.pixelSubCardDrawable(selected = false, withRipple = onClick != null)
         if (contentDesc != null) contentDescription = contentDesc
         setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(5))
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
@@ -1287,7 +1274,7 @@ class MainActivity : AppCompatActivity() {
 
         if (ratio != null) {
             addView(ui.spacer(3))
-            addView(ui.progressBar(ratio, barColor, heightDp = 4))
+            addView(ui.progressBar(ratio, barColor, heightDp = 7))
         }
 
         if (onClick != null) {
@@ -1313,11 +1300,7 @@ class MainActivity : AppCompatActivity() {
         val toastCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = if (toastIsWarning) {
-                ui.roundedBox(Color.parseColor("#F52D1E24"), ui.alert, radiusDp = 8, strokeWidthDp = 2)
-            } else {
-                ui.pixelDialogFrameDrawable()
-            }
+            background = ui.pixelToastDrawable(isWarning = toastIsWarning)
             elevation = ui.dp(8).toFloat()
             setPadding(ui.dp(11), ui.dp(9), ui.dp(9), ui.dp(9))
             layoutParams = FrameLayout.LayoutParams(
@@ -1426,6 +1409,7 @@ class MainActivity : AppCompatActivity() {
                         text = hint.text
                         setTextColor(ui.recovery)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        ui.applyFont(this, bold = false)
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                             marginEnd = ui.dp(6)
                         }
@@ -1433,12 +1417,12 @@ class MainActivity : AppCompatActivity() {
                     addView(TextView(this@MainActivity).apply {
                         text = "OK"
                         gravity = Gravity.CENTER
-                        setTextColor(ui.riverInk)
+                        setTextColor(ui.paper)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                         ui.applyFont(this, bold = true)
                         minWidth = ui.dp(42)
                         minHeight = ui.dp(34)
-                        background = ui.roundedBox(ui.recovery, null, radiusDp = 6, strokeWidthDp = 0)
+                        background = ui.pixelPillDrawable(UiKit.PillStyle.GREEN, withRipple = true)
                         setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
                         setOnClickListener {
                             activeHint = null
