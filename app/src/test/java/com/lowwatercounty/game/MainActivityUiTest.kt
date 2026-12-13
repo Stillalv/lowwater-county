@@ -629,7 +629,7 @@ class MainActivityUiTest {
         )
         layoutAtDp(activity, 360, 780)
 
-        val scrapTile = findTextView(activity.testWindowRoot()) { it.contains("Rongsok ×2") }!!.parent as View
+        val scrapTile = findTextView(activity.testWindowRoot()) { it.contains("Rongsok ×2") }!!.parent.parent as View
         scrapTile.performClick()
 
         val modal = activity.testModalBackdrop()

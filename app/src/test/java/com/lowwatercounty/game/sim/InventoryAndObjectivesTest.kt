@@ -372,7 +372,8 @@ class InventoryAndObjectivesTest {
         state = GameEngine.travelTo(state, LocationId.GARAGE).also { assertTrue(it.success) }.state
         state = GameEngine.unloadAllToStash(state).also { assertTrue(it.success) }.state
         assertEquals(1, state.pack[ItemId.FISHING_ROD])
-        assertEquals(1, state.pack[ItemId.IRON_AXE])
+        assertEquals("Forged Hatchet auto-equips to Hand slot when chopping and stays active after unload", ItemId.IRON_AXE, state.equippedHand)
+        assertTrue(GameRules.hasTool(state, ItemId.IRON_AXE))
         state = GameEngine.sleepAtHome(state).also { assertTrue(it.success) }.state
         assertEquals(3, state.restedCharges)
         assertTrue(state.snareReady)
