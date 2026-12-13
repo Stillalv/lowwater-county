@@ -8,6 +8,11 @@ object GameRules {
     fun wellFedRemainingMin(state: GameState): Int =
         (state.wellFedUntilAbsMin - nowAbsMin(state)).coerceAtLeast(0)
 
+    fun isHydrated(state: GameState): Boolean = nowAbsMin(state) < state.hydratedUntilAbsMin
+
+    fun hydratedRemainingMin(state: GameState): Int =
+        (state.hydratedUntilAbsMin - nowAbsMin(state)).coerceAtLeast(0)
+
     fun isSoaked(state: GameState): Boolean = nowAbsMin(state) < state.soakedUntilAbsMin
 
     fun soakedRemainingMin(state: GameState): Int =
@@ -19,6 +24,142 @@ object GameRules {
 
     fun isStarving(state: GameState): Boolean = state.hunger <= 0
 
+    fun isThirsty(state: GameState): Boolean = state.water <= 25
+
+    fun isDehydrated(state: GameState): Boolean = state.water <= 0
+
+    fun facilityLevel(state: GameState, facility: FacilityId): Int =
+        if (facility !in state.facilities) 0 else (state.facilityLevels[facility] ?: 1).coerceIn(1, facility.maxLevel)
+
+    fun gardenTicksRequired(state: GameState): Int =
+        if (facilityLevel(state, FacilityId.GARDEN_BED) >= 3) 1 else 2
+
+    fun gardenHarvestQty(state: GameState): Int =
+        if (facilityLevel(state, FacilityId.GARDEN_BED) >= 2) 4 else 3
+
+    fun nextUpgradeSpec(state: GameState, facility: FacilityId): FacilityUpgradeSpec? {
+        val cur = facilityLevel(state, facility)
+        if (cur >= facility.maxLevel) return null
+        if (cur == 0) {
+            return FacilityUpgradeSpec(
+                targetLevel = 1,
+                materials = facility.materials,
+                cashCost = facility.cashCost,
+                minutes = facility.baseMinutes,
+                summaryEn = facility.effectSummary,
+                summaryId = L10n.facilityEffect(facility)
+            )
+        }
+        return when (facility) {
+            FacilityId.CAMP_STOVE -> if (cur == 1) {
+                FacilityUpgradeSpec(
+                    targetLevel = 2,
+                    materials = mapOf(ItemId.IRON_BAR to 2, ItemId.STONE to 2, ItemId.LUMBER to 2),
+                    cashCost = 16,
+                    minutes = 35,
+                    summaryEn = "Cast-Iron Stove: unlocks Golden Perch Fillet, Boar Stew, Berry Tonic & +20% bonus dish chance.",
+                    summaryId = "Kompor Besi: buka Fillet Perch, Sup Babi, Tonik Beri & +20% peluang porsi bonus."
+                )
+            } else {
+                FacilityUpgradeSpec(
+                    targetLevel = 3,
+                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.CLEAR_GLASS to 2, ItemId.COPPER_WIRE to 2),
+                    cashCost = 26,
+                    minutes = 45,
+                    summaryEn = "Homestead Kitchen: unlocks Chanterelle Venison Skillet & +50% Well Fed / Hydrated buff duration.",
+                    summaryId = "Dapur Lengkap: buka Wajan Rusa Jamur & durasi buff Well Fed / Hydrated +50%."
+                )
+            }
+            FacilityId.SMELTER -> if (cur == 1) {
+                FacilityUpgradeSpec(
+                    targetLevel = 2,
+                    materials = mapOf(ItemId.IRON_BAR to 2, ItemId.STONE to 3, ItemId.LUMBER to 2),
+                    cashCost = 16,
+                    minutes = 35,
+                    summaryEn = "Brick Furnace: -30% smelt time & 25% chance for +1 bonus Iron Bar or Clear Glass.",
+                    summaryId = "Tungku Bata: waktu lebur -30% & 25% peluang +1 Besi Bar / Kaca ekstra."
+                )
+            } else {
+                FacilityUpgradeSpec(
+                    targetLevel = 3,
+                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.COPPER_WIRE to 2, ItemId.CLEAR_GLASS to 2),
+                    cashCost = 28,
+                    minutes = 45,
+                    summaryEn = "Blast Smelter: unlocks Rusty Scrap → Iron Bar recycling & 40% bonus yield chance!",
+                    summaryId = "Tungku Blast: buka daur ulang Besi Rongsok → Besi Bar & 40% peluang bonus!"
+                )
+            }
+            FacilityId.WORKBENCH -> if (cur == 1) {
+                FacilityUpgradeSpec(
+                    targetLevel = 2,
+                    materials = mapOf(ItemId.IRON_BAR to 2, ItemId.RAW_LEATHER to 2, ItemId.LUMBER to 3),
+                    cashCost = 16,
+                    minutes = 35,
+                    summaryEn = "Reinforced Bench: unlocks Leather Field Pack, Wooden Hand Cart & First Aid Kit crafting.",
+                    summaryId = "Meja Kerja Besi: buka craft Ransel Kulit, Gerobak Kayu & Kotak P3K."
+                )
+            } else {
+                FacilityUpgradeSpec(
+                    targetLevel = 3,
+                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.CLEAR_GLASS to 2, ItemId.COPPER_WIRE to 2),
+                    cashCost = 26,
+                    minutes = 45,
+                    summaryEn = "Master Workshop: unlocks Expedition Pack, Iron Cargo Cart, Leather Hunter Vest & -30% craft time.",
+                    summaryId = "Bengkel Master: buka Tas Ekspedisi, Gerobak Besi, Rompi Kulit & waktu craft -30%."
+                )
+            }
+            FacilityId.STASH_SHELVES -> if (cur == 1) {
+                FacilityUpgradeSpec(
+                    targetLevel = 2,
+                    materials = mapOf(ItemId.IRON_BAR to 2, ItemId.LUMBER to 4),
+                    cashCost = 15,
+                    minutes = 30,
+                    summaryEn = "Iron-Braced Shelves: expands Garage Stash to 120 units.",
+                    summaryId = "Rak Rangka Besi: perluas Gudang Garasi jadi 120 kapasitas."
+                )
+            } else {
+                FacilityUpgradeSpec(
+                    targetLevel = 3,
+                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.LUMBER to 4, ItemId.STONE to 2),
+                    cashCost = 24,
+                    minutes = 35,
+                    summaryEn = "Warehouse Racks: expands Garage Stash to 180 units!",
+                    summaryId = "Rak Gudang Besar: perluas Gudang Garasi jadi 180 kapasitas!"
+                )
+            }
+            FacilityId.GARDEN_BED -> if (cur == 1) {
+                FacilityUpgradeSpec(
+                    targetLevel = 2,
+                    materials = mapOf(ItemId.CLEAR_GLASS to 2, ItemId.LUMBER to 3, ItemId.IRON_BAR to 1),
+                    cashCost = 14,
+                    minutes = 30,
+                    summaryEn = "Glass Cold-Frame Greenhouse: harvests ×4 Valley Tomatoes per crop!",
+                    summaryId = "Rumah Kaca Mini: panen meningkat jadi ×4 Tomat Lembah!"
+                )
+            } else {
+                FacilityUpgradeSpec(
+                    targetLevel = 3,
+                    materials = mapOf(ItemId.CLEAR_GLASS to 3, ItemId.IRON_BAR to 2, ItemId.COPPER_WIRE to 1),
+                    cashCost = 22,
+                    minutes = 35,
+                    summaryEn = "Heated Greenhouse: Valley Tomatoes ripen in just 1 watered dawn!",
+                    summaryId = "Greenhouse Hangat: Tomat Lembah matang hanya dalam 1× fajar!"
+                )
+            }
+            else -> null
+        }
+    }
+
+    fun equippedIn(state: GameState, slot: EquipSlot): ItemId? = when (slot) {
+        EquipSlot.RIDE -> state.equippedRide
+        EquipSlot.BACKPACK -> state.equippedBackpack
+        EquipSlot.HAND -> state.equippedHand
+        EquipSlot.BODY -> state.equippedBody
+    }
+
+    fun hasHunterVest(state: GameState): Boolean =
+        state.equippedBody == ItemId.LEATHER_HUNTER_VEST
+
     fun isBridgeOpen(state: GameState): Boolean =
         FacilityId.COUNTY_FOOTBRIDGE in state.facilities || "footbridge_complete" in state.flags
 
@@ -28,9 +169,14 @@ object GameRules {
     fun isDamPowered(state: GameState): Boolean =
         FacilityId.HYDRO_DAM in state.facilities || "hydro_dam_powered" in state.flags
 
-    // Physical backpack gear: tool must be carried in Pack (or legacy craftedTools during migration) to be active!
+    // Physical gear: active when equipped in player slot OR carried in Pack (Ride/Backpack bonuses strictly require Equip Slot!)
     fun hasTool(state: GameState, tool: ItemId): Boolean =
-        (state.pack[tool] ?: 0) > 0 || tool in state.craftedTools
+        state.equippedHand == tool ||
+            state.equippedBody == tool ||
+            state.equippedRide == tool ||
+            state.equippedBackpack == tool ||
+            (state.pack[tool] ?: 0) > 0 ||
+            tool in state.craftedTools
 
     fun hasToolInStash(state: GameState, tool: ItemId): Boolean =
         (state.stash[tool] ?: 0) > 0
@@ -97,7 +243,7 @@ object GameRules {
     fun hasRainProtection(state: GameState): Boolean = hasTool(state, ItemId.RAINCOAT)
 
     fun hasPersonalCart(state: GameState): Boolean =
-        FacilityId.FIELD_CART in state.facilities
+        state.equippedRide != null || FacilityId.FIELD_CART in state.facilities
 
     fun hasActiveLoanedCart(state: GameState): Boolean =
         state.cartLoanActiveDay == state.day && state.minuteOfDay < 18 * 60 && !hasPersonalCart(state)
@@ -109,14 +255,22 @@ object GameRules {
         !isDamPowered(state) && (state.pack[ItemId.TURBINE_FUSE] ?: 0) > 0
 
     fun bestEdibleItem(state: GameState): ItemId? {
-        // Never auto-suggest rare $10 Chanterelle on Quick-Eat unless starving (<=40% hunger)!
+        // Never auto-suggest rare gourmet/high-value items unless hunger <= 40%!
         val priority = buildList {
+            add(ItemId.BOAR_HUNTER_STEW)
             add(ItemId.CAMP_STEW)
+            add(ItemId.ROASTED_VENISON)
             add(ItemId.SMOKED_FISH)
+            add(ItemId.SMOKED_BOAR_JERKY)
+            add(ItemId.GRILLED_BLUEGILL)
             add(ItemId.RATION)
             add(ItemId.BERRIES)
             add(ItemId.PRODUCE)
-            if (state.hunger <= 40) add(ItemId.CHANTERELLE)
+            if (state.hunger <= 40) {
+                add(ItemId.GOLDEN_PERCH_FILLET)
+                add(ItemId.CHANTERELLE_VENISON_SKILLET)
+                add(ItemId.CHANTERELLE)
+            }
         }
         for (item in priority) {
             val inPack = state.pack[item] ?: 0
@@ -126,20 +280,47 @@ object GameRules {
         return null
     }
 
-    fun hasBandageAccessible(state: GameState): Boolean {
-        val inPack = state.pack[ItemId.BANDAGE] ?: 0
-        val inStash = if (state.location == LocationId.GARAGE) (state.stash[ItemId.BANDAGE] ?: 0) else 0
-        return inPack > 0 || inStash > 0
+    fun bestDrinkableItem(state: GameState): ItemId? {
+        val priority = buildList {
+            add(ItemId.CLEAN_WATER_BOTTLE)
+            add(ItemId.WILD_BERRY_JUICE)
+            if (state.water <= 40 || isSoaked(state) || state.health <= 75) {
+                add(ItemId.BERRY_HERBAL_TONIC)
+            }
+        }
+        for (item in priority) {
+            val inPack = state.pack[item] ?: 0
+            val inStash = if (state.location == LocationId.GARAGE) (state.stash[item] ?: 0) else 0
+            if (inPack > 0 || inStash > 0) return item
+        }
+        return null
     }
+
+    fun bestMedicalItem(state: GameState): ItemId? {
+        val preferKit = state.health <= 55 || (isSoaked(state) && state.health < GameState.MAX_HEALTH)
+        val order = if (preferKit) listOf(ItemId.FIRST_AID_KIT, ItemId.BANDAGE) else listOf(ItemId.BANDAGE, ItemId.FIRST_AID_KIT)
+        for (item in order) {
+            val inPack = state.pack[item] ?: 0
+            val inStash = if (state.location == LocationId.GARAGE) (state.stash[item] ?: 0) else 0
+            if (inPack > 0 || inStash > 0) return item
+        }
+        return null
+    }
+
+    fun hasBandageAccessible(state: GameState): Boolean = bestMedicalItem(state) != null
 
     fun packWeightHalfLb(state: GameState): Int =
         state.pack.entries.sumOf { (item, qty) -> item.weightHalfLb * qty }
 
     fun packLimitHalfLb(state: GameState): Int {
         val strRank = state.skills[SkillId.STRENGTH] ?: 1
-        var halfLb = (16 + 4 * (strRank - 1)) * 2
-        if (hasPersonalCart(state) || hasActiveLoanedCart(state)) {
-            halfLb += 12 // +6 lb, mutually exclusive
+        val bpBase = state.equippedBackpack.backpackBaseWeightHalfLb.takeIf { it > 0 } ?: 32
+        var halfLb = bpBase + (strRank - 1) * 8
+        val rideBonus = state.equippedRide?.rideWeightHalfLbBonus ?: 0
+        if (rideBonus > 0) {
+            halfLb += rideBonus
+        } else if (FacilityId.FIELD_CART in state.facilities || hasActiveLoanedCart(state)) {
+            halfLb += 12 // +6 lb legacy/loaned cart
         }
         if (state.bruised) {
             halfLb -= 4 // -2 lb
@@ -155,8 +336,12 @@ object GameRules {
 
     fun packSlotLimit(state: GameState): Int {
         val strRank = state.skills[SkillId.STRENGTH] ?: 1
-        var slots = 8 + 2 * (strRank - 1)
-        if (hasPersonalCart(state) || hasActiveLoanedCart(state)) {
+        val bpSlots = state.equippedBackpack.backpackBaseSlots.takeIf { it > 0 } ?: 8
+        var slots = bpSlots + 2 * (strRank - 1)
+        val rideSlots = state.equippedRide?.rideSlotsBonus ?: 0
+        if (rideSlots > 0) {
+            slots += rideSlots
+        } else if (FacilityId.FIELD_CART in state.facilities || hasActiveLoanedCart(state)) {
             slots += 4
         }
         return slots
@@ -361,12 +546,46 @@ object GameRules {
         state.stash.entries.sumOf { (item, qty) -> item.weightHalfLb * qty } +
             state.questStash.sumOf { it.weightHalfLb }
 
-    fun stashLimit(state: GameState): Int =
-        GameState.BASE_STASH_CAPACITY +
-            if (FacilityId.STASH_SHELVES in state.facilities) GameState.SHELVES_BONUS_CAPACITY else 0
+    fun stashLimit(state: GameState): Int = when (facilityLevel(state, FacilityId.STASH_SHELVES)) {
+        0 -> GameState.BASE_STASH_CAPACITY
+        1 -> GameState.BASE_STASH_CAPACITY + GameState.SHELVES_BONUS_CAPACITY
+        2 -> 120
+        else -> 180
+    }
 
     fun totalOwnedStock(state: GameState, item: ItemId): Int =
-        stashStockOf(state, item) + (state.pack[item] ?: 0)
+        stashStockOf(state, item) + (state.pack[item] ?: 0) +
+            (if (state.equippedHand == item) 1 else 0) +
+            (if (state.equippedBody == item) 1 else 0) +
+            (if (state.equippedRide == item) 1 else 0) +
+            (if (state.equippedBackpack == item) 1 else 0)
+
+    fun canBuildOrUpgradeFacility(state: GameState, facility: FacilityId): Boolean {
+        if (state.location != LocationId.GARAGE) return false
+        if (facility == FacilityId.COUNTY_FOOTBRIDGE || facility == FacilityId.HYDRO_DAM) return false
+        val level = facilityLevel(state, facility)
+        if (level >= facility.maxLevel) return false
+        if (level == 0) {
+            if ((facility == FacilityId.IRRIGATION_PUMP || facility == FacilityId.FIELD_CART || facility == FacilityId.SOLAR_LAMP) &&
+                FacilityId.WORKBENCH !in state.facilities
+            ) return false
+            if (facility == FacilityId.FIELD_CART && (state.skills[SkillId.MECHANICS] ?: 1) < 2 && !canUseJuneCartService(state)) {
+                return false
+            }
+            if (state.cash < facility.cashCost) return false
+            return facility.materials.all { (item, req) -> totalOwnedStock(state, item) >= req }
+        }
+        val spec = nextUpgradeSpec(state, facility) ?: return false
+        if (state.cash < spec.cashCost) return false
+        return spec.materials.all { (item, req) -> totalOwnedStock(state, item) >= req }
+    }
+
+    fun upgradeDurationMinutes(state: GameState, baseMinutes: Int): Int {
+        val mech = state.skills[SkillId.MECHANICS] ?: 1
+        var mins = if (mech >= 3) baseMinutes - 10 else baseMinutes
+        if (isDamPowered(state)) mins -= 5
+        return mins.coerceAtLeast(10)
+    }
 
     fun canBuildFacilityAfterUnload(state: GameState, facility: FacilityId, useJuneService: Boolean = false): Boolean {
         if (state.location != LocationId.GARAGE || facility in state.facilities) return false
@@ -538,6 +757,7 @@ object GameRules {
         if (isRested(state)) cost -= 2
         if (isSoaked(state)) cost += 2
         if (isHungry(state)) cost += 1
+        if (isThirsty(state)) cost += 1
         return cost.coerceAtLeast(0)
     }
 
@@ -546,6 +766,7 @@ object GameRules {
         if (isRested(state)) cost -= 2
         if (hasTool(state, ItemId.IRON_AXE)) cost -= 2
         if (isHungry(state)) cost += 1
+        if (isThirsty(state)) cost += 1
         return cost.coerceAtLeast(1)
     }
 
@@ -554,7 +775,34 @@ object GameRules {
         if (isRested(state)) cost -= 2
         if (hasTool(state, ItemId.IRON_AXE)) cost -= 2
         if (isHungry(state)) cost += 1
+        if (isThirsty(state)) cost += 1
         return cost.coerceAtLeast(1)
+    }
+
+    fun huntStaminaCost(state: GameState): Int {
+        var cost = 8
+        if (isRested(state)) cost -= 2
+        if (isHungry(state)) cost += 1
+        if (isThirsty(state)) cost += 1
+        return cost.coerceAtLeast(2)
+    }
+
+    fun rollFishingSpecies(state: GameState, isPerfect: Boolean = false): ItemId {
+        val countToday = if (state.fishedDay == state.day) state.fishCountToday else 0
+        val speciesRoll = deterministicRollPercent(state.worldSeed, state.day * 829L + countToday * 43L + state.location.ordinal * 7L)
+        val (blueOdds, catOdds, _) = fishingSpeciesOdds(state, isPerfect)
+        return when {
+            speciesRoll < blueOdds -> ItemId.BLUEGILL
+            speciesRoll < blueOdds + catOdds -> ItemId.FISH
+            else -> ItemId.YELLOW_PERCH
+        }
+    }
+
+    fun rollHuntPrey(state: GameState): HuntPrey {
+        val countToday = if (state.huntedDay == state.day) state.huntsToday else 0
+        val roll = deterministicRollPercent(state.worldSeed, state.day * 947L + countToday * 53L + state.lastActionId * 7L)
+        val boarOdds = if (state.weather != WeatherType.CLEAR || state.minuteOfDay >= 16 * 60) 48 else 35
+        return if (roll < boarOdds) HuntPrey.BOAR else HuntPrey.DEER
     }
 
     fun forageStaminaCost(state: GameState): Int {
@@ -702,20 +950,22 @@ object GameRules {
     fun gardenStatusSummary(state: GameState): String {
         if (FacilityId.GARDEN_BED !in state.facilities) return "Build a Garden Bed to start growing crops."
         val g = state.garden
+        val reqTicks = gardenTicksRequired(state)
+        val yieldQty = gardenHarvestQty(state)
         return when {
             !g.hasCrop -> "Empty plot. Next action: Plant 1 Seed Packet (10 min, 2 stamina)."
-            g.growthTicks >= 2 -> "Ripe crop! Next action: Harvest 3 Produce (10 min, 2 stamina)."
+            g.growthTicks >= reqTicks -> "Ripe crop! Next action: Harvest $yieldQty Tomatoes (10 min, 2 stamina)."
             g.wateredToday -> {
-                val remaining = 2 - g.growthTicks
-                "Watered today (${g.growthTicks}/2 growth). Expected harvest: Day ${state.day + remaining}."
+                val remaining = (reqTicks - g.growthTicks).coerceAtLeast(1)
+                "Watered today (${g.growthTicks}/$reqTicks growth). Expected harvest: Day ${state.day + remaining}."
             }
             isPumpRepaired(state) -> {
-                val remaining = 2 - g.growthTicks
-                "Dry today (${g.growthTicks}/2). Water now for Day ${state.day + remaining}, or pump waters at dawn (Day ${state.day + remaining + 1})."
+                val remaining = (reqTicks - g.growthTicks).coerceAtLeast(1)
+                "Dry today (${g.growthTicks}/$reqTicks). Water now for Day ${state.day + remaining}, or pump waters at dawn (Day ${state.day + remaining + 1})."
             }
             else -> {
-                val remaining = 2 - g.growthTicks
-                "Dry plot (${g.growthTicks}/2). Next action: Water plot (10 min, 2 stamina). Expected harvest: Day ${state.day + remaining}."
+                val remaining = (reqTicks - g.growthTicks).coerceAtLeast(1)
+                "Dry plot (${g.growthTicks}/$reqTicks). Next action: Water plot (10 min, 2 stamina). Expected harvest: Day ${state.day + remaining}."
             }
         }
     }
@@ -804,7 +1054,10 @@ object GameRules {
             DailyJobData(day, ItemId.YELLOW_PERCH, 2, 30, "Golden Perch Catch", "Antar 2 Ikan Perch Kuning"),
             DailyJobData(day, ItemId.CHANTERELLE, 2, 28, "Wild Chanterelle Order", "Antar 2 Jamur Chanterelle"),
             DailyJobData(day, ItemId.SHEET_METAL, 2, 28, "Sheet Metal Patching", "Antar 2 Pelat Baja"),
-            DailyJobData(day, ItemId.RIVER_SAND, 3, 14, "Masonry River Sand", "Antar 3 Pasir Sungai")
+            DailyJobData(day, ItemId.RIVER_SAND, 3, 14, "Masonry River Sand", "Antar 3 Pasir Sungai"),
+            DailyJobData(day, ItemId.IRON_BAR, 2, 28, "Forged Iron Bars", "Antar 2 Batangan Besi"),
+            DailyJobData(day, ItemId.CLEAR_GLASS, 2, 20, "Clear Window Glass", "Antar 2 Kaca Bening"),
+            DailyJobData(day, ItemId.ROASTED_VENISON, 2, 26, "Roasted Venison Plates", "Antar 2 Rusa Panggang")
         )
         val idx = deterministicRollPercent(worldSeed, day * 419L + 11L) % pool.size
         return pool[idx]
@@ -840,23 +1093,27 @@ object GameRules {
      */
     fun dropTableForLocation(loc: LocationId): List<MapDropEntry> = when (loc) {
         LocationId.GARAGE -> listOf(
-            MapDropEntry(ItemId.PRODUCE, "Garden Bed Harvest", "Panen Kebun Sayur", "100% (3× after 2 watered dawns)", "100% (3× setelah 2 fajar disiram)"),
-            MapDropEntry(ItemId.SMOKED_FISH, "Camp Stove Cook", "Masak Kompor Kayu", "100% (2×; +1 on PERFECT)", "100% (2×; +1 saat PERFECT)"),
-            MapDropEntry(ItemId.CAMP_STEW, "Camp Stove Cook", "Masak Kompor Kayu", "100% (1×; +1 on PERFECT)", "100% (1×; +1 saat PERFECT)"),
-            MapDropEntry(ItemId.BANDAGE, "Stove / Workbench", "Kompor / Meja Kerja", "100% (2 Yarrow + 1 Scrap)", "100% (2 Yarrow + 1 Rongsok)")
+            MapDropEntry(ItemId.PRODUCE, "Garden Bed Harvest", "Panen Kebun Sayur", "100% (3× Lv.1 · 4× Lv.2 · 1 dawn Lv.3)", "100% (3× Lv.1 · 4× Lv.2 · 1 fajar Lv.3)"),
+            MapDropEntry(ItemId.IRON_BAR, "Smelter Kiln", "Tungku Smelter", "2 Iron Ore + 1 Planks (+25–40% bonus Lv.2–3)", "2 Bijih Besi + 1 Papan (+25–40% bonus Lv.2–3)"),
+            MapDropEntry(ItemId.CLEAR_GLASS, "Smelter Kiln", "Tungku Smelter", "2 River Sand + 1 Planks (→ 2 Bottles)", "2 Pasir Sungai + 1 Papan (→ 2 Botol)"),
+            MapDropEntry(ItemId.CLEAN_WATER_BOTTLE, "Rain Barrel / Stove", "Tong Hujan / Kompor", "Free Rain Barrel refill or boil Empty Bottle", "Isi gratis Tong Hujan atau rebus Botol Kosong"),
+            MapDropEntry(ItemId.WILD_BERRY_JUICE, "Camp Stove Lv.1–2", "Kompor Lv.1–2", "2 Redberries + Clean Water (+Yarrow for Tonic)", "2 Beri + Air Bersih (+Yarrow utk Tonik)")
         )
         LocationId.MARKET -> listOf(
+            MapDropEntry(ItemId.CLEAN_WATER_BOTTLE, "Bell's Market Shop", "Toko Bell's Market", "Buy $3 (+50% Water, keeps Bottle)", "Beli $3 (+50% Haus, botol kembali)"),
+            MapDropEntry(ItemId.FIRST_AID_KIT, "Bell's Market Shop", "Toko Bell's Market", "Buy $14 (+70 HP, +15⚡, cures all)", "Beli $14 (+70 HP, +15⚡, sembuh total)"),
             MapDropEntry(ItemId.SEED_PACKET, "Bell's Market Shop", "Toko Bell's Market", "Buy $2 (8 AM–6 PM)", "Beli $2 (08:00–18:00)"),
             MapDropEntry(ItemId.RATION, "Bell's Market Shop", "Toko Bell's Market", "Buy $3 or Trade 1 Tomato", "Beli $3 atau Tukar 1 Tomat"),
-            MapDropEntry(ItemId.BANDAGE, "Bell's Market Shop", "Toko Bell's Market", "Buy $6 (8 AM–6 PM)", "Beli $6 (08:00–18:00)"),
+            MapDropEntry(ItemId.BANDAGE, "Bell's Market Shop", "Toko Bell's Market", "Buy $6 (+30 HP, clears Bruised)", "Beli $6 (+30 HP, sembuh Bruised)"),
             MapDropEntry(ItemId.PUMP_BEARING, "Bell's Market Shop", "Toko Bell's Market", "Buy $12 (spare part)", "Beli $12 (suku cadang)"),
             MapDropEntry(ItemId.BP_FISHING_ROD, "Daily Market Jobs", "Kontrak Harian Market", "100% on 2nd Job completed", "100% selesai Kontrak ke-2")
         )
         LocationId.QUARRY -> listOf(
+            MapDropEntry(ItemId.IRON_ORE, "Mine Iron Vein", "Tambang Bijih Besi", "100% (2×; +1 PERFECT · Smelts to Iron Bar)", "100% (2×; +1 PERFECT · Lebur jadi Besi Bar)"),
             MapDropEntry(ItemId.LUMBER, "Mine / Gather", "Tambang / Kumpul", "100% (2×, 3× Hatchet, +1 PERFECT)", "100% (2×, 3× Kapak, +1 PERFECT)"),
             MapDropEntry(ItemId.SCRAP, "Mine Scrap", "Tambang Besi", "100% (2×; +1 PERFECT)", "100% (2×; +1 PERFECT)"),
             MapDropEntry(ItemId.STONE, "Mine Slate", "Tambang Batu Slate", "100% (2×; +1 PERFECT)", "100% (2×; +1 PERFECT)"),
-            MapDropEntry(ItemId.RIVER_SAND, "Side-drop (Slate)", "Sampingan (Batu)", "35% Normal · 50% PERFECT (1×)", "35% Biasa · 50% PERFECT (1×)"),
+            MapDropEntry(ItemId.RIVER_SAND, "Side-drop (Slate/Ore)", "Sampingan (Batu/Bijih)", "35% Slate (50%★) · 18% Iron Ore", "35% Batu (50%★) · 18% Bijih Besi"),
             MapDropEntry(ItemId.SHEET_METAL, "Side-drop (Scrap/Slate)", "Sampingan (Besi/Batu)", "Scrap 12% (22%★) · Slate 8% (15%★)", "Besi 12% (22%★) · Batu 8% (15%★)"),
             MapDropEntry(ItemId.BP_IRON_AXE, "Rare Blueprint", "Blueprint Langka", "10% base + pity + PERFECT", "10% dasar + pity + PERFECT")
         )
@@ -872,6 +1129,9 @@ object GameRules {
             MapDropEntry(ItemId.BP_RAINCOAT, "Crates & Boxcar", "Peti & Gerbong", "10% Clear · 22% Rain + pity", "10% Cerah · 22% Hujan + pity")
         )
         LocationId.WOODS -> listOf(
+            MapDropEntry(ItemId.RAW_VENISON, "Hunt Deer (Bow)", "Berburu Rusa (Busur)", "52–65% Hunt (1–2× + 1 Leather)", "52–65% Berburu (1–2× + 1 Kulit)"),
+            MapDropEntry(ItemId.RAW_BOAR_MEAT, "Hunt Wild Boar (Bow)", "Berburu Babi (Busur)", "35–48% Hunt (1–2× + 2 Leather · Risky!)", "35–48% Berburu (1–2× + 2 Kulit · Agresif!)"),
+            MapDropEntry(ItemId.RAW_LEATHER, "Woods Hunting", "Berburu di Hutan", "100% on Hunt hit (Deer ×1 · Boar ×2)", "100% kena buruan (Rusa ×1 · Babi ×2)"),
             MapDropEntry(ItemId.LUMBER, "Chop Pine Trees", "Tebang Pinus", "100% (3×; +1 Hatchet/Storm/★)", "100% (3×; +1 Kapak/Badai/★)"),
             MapDropEntry(ItemId.BERRIES, "Forest Forage", "Forage Hutan", "82% combined (1–2× + Fog/★)", "82% gabungan (1–2× + Kabut/★)"),
             MapDropEntry(ItemId.HERBS, "Forest Forage", "Forage Hutan", "55% combined (1× + Fog/★)", "55% gabungan (1× + Kabut/★)"),

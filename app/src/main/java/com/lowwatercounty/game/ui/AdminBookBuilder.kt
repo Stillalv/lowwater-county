@@ -22,7 +22,9 @@ import com.lowwatercounty.game.sim.ItemId
 import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.NpcId
+import com.lowwatercounty.game.sim.SmeltRecipeId
 import com.lowwatercounty.game.sim.WeatherType
+import com.lowwatercounty.game.sim.WorkbenchGearRecipe
 
 /**
  * Secret Admin Compendium ("Book List"):
@@ -111,7 +113,7 @@ object AdminBookBuilder {
             addView(headRow)
             addView(
                 ui.smallText(
-                    "D${state.day} ${GameClock.formatTime12h(state.minuteOfDay)} · ${L10n.weatherName(state.weather)} · ${L10n.shortLocName(state.location)} · $${state.cash} · HP ${state.health} · ${state.stamina}⚡ · ${state.hunger}%",
+                    "D${state.day} ${GameClock.formatTime12h(state.minuteOfDay)} · ${L10n.weatherName(state.weather)} · ${L10n.shortLocName(state.location)} · $${state.cash} · HP ${state.health} · ${state.stamina}⚡ · ${state.hunger}% · Water ${state.water}%",
                     ui.recovery,
                     bold = true
                 )
@@ -266,10 +268,14 @@ object AdminBookBuilder {
 
                 val effects = buildList {
                     if (item.hungerRestore > 0) add("+${item.hungerRestore}% Hunger")
+                    if (item.waterRestore > 0) add("+${item.waterRestore}% Water")
                     if (item.staminaRestore > 0) add("+${item.staminaRestore}⚡")
                     if (item.healthRestore > 0) add("+${item.healthRestore} HP")
                     if (item.wellFedMinutes > 0) add("WellFed ${item.wellFedMinutes}m")
+                    if (item.hydratedMinutes > 0) add("Hydrated ${item.hydratedMinutes}m")
                     if (item.curesBruised) add("Cures Bruised")
+                    if (item.curesSoaked) add("Cures Soaked")
+                    item.equipSlot?.let { add("Slot: ${L10n.equipSlotLabel(it)}") }
                 }
                 if (effects.isNotEmpty()) {
                     addView(ui.smallText(effects.joinToString(" · "), ui.amber, bold = true))
@@ -462,14 +468,18 @@ object AdminBookBuilder {
         // 1. All 10 Facilities
         root.addView(ui.sectionHeader("${L10n.t("Facilities", "Fasilitas")} (${state.facilities.size}/${FacilityId.entries.size})"))
         for (fac in FacilityId.entries) {
-            val built = fac in state.facilities
+            val curLv = GameRules.facilityLevel(state, fac)
+            val built = curLv > 0
             val costStr = fac.materials.entries.joinToString(", ") { "${it.value}× ${L10n.itemShortTag(it.key)}" } + " + $${fac.cashCost}"
+            val lvStr = if (fac.maxLevel > 1) " Lv.$curLv/${fac.maxLevel}" else if (built) " ✓" else ""
             root.addView(ui.subCard(ui.deepSlot, if (built) ui.recovery else ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 4).apply {
-                addView(ui.iconTextRow(fac.propAsset, "${L10n.facilityName(fac)} [${fac.id}]" + if (built) " ✓" else "", if (built) ui.recovery else ui.amber, bold = true))
+                addView(ui.iconTextRow(fac.propAsset, "${L10n.facilityName(fac)} [${fac.id}]$lvStr", if (built) ui.recovery else ui.amber, bold = true))
                 addView(ui.smallText("$costStr · ${fac.baseMinutes}m", ui.recovery))
                 addView(ui.smallText(L10n.facilityEffect(fac), ui.paper))
-                if (!built) {
-                    addView(ui.primaryButton(L10n.t("Build Free (Admin)", "Bangun Gratis (Admin)"), compact = true) { cb.onUnlockFacility(fac) })
+                if (curLv < fac.maxLevel) {
+                    val btnLabel = if (curLv == 0) L10n.t("Build Free (Admin)", "Bangun Gratis (Admin)")
+                    else L10n.t("Upgrade → Lv.${curLv + 1} (Admin)", "Upgrade → Lv.${curLv + 1} (Admin)")
+                    addView(ui.primaryButton(btnLabel, compact = true) { cb.onUnlockFacility(fac) })
                 }
             })
         }
@@ -492,17 +502,26 @@ object AdminBookBuilder {
             })
         }
 
-        // 3. All 8 Recipes (Cook + Craft Gear)
+        // 3. All Recipes (Cook + Smelter + Blueprint Tools + Workbench Gear)
         root.addView(ui.spacer(4))
-        root.addView(ui.sectionHeader("${L10n.t("Cook & Craft Recipes", "Resep Masak & Craft")} (${CookRecipeId.entries.size + CraftToolRecipe.entries.size})"))
+        val totalRecipes = CookRecipeId.entries.size + SmeltRecipeId.entries.size + CraftToolRecipe.entries.size + WorkbenchGearRecipe.entries.size
+        root.addView(ui.sectionHeader("${L10n.t("Cook, Smelt & Craft Recipes", "Resep Masak, Tungku & Craft")} ($totalRecipes)"))
         root.addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 9, paddingV = 7, bottomMarginDp = 4).apply {
             for (r in CookRecipeId.entries) {
                 val ing = r.ingredients.entries.joinToString(" + ") { "${it.value} ${L10n.itemShortTag(it.key)}" }
-                addView(ui.iconTextRow(r.outputItem.iconAsset, "${r.outputQty}× ${L10n.itemName(r.outputItem)} ← $ing (${r.minutes}m)", ui.paper, iconSizeDp = 18, textSizeSp = 12f))
+                addView(ui.iconTextRow(r.outputItem.iconAsset, "[Stove Lv.${r.requiredStoveLevel}] ${r.outputQty}× ${L10n.itemName(r.outputItem)} ← $ing (${r.minutes}m)", ui.paper, iconSizeDp = 18, textSizeSp = 12f))
+            }
+            for (s in SmeltRecipeId.entries) {
+                val ing = s.ingredients.entries.joinToString(" + ") { "${it.value} ${L10n.itemShortTag(it.key)}" }
+                addView(ui.iconTextRow(s.outputItem.iconAsset, "[Smelt Lv.${s.requiredSmelterLevel}] ${s.outputQty}× ${L10n.itemName(s.outputItem)} ← $ing (${s.minutes}m)", ui.amber, iconSizeDp = 18, textSizeSp = 12f))
             }
             for (t in CraftToolRecipe.entries) {
                 val ing = t.materials.entries.joinToString(" + ") { "${it.value} ${L10n.itemShortTag(it.key)}" }
-                addView(ui.iconTextRow(t.tool.iconAsset, "${L10n.itemName(t.tool)} ← $ing + $${t.cashCost} (${t.minutes}m)", ui.recovery, iconSizeDp = 18, textSizeSp = 12f))
+                addView(ui.iconTextRow(t.tool.iconAsset, "[BP] ${L10n.itemName(t.tool)} ← $ing + $${t.cashCost} (${t.minutes}m)", ui.recovery, iconSizeDp = 18, textSizeSp = 12f))
+            }
+            for (w in WorkbenchGearRecipe.entries) {
+                val ing = w.materials.entries.joinToString(" + ") { "${it.value} ${L10n.itemShortTag(it.key)}" }
+                addView(ui.iconTextRow(w.outputItem.iconAsset, "[Bench Lv.${w.requiredBenchLevel}] ${L10n.itemName(w.outputItem)} ← $ing + $${w.cashCost} (${w.minutes}m)", ui.recovery, iconSizeDp = 18, textSizeSp = 12f))
             }
         })
     }

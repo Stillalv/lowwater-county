@@ -851,4 +851,232 @@ class InventoryAndObjectivesTest {
         }
         assertEquals(15, state.cash)
     }
+
+    @Test
+    fun v3WaterSmelterUpgradesEquipmentSlotsHuntingFishCookingAndFirstAidKit() {
+        L10n.lang = AppLang.EN
+
+        // 1. Water stat, Bottle return, Berry drinks, Rain Barrel refill & Hydrated rest bonus
+        var state = GameState(
+            location = LocationId.GARAGE,
+            water = 20,
+            stamina = 20,
+            health = 70,
+            soakedUntilAbsMin = GameRules.nowAbsMin(GameState()) + 90,
+            facilities = setOf(FacilityId.RAIN_BARREL, FacilityId.CAMP_STOVE),
+            facilityLevels = mapOf(FacilityId.RAIN_BARREL to 1, FacilityId.CAMP_STOVE to 2),
+            rainBarrelFilled = true,
+            pack = mapOf(
+                ItemId.EMPTY_GLASS_BOTTLE to 2,
+                ItemId.WILD_BERRY_JUICE to 1,
+                ItemId.BERRY_HERBAL_TONIC to 1
+            )
+        )
+        assertTrue(GameRules.isThirsty(state))
+        val barrelRes = GameEngine.drinkRainBarrel(state)
+        assertTrue(barrelRes.success)
+        state = barrelRes.state
+        assertEquals(70, state.water)
+        assertTrue(GameRules.isHydrated(state))
+        assertEquals(2, state.pack[ItemId.CLEAN_WATER_BOTTLE])
+        assertNull(state.pack[ItemId.EMPTY_GLASS_BOTTLE])
+
+        // Hydrated rest grants +25 stamina instead of +20!
+        val beforeRestStam = state.stamina
+        val restRes = GameEngine.restAtHome(state)
+        assertTrue(restRes.success)
+        assertEquals((beforeRestStam + 25).coerceAtMost(GameState.MAX_STAMINA), restRes.state.stamina)
+
+        // Drinking Berry Herbal Tonic restores water + health, cures Soaked, and returns Empty Glass Bottle!
+        val tonicRes = GameEngine.drinkItem(state.copy(water = 20, health = 60), ItemId.BERRY_HERBAL_TONIC)
+        assertTrue(tonicRes.success)
+        assertEquals(100, tonicRes.state.water)
+        assertEquals(80, tonicRes.state.health)
+        assertFalse(GameRules.isSoaked(tonicRes.state))
+        assertEquals(1, tonicRes.state.pack[ItemId.EMPTY_GLASS_BOTTLE])
+
+        // 2. Quarry Iron Ore + Smelter Kiln Lv.1 -> Lv.2 -> Lv.3 (Iron Bar, Clear Glass, Bottles, Scrap Recycle)
+        var mineState = GameState(location = LocationId.QUARRY, stamina = 60, water = 100)
+        val oreRes = GameEngine.mineAtQuarry(mineState, ItemId.IRON_ORE, MinigameResult(grade = MinigameGrade.PERFECT, bonusYield = 1))
+        assertTrue(oreRes.success)
+        assertEquals(3, oreRes.state.pack[ItemId.IRON_ORE])
+
+        var garage = GameState(
+            location = LocationId.GARAGE,
+            cash = 500,
+            facilities = setOf(FacilityId.SMELTER, FacilityId.WORKBENCH, FacilityId.CAMP_STOVE, FacilityId.GARDEN_BED, FacilityId.STASH_SHELVES),
+            facilityLevels = mapOf(
+                FacilityId.SMELTER to 1,
+                FacilityId.WORKBENCH to 1,
+                FacilityId.CAMP_STOVE to 1,
+                FacilityId.GARDEN_BED to 1,
+                FacilityId.STASH_SHELVES to 1
+            ),
+            stash = mapOf(
+                ItemId.IRON_ORE to 4,
+                ItemId.RIVER_SAND to 4,
+                ItemId.LUMBER to 50,
+                ItemId.STONE to 20,
+                ItemId.SCRAP to 20,
+                ItemId.COPPER_WIRE to 20,
+                ItemId.RAW_LEATHER to 20,
+                ItemId.HERBS to 10,
+                ItemId.PUMP_BEARING to 1,
+                ItemId.BLUEGILL to 2,
+                ItemId.YELLOW_PERCH to 1,
+                ItemId.PRODUCE to 4,
+                ItemId.BERRIES to 6,
+                ItemId.CLEAN_WATER_BOTTLE to 3,
+                ItemId.RAW_VENISON to 2,
+                ItemId.RAW_BOAR_MEAT to 2,
+                ItemId.CHANTERELLE to 1,
+                ItemId.BANDAGE to 2
+            )
+        )
+        // Smelt Iron Bar & Clear Glass -> 2 Empty Bottles
+        garage = GameEngine.smeltRecipe(garage, SmeltRecipeId.IRON_BAR).also { assertTrue(it.success) }.state
+        garage = GameEngine.smeltRecipe(garage, SmeltRecipeId.CLEAR_GLASS).also { assertTrue(it.success) }.state
+        assertTrue(GameRules.totalOwnedStock(garage, ItemId.IRON_BAR) >= 1)
+        assertTrue(GameRules.totalOwnedStock(garage, ItemId.CLEAR_GLASS) >= 1)
+        garage = GameEngine.smeltRecipe(garage, SmeltRecipeId.GLASS_BOTTLES).also { assertTrue(it.success) }.state
+        assertTrue(GameRules.totalOwnedStock(garage, ItemId.EMPTY_GLASS_BOTTLE) >= 2)
+        // Scrap recycling requires Smelter Lv.3
+        assertFalse(GameEngine.smeltRecipe(garage, SmeltRecipeId.RECYCLE_SCRAP_IRON).success)
+
+        // Upgrade Stash Shelves Lv.1 (80) -> Lv.2 (120) -> Lv.3 (180), Smelter -> Lv.3, Garden -> Lv.3, Stove -> Lv.3, Bench -> Lv.3
+        garage = garage.copy(stash = garage.stash + (ItemId.IRON_BAR to 40) + (ItemId.CLEAR_GLASS to 20))
+        assertEquals(80, GameRules.stashLimit(garage))
+        garage = GameEngine.upgradeFacility(garage, FacilityId.STASH_SHELVES).also { assertTrue(it.success) }.state
+        assertEquals(120, GameRules.stashLimit(garage))
+        garage = GameEngine.upgradeFacility(garage, FacilityId.STASH_SHELVES).also { assertTrue(it.success) }.state
+        assertEquals(180, GameRules.stashLimit(garage))
+        assertFalse(GameEngine.upgradeFacility(garage, FacilityId.STASH_SHELVES).success) // Already MAX
+
+        garage = GameEngine.upgradeFacility(garage, FacilityId.SMELTER).also { assertTrue(it.success) }.state
+        garage = GameEngine.upgradeFacility(garage, FacilityId.SMELTER).also { assertTrue(it.success) }.state
+        assertEquals(3, GameRules.facilityLevel(garage, FacilityId.SMELTER))
+        assertTrue(GameEngine.smeltRecipe(garage, SmeltRecipeId.RECYCLE_SCRAP_IRON).success)
+
+        garage = GameEngine.upgradeFacility(garage, FacilityId.GARDEN_BED).also { assertTrue(it.success) }.state
+        assertEquals(4, GameRules.gardenHarvestQty(garage))
+        assertEquals(2, GameRules.gardenTicksRequired(garage))
+        garage = GameEngine.upgradeFacility(garage, FacilityId.GARDEN_BED).also { assertTrue(it.success) }.state
+        assertEquals(1, GameRules.gardenTicksRequired(garage))
+
+        // 3. Equipment Slots: Ride Cart & Backpack MUST be equipped to grant capacity; strict over-capacity guard!
+        garage = GameEngine.upgradeFacility(garage, FacilityId.WORKBENCH).also { assertTrue(it.success) }.state
+        garage = GameEngine.upgradeFacility(garage, FacilityId.WORKBENCH).also { assertTrue(it.success) }.state
+        val baseCapW = GameRules.packLimitHalfLb(garage)
+        val baseCapS = GameRules.packSlotLimit(garage)
+
+        garage = GameEngine.craftWorkbenchGear(garage, WorkbenchGearRecipe.WOODEN_HAND_CART).also { assertTrue(it.success) }.state
+        // Sitting in Pack/Stash gives ZERO capacity bonus!
+        assertEquals(baseCapW, GameRules.packLimitHalfLb(garage))
+        assertEquals(baseCapS, GameRules.packSlotLimit(garage))
+
+        // Equipping Wooden Hand Cart in Ride slot grants +8 lb (16 half-lb) & +4 slots!
+        val cartFromStash = (garage.pack[ItemId.WOODEN_HAND_CART] ?: 0) == 0
+        garage = GameEngine.equipItem(garage, ItemId.WOODEN_HAND_CART, fromStash = cartFromStash).also { assertTrue(it.success) }.state
+        assertEquals(ItemId.WOODEN_HAND_CART, garage.equippedRide)
+        assertEquals(baseCapW + 16, GameRules.packLimitHalfLb(garage))
+        assertEquals(baseCapS + 4, GameRules.packSlotLimit(garage))
+
+        // Over-capacity guard blocks unequipping Ride cart when Pack weight exceeds limit without cart!
+        val heavyState = garage.copy(pack = mapOf(ItemId.STONE to 7)) // 7 * 6 = 42 half-lb > 32 half-lb base!
+        assertFalse("Must refuse unequipping Ride cart when Pack exceeds base capacity", GameEngine.unequipSlot(heavyState, EquipSlot.RIDE).success)
+
+        // Upgrade Backpack to Expedition Pack -> 16 base slots & 30 lb (60 half-lb) base!
+        garage = GameEngine.craftWorkbenchGear(garage, WorkbenchGearRecipe.EXPEDITION_PACK).also { assertTrue(it.success) }.state
+        val bpFromStash = (garage.pack[ItemId.EXPEDITION_PACK] ?: 0) == 0
+        garage = GameEngine.equipItem(garage, ItemId.EXPEDITION_PACK, fromStash = bpFromStash).also { assertTrue(it.success) }.state
+        assertEquals(ItemId.EXPEDITION_PACK, garage.equippedBackpack)
+        assertEquals(60 + 16, GameRules.packLimitHalfLb(garage))
+        assertEquals(16 + 4, GameRules.packSlotLimit(garage))
+
+        // 4. All 6 new Fish & Meat dishes cook cleanly across Stove Lv.1 -> Lv.3
+        garage = GameEngine.cookRecipe(garage, CookRecipeId.GRILLED_BLUEGILL).also { assertTrue(it.success) }.state
+        garage = GameEngine.cookRecipe(garage, CookRecipeId.ROASTED_VENISON).also { assertTrue(it.success) }.state
+        garage = GameEngine.cookRecipe(garage, CookRecipeId.SMOKED_BOAR_JERKY).also { assertTrue(it.success) }.state
+        assertFalse(GameEngine.cookRecipe(garage, CookRecipeId.GOLDEN_PERCH_FILLET).success) // Needs Stove Lv.2
+        garage = GameEngine.upgradeFacility(garage, FacilityId.CAMP_STOVE).also { assertTrue(it.success) }.state
+        garage = GameEngine.cookRecipe(garage, CookRecipeId.GOLDEN_PERCH_FILLET).also { assertTrue(it.success) }.state
+        garage = GameEngine.cookRecipe(garage, CookRecipeId.BOAR_HUNTER_STEW).also { assertTrue(it.success) }.state
+        assertFalse(GameEngine.cookRecipe(garage, CookRecipeId.CHANTERELLE_VENISON_SKILLET).success) // Needs Stove Lv.3
+        garage = GameEngine.upgradeFacility(garage, FacilityId.CAMP_STOVE).also { assertTrue(it.success) }.state
+        garage = GameEngine.cookRecipe(garage, CookRecipeId.CHANTERELLE_VENISON_SKILLET).also { assertTrue(it.success) }.state
+
+        // 5. Pine Ridge Woods Hunting (Deer + Boar + Hunter Vest damage halving) & Fishing Rarity Escape
+        val woodsNoBow = GameState(location = LocationId.WOODS)
+        assertFalse(GameEngine.huntWoods(woodsNoBow, HuntPrey.DEER).success)
+
+        val woodsBow = GameState(
+            location = LocationId.WOODS,
+            health = 100,
+            stamina = 60,
+            pack = mapOf(ItemId.HUNTING_BOW to 1)
+        )
+        val deerBullseye = GameEngine.huntWoods(woodsBow, HuntPrey.DEER, MinigameResult(grade = MinigameGrade.PERFECT))
+        assertTrue(deerBullseye.success)
+        assertEquals(ItemId.HUNTING_BOW, deerBullseye.state.equippedHand) // Smart auto-equip!
+        assertEquals(2, deerBullseye.state.pack[ItemId.RAW_VENISON])
+        assertEquals(2, deerBullseye.state.pack[ItemId.RAW_LEATHER])
+
+        // Wild Boar miss charges for -12 HP unarmored, and -6 HP with Leather Hunter Vest!
+        val boarChargeUnarmored = GameEngine.huntWoods(woodsBow, HuntPrey.BOAR, MinigameResult(grade = MinigameGrade.HAZARD))
+        assertTrue(boarChargeUnarmored.success)
+        assertEquals(88, boarChargeUnarmored.state.health)
+        assertTrue(boarChargeUnarmored.state.bruised)
+
+        val boarChargeArmored = GameEngine.huntWoods(
+            woodsBow.copy(equippedBody = ItemId.LEATHER_HUNTER_VEST),
+            HuntPrey.BOAR,
+            MinigameResult(grade = MinigameGrade.HAZARD)
+        )
+        assertTrue(boarChargeArmored.success)
+        assertEquals(94, boarChargeArmored.state.health) // -6 HP!
+
+        // Fishing rarity escape: Rare Yellow Perch escapes on HAZARD, Common Bluegill still caught
+        val damFish = GameState(location = LocationId.DAM, equippedHand = ItemId.FISHING_ROD, stamina = 60)
+        val perchEscape = GameEngine.fishAtWater(damFish, MinigameResult(grade = MinigameGrade.HAZARD), preRolledSpecies = ItemId.YELLOW_PERCH)
+        assertTrue(perchEscape.success)
+        assertNull("Rare Yellow Perch should escape when fishing tension fails", perchEscape.state.pack[ItemId.YELLOW_PERCH])
+
+        val bluegillSafe = GameEngine.fishAtWater(damFish, MinigameResult(grade = MinigameGrade.HAZARD), preRolledSpecies = ItemId.BLUEGILL)
+        assertTrue(bluegillSafe.success)
+        assertEquals(1, bluegillSafe.state.pack[ItemId.BLUEGILL])
+
+        // 6. Physical First Aid Kit at Bell's Market (paid & FREE from Mae) + portable heal!
+        val market = GameState(
+            location = LocationId.MARKET,
+            minuteOfDay = 10 * 60,
+            health = 25,
+            stamina = 30,
+            bruised = true,
+            soakedUntilAbsMin = GameRules.nowAbsMin(GameState(minuteOfDay = 10 * 60)) + 60,
+            cash = 20,
+            flags = setOf("mae.free_aid_available")
+        )
+        val kitFree = GameEngine.receiveFirstAid(market)
+        assertTrue(kitFree.success)
+        assertEquals(20, kitFree.state.cash) // Free from Mae!
+        assertEquals(1, kitFree.state.pack[ItemId.FIRST_AID_KIT])
+        assertEquals(25, kitFree.state.health) // Portable item, not auto-consumed!
+
+        val healed = GameEngine.useMedicalItem(kitFree.state, ItemId.FIRST_AID_KIT)
+        assertTrue(healed.success)
+        assertEquals(95, healed.state.health)
+        assertEquals(45, healed.state.stamina)
+        assertFalse(healed.state.bruised)
+        assertFalse(GameRules.isSoaked(healed.state))
+
+        // 7. Codec round-trip preserves every new v3.0.0 field cleanly!
+        val encoded = GameStateCodec.encode(garage)
+        val decoded = GameStateCodec.decode(encoded)
+        assertEquals(garage.water, decoded.water)
+        assertEquals(garage.facilityLevels, decoded.facilityLevels)
+        assertEquals(garage.equippedBackpack, decoded.equippedBackpack)
+        assertEquals(garage.equippedRide, decoded.equippedRide)
+        assertEquals(garage.equippedHand, decoded.equippedHand)
+        assertEquals(garage.equippedBody, decoded.equippedBody)
+    }
 }

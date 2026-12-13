@@ -10,6 +10,7 @@ import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.lowwatercounty.game.sim.EquipSlot
 import com.lowwatercounty.game.sim.GameClock
 import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
@@ -26,6 +27,7 @@ enum class PackStorageTab { BACKPACK, STASH }
 data class PackUiState(
     val storageTab: PackStorageTab = PackStorageTab.BACKPACK,
     val selectedSlotIndex: Int = 0,
+    val selectedEquipSlot: EquipSlot? = null,
     val allowEmptySelection: Boolean = false,
     val sortByWeight: Boolean = false,
     val categoryFilter: ItemCategory? = null,
@@ -229,7 +231,10 @@ object MapAndPackScreenBuilder {
         val onUpdateUiState: (PackUiState) -> Unit,
         val onOpenCharacter: () -> Unit,
         val onEatItem: (ItemId) -> Unit,
-        val onUseBandage: () -> Unit,
+        val onDrinkItem: (ItemId) -> Unit,
+        val onUseMedicalItem: (ItemId) -> Unit,
+        val onEquipItem: (ItemId, Boolean) -> Unit,
+        val onUnequipSlot: (EquipSlot) -> Unit,
         val onLearnBlueprint: (ItemId) -> Unit,
         val onUnloadItem: (ItemId, Int) -> Unit,
         val onUnloadAll: () -> Unit,
@@ -291,6 +296,65 @@ object MapAndPackScreenBuilder {
             addView(ui.progressBar(weightRatio, weightColor, heightDp = 6))
         })
 
+        // 1b. 4-Slot Player Equipment Strip (Ride | Backpack | Hand | Body)
+        root.addView(ui.panel(paddingH = 8, paddingV = 6, bottomMarginDp = 5).apply {
+            val eqRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                isBaselineAligned = false
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+            EquipSlot.entries.forEachIndexed { idx, slot ->
+                val equipped = GameRules.equippedIn(state, slot)
+                val isSel = packUi.selectedEquipSlot == slot
+                val cell = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    isClickable = true
+                    isFocusable = true
+                    minimumHeight = ui.dp(62)
+                    contentDescription = "Equipment slot ${slot.id}: ${equipped?.displayName ?: "Empty"}"
+                    background = ui.pixelSlotDrawable(isEmpty = equipped == null, isSelected = isSel, isQuest = false)
+                    setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                        if (idx > 0) marginStart = ui.dp(4)
+                    }
+                    addView(TextView(context).apply {
+                        text = L10n.equipSlotLabel(slot)
+                        gravity = Gravity.CENTER
+                        setTextColor(if (isSel) ui.amber else ui.recovery)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                        ui.applyFont(this, bold = true)
+                        maxLines = 1
+                    })
+                    addView(ui.pixelIcon(equipped?.iconAsset ?: slot.emptyIconAsset, 24).apply {
+                        alpha = if (equipped != null) 1f else 0.45f
+                        (layoutParams as LinearLayout.LayoutParams).apply {
+                            topMargin = ui.dp(2)
+                            bottomMargin = ui.dp(1)
+                        }
+                    })
+                    addView(TextView(context).apply {
+                        text = equipped?.let { L10n.itemShortTag(it) } ?: L10n.t("Empty", "Kosong")
+                        gravity = Gravity.CENTER
+                        setTextColor(if (equipped != null) ui.paper else ui.disabledText)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                        ui.applyFont(this, bold = equipped != null)
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    })
+                    setOnClickListener {
+                        ui.haptic(it)
+                        cb.onUpdateUiState(packUi.copy(selectedEquipSlot = slot))
+                    }
+                }
+                eqRow.addView(cell)
+            }
+            addView(eqRow)
+        })
+
         // 2. 2-Way Switcher: Backpack | Garage Stash (Gear lives physically inside Pack/Stash!)
         val tabIdx = when (packUi.storageTab) {
             PackStorageTab.BACKPACK -> 0
@@ -305,7 +369,7 @@ object MapAndPackScreenBuilder {
                 selectedIndex = tabIdx
             ) { idx ->
                 val nextTab = if (idx == 0) PackStorageTab.BACKPACK else PackStorageTab.STASH
-                cb.onUpdateUiState(packUi.copy(storageTab = nextTab, categoryFilter = null, selectedSlotIndex = 0, allowEmptySelection = false))
+                cb.onUpdateUiState(packUi.copy(storageTab = nextTab, categoryFilter = null, selectedSlotIndex = 0, selectedEquipSlot = null, allowEmptySelection = false))
             }
         )
 
@@ -397,9 +461,9 @@ object MapAndPackScreenBuilder {
                     val slotIdx = idx + c
                     if (slotIdx < slots.size) {
                         val slot = slots[slotIdx]
-                        val selected = slotIdx == safeIdx
+                        val selected = packUi.selectedEquipSlot == null && slotIdx == safeIdx
                         val cell = buildPixelSlotCell(context, ui, slot, selected) {
-                            cb.onUpdateUiState(packUi.copy(selectedSlotIndex = slotIdx, allowEmptySelection = slot.isEmpty))
+                            cb.onUpdateUiState(packUi.copy(selectedSlotIndex = slotIdx, selectedEquipSlot = null, allowEmptySelection = slot.isEmpty))
                         }
                         cell.layoutParams = LinearLayout.LayoutParams(0, slotH, 1f).apply {
                             if (c > 0) marginStart = ui.dp(4)
@@ -538,6 +602,51 @@ object MapAndPackScreenBuilder {
         slot: PackSlot?,
         cb: PackCallbacks
     ): View = ui.panel(paddingH = 14, paddingV = 12, bottomMarginDp = 6).apply {
+        val inspectedEqSlot = packUi.selectedEquipSlot
+        if (inspectedEqSlot != null) {
+            val eqItem = GameRules.equippedIn(state, inspectedEqSlot)
+            val slotLbl = L10n.equipSlotLabel(inspectedEqSlot)
+            if (eqItem == null) {
+                val hint = when (inspectedEqSlot) {
+                    EquipSlot.RIDE -> L10n.t(
+                        "Empty Ride Slot — Craft a Wooden Hand Cart (Workbench Lv.2) or Iron Cargo Cart (Lv.3) and equip it here for +8 to +14 lb & +4 to +6 extra Pack slots!",
+                        "Slot Ride Kosong — Craft Gerobak Kayu (Meja Lv.2) atau Gerobak Besi (Lv.3) lalu pasang di sini untuk +8 s/d +14 lb & +4 s/d +6 kotak Tas!"
+                    )
+                    EquipSlot.HAND -> L10n.t(
+                        "Empty Hand Slot — Equip Fishing Rod, Forged Hatchet, Hunting Bow, or Oil Lantern from Pack (also auto-equips during actions).",
+                        "Slot Tangan Kosong — Pasang Joran, Kapak, Busur, atau Lentera dari Tas (otomatis terpasang saat beraksi)."
+                    )
+                    EquipSlot.BODY -> L10n.t(
+                        "Empty Body Slot — Equip Yellow Oilskin Coat (Rain immunity) or Leather Hunter Vest (-50% Boar & combat damage).",
+                        "Slot Tubuh Kosong — Pasang Jas Hujan Kuning (kebal hujan) atau Rompi Kulit (-50% damage Babi & konflik)."
+                    )
+                    EquipSlot.BACKPACK -> ""
+                }
+                addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 10, paddingV = 10, bottomMarginDp = 0).apply {
+                    addView(ui.iconTextRow(inspectedEqSlot.emptyIconAsset, "$slotLbl · ${L10n.t("Empty", "Kosong")}", ui.amber, bold = true))
+                    addView(ui.bodyText(hint, ui.paper, sizeSp = 12.5f))
+                })
+                return@apply
+            }
+            addView(ui.iconTextRow(eqItem.iconAsset, "${L10n.itemName(eqItem)} · [$slotLbl ✓]", ui.amber, bold = true, iconSizeDp = 28, textSizeSp = 15f))
+            addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 10, paddingV = 8, bottomMarginDp = 8).apply {
+                addView(ui.bodyText(L10n.itemDescription(eqItem), ui.paper, sizeSp = 12.5f))
+                addView(ui.smallText("${L10n.t("Source", "Sumber")}: ${L10n.itemSource(eqItem)}", ui.recovery))
+            })
+            if (inspectedEqSlot == EquipSlot.BACKPACK) {
+                addView(ui.smallText(
+                    L10n.t("Backpack slot stays equipped. Select a bigger Backpack in Pack/Stash and tap Equip to upgrade!", "Slot Tas selalu terpasang. Pilih tas yang lebih besar di Tas/Gudang lalu ketuk Pasang!"),
+                    ui.recovery
+                ))
+            } else {
+                addView(ui.secondaryButton(
+                    L10n.t("Unequip ${L10n.itemShortTag(eqItem)} → Pack", "Lepas ${L10n.itemShortTag(eqItem)} → Tas"),
+                    compact = true
+                ) { cb.onUnequipSlot(inspectedEqSlot) }.apply { contentDescription = "Unequip Slot ${inspectedEqSlot.id}" })
+            }
+            return@apply
+        }
+
         val item = slot?.item
         if (item == null) {
             addView(
@@ -657,18 +766,30 @@ object MapAndPackScreenBuilder {
                         )
                     }
                     if (item.isEquipTool) {
-                        val inPackTab = packUi.storageTab == PackStorageTab.BACKPACK
-                        addChip(
-                            if (inPackTab) L10n.t("✓ Active in Pack", "✓ Aktif di Tas") else L10n.t("Pack to Use", "Bawa utk Pakai"),
-                            if (inPackTab) ui.paper else ui.riverInk,
-                            if (inPackTab) UiKit.PillStyle.GREEN else UiKit.PillStyle.AMBER
-                        )
+                        val eqSlot = item.equipSlot
+                        val requiresSlot = eqSlot == EquipSlot.RIDE || eqSlot == EquipSlot.BACKPACK
+                        if (requiresSlot) {
+                            addChip(
+                                L10n.t("Equip in ${L10n.equipSlotLabel(eqSlot!!)}", "Pasang di ${L10n.equipSlotLabel(eqSlot!!)}"),
+                                ui.riverInk,
+                                UiKit.PillStyle.AMBER
+                            )
+                        } else {
+                            val inPackTab = packUi.storageTab == PackStorageTab.BACKPACK
+                            addChip(
+                                if (inPackTab) L10n.t("✓ Active in Pack", "✓ Aktif di Tas") else L10n.t("Pack to Use", "Bawa utk Pakai"),
+                                if (inPackTab) ui.paper else ui.riverInk,
+                                if (inPackTab) UiKit.PillStyle.GREEN else UiKit.PillStyle.AMBER
+                            )
+                        }
                         addChip(L10n.t("Safe on Rescue", "Aman Rescue"), ui.paper, UiKit.PillStyle.GREEN)
                     }
                     item.sellPrice?.let { price -> addChip("$$price/ea", ui.amber) }
+                    if (item.waterRestore > 0) addChip("+${item.waterRestore}% ${L10n.t("Water", "Air")}", ui.paper, UiKit.PillStyle.BLUE)
                     if (item.hungerRestore > 0) addChip("+${item.hungerRestore}% ${L10n.t("Food", "Lapar")}", ui.paper, UiKit.PillStyle.GREEN)
                     if (item.staminaRestore > 0) addChip("+${item.staminaRestore}⚡", ui.riverInk, UiKit.PillStyle.AMBER)
                     if (item.healthRestore > 0) addChip("+${item.healthRestore} HP", ui.paper, UiKit.PillStyle.GREEN)
+                    if (item.hydratedMinutes > 0) addChip("Hydrated ${item.hydratedMinutes}m", ui.paper, UiKit.PillStyle.BLUE)
                 }
                 pillScroll.addView(pillRow)
                 addView(pillScroll)
@@ -709,14 +830,31 @@ object MapAndPackScreenBuilder {
 
         // Action Buttons for selected item
         val actions = mutableListOf<View>()
-        if (item.isEdible && (packUi.storageTab == PackStorageTab.BACKPACK || state.location == LocationId.GARAGE)) {
+        val fromStash = packUi.storageTab == PackStorageTab.STASH
+        if (item.equipSlot != null && (!fromStash || state.location == LocationId.GARAGE)) {
+            val slotLbl = L10n.equipSlotLabel(item.equipSlot)
+            actions.add(ui.primaryButton(L10n.t("Equip → $slotLbl", "Pasang → $slotLbl"), compact = true) {
+                cb.onEquipItem(item, fromStash)
+            }.apply { contentDescription = "Equip ${item.displayName}" })
+        }
+        if (item.isDrinkable && (!fromStash || state.location == LocationId.GARAGE)) {
+            actions.add(ui.primaryButton(L10n.t("Drink (+${item.waterRestore}% Water)", "Minum (+${item.waterRestore}% Air)"), compact = true) {
+                cb.onDrinkItem(item)
+            }.apply { contentDescription = "Drink ${item.displayName}" })
+        }
+        if (item.isEdible && (!fromStash || state.location == LocationId.GARAGE)) {
             actions.add(ui.primaryButton(L10n.t("Eat (+${item.hungerRestore}% Hunger)", "Makan (+${item.hungerRestore}% Lapar)"), compact = true) {
                 cb.onEatItem(item)
             })
         }
-        if (item.isMedical && (packUi.storageTab == PackStorageTab.BACKPACK || state.location == LocationId.GARAGE)) {
-            actions.add(ui.primaryButton(L10n.t("Use Bandage (+30 HP)", "Pakai Perban (+30 HP)"), compact = true) {
-                cb.onUseBandage()
+        if (item.isMedical && (!fromStash || state.location == LocationId.GARAGE)) {
+            val medLabel = if (item == ItemId.FIRST_AID_KIT) {
+                L10n.t("Use Kit (+70 HP, +15⚡)", "Pakai P3K (+70 HP, +15⚡)")
+            } else {
+                L10n.t("Use Gauze (+30 HP)", "Pakai Perban (+30 HP)")
+            }
+            actions.add(ui.primaryButton(medLabel, compact = true) {
+                cb.onUseMedicalItem(item)
             })
         }
         if (item.isBlueprint && (packUi.storageTab == PackStorageTab.BACKPACK || state.location == LocationId.GARAGE)) {

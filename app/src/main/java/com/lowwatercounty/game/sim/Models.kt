@@ -87,6 +87,24 @@ enum class ItemRarity(val labelEn: String, val labelId: String) {
     EPIC("Epic", "Epik")
 }
 
+enum class EquipSlot(val id: String, val emptyIconAsset: String) {
+    RIDE("ride", "runtime/ui/ic_slot_ride_24.png"),
+    BACKPACK("backpack", "runtime/ui/ic_slot_backpack_24.png"),
+    HAND("hand", "runtime/ui/ic_slot_hand_24.png"),
+    BODY("body", "runtime/ui/ic_slot_body_24.png")
+}
+
+enum class HuntPrey(
+    val id: String,
+    val spriteAsset: String,
+    val meatItem: ItemId,
+    val leatherQty: Int,
+    val isDangerous: Boolean
+) {
+    DEER("deer", "runtime/minigames/mg_hunt_deer_48.png", ItemId.RAW_VENISON, 1, false),
+    BOAR("boar", "runtime/minigames/mg_hunt_boar_48.png", ItemId.RAW_BOAR_MEAT, 2, true)
+}
+
 enum class ItemId(
     val id: String,
     val displayName: String,
@@ -100,11 +118,20 @@ enum class ItemId(
     val usageHint: String,
     val sourceHint: String,
     val hungerRestore: Int = 0,
+    val waterRestore: Int = 0,
     val staminaRestore: Int = 0,
     val healthRestore: Int = 0,
     val wellFedMinutes: Int = 0,
+    val hydratedMinutes: Int = 0,
     val curesBruised: Boolean = false,
+    val curesSoaked: Boolean = false,
+    val returnsEmptyBottle: Boolean = false,
     val isEquipTool: Boolean = false,
+    val equipSlot: EquipSlot? = null,
+    val backpackBaseSlots: Int = 0,
+    val backpackBaseWeightHalfLb: Int = 0,
+    val rideSlotsBonus: Int = 0,
+    val rideWeightHalfLbBonus: Int = 0,
     val blueprintForTool: ItemId? = null,
     val rarity: ItemRarity = ItemRarity.COMMON
 ) {
@@ -355,6 +382,7 @@ enum class ItemId(
         usageHint = "Keep in Pack to fish at Lowwater Rail Yard & Old Hydro Dam. Unload to Stash when not needed.",
         sourceHint = "Learn Blueprint, then craft at Mercer Garage Workbench (2 Pine Planks, 2 Rusty Scrap, $5).",
         isEquipTool = true,
+        equipSlot = EquipSlot.HAND,
         rarity = ItemRarity.RARE
     ),
     IRON_AXE(
@@ -370,6 +398,7 @@ enum class ItemId(
         usageHint = "Keep in Pack for Pine Ridge Woods & Quarry work. Unload to Stash to save carry weight.",
         sourceHint = "Learn Blueprint, then craft at Mercer Garage Workbench (2 Planks, 4 Scrap, 2 Slate, $10).",
         isEquipTool = true,
+        equipSlot = EquipSlot.HAND,
         rarity = ItemRarity.RARE
     ),
     RAINCOAT(
@@ -381,10 +410,11 @@ enum class ItemId(
         sellPrice = 8,
         buyPrice = null,
         iconAsset = "runtime/items/item_yellow_oilskin_coat_32.png",
-        description = "Waxed yellow hooded rain coat (1.0 lb). Carry in Pack for full immunity to Soaked during Rain & High Water.",
-        usageHint = "Keep in Pack on Rain days to avoid Soaked stamina penalties.",
+        description = "Waxed yellow hooded rain coat (1.0 lb). Wear in Body slot for full immunity to Soaked during Rain & High Water.",
+        usageHint = "Equip in Body slot on Rain days to avoid Soaked stamina penalties.",
         sourceHint = "Learn Blueprint, then craft at Mercer Garage Workbench (3 Scrap, 2 Wild Yarrow, $10).",
         isEquipTool = true,
+        equipSlot = EquipSlot.BODY,
         rarity = ItemRarity.RARE
     ),
     SNARE_TRAP(
@@ -411,10 +441,11 @@ enum class ItemId(
         sellPrice = 9,
         buyPrice = null,
         iconAsset = "runtime/items/item_brass_oil_lantern_32.png",
-        description = "Warm brass lantern (1.5 lb). Carry in Pack for +1 bonus salvage & steadier voltage gauge inside Old Hydro Dam.",
-        usageHint = "Keep in Pack when salvaging Old Hydro Dam turbine rooms.",
+        description = "Warm brass lantern (1.5 lb). Equip in Hand or carry in Pack for +1 bonus salvage & steadier voltage gauge inside Old Hydro Dam.",
+        usageHint = "Equip in Hand or keep in Pack when salvaging Old Hydro Dam turbine rooms.",
         sourceHint = "Learn Blueprint, then craft at Mercer Garage Workbench (2 Scrap, 1 Copper Coil, 1 Battery, $8).",
         isEquipTool = true,
+        equipSlot = EquipSlot.HAND,
         rarity = ItemRarity.RARE
     ),
     // --- Physical Equipment Blueprints (0 lb · Learn manually from Pack to unlock Workbench crafting) ---
@@ -564,13 +595,414 @@ enum class ItemId(
         buyPrice = null,
         iconAsset = "runtime/items/item_river_sand_32.png",
         description = "Fine washed masonry sand sifted from Slate Run Quarry seams and Lowwater riverbeds.",
-        usageHint = "Sell at Bell's Market ($3), fill Market Jobs ($14), or mix into Footbridge masonry (counts as Stone!).",
+        usageHint = "Smelt into Clear Glass at Garage Smelter, sell ($3), or mix into Footbridge masonry.",
         sourceHint = "Side-drop mining Quarry Slate (35% / 50% PERFECT), fishing dredge (12–28%), or Low Water crates (20%).",
         rarity = ItemRarity.COMMON
+    ),
+    // --- v3.0 Survival Expansion: Smelting, Hydration, First Aid Kit, Hunting, Dishes & Player Equipment ---
+    IRON_ORE(
+        id = "iron_ore",
+        displayName = "Iron Ore",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 5,
+        maxStack = 6,
+        sellPrice = 4,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_iron_ore_32.png",
+        description = "Heavy slate-veined iron ore mined from deep seams at Slate Run Quarry.",
+        usageHint = "Smelt 2 Iron Ore + 1 Pine Planks into 1 Iron Bar at the Garage Smelter, or sell for $4.",
+        sourceHint = "Mine the Iron Ore vein directly at Slate Run Quarry.",
+        rarity = ItemRarity.UNCOMMON
+    ),
+    IRON_BAR(
+        id = "iron_bar",
+        displayName = "Iron Bar",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 4,
+        maxStack = 8,
+        sellPrice = 11,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_iron_bar_32.png",
+        description = "Solid smelted forged iron ingot for upgrading Garage stations, reinforcing Packs, and building Iron Carts.",
+        usageHint = "Upgrade Stove/Workbench/Smelter/Shelves to Lv.2–3, craft Packs/Carts/Vest, or sell for $11.",
+        sourceHint = "Smelt 2 Iron Ore + 1 Pine Planks (or recycle 3 Scrap at Smelter Lv.3).",
+        rarity = ItemRarity.RARE
+    ),
+    CLEAR_GLASS(
+        id = "clear_glass",
+        displayName = "Clear Glass",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 2,
+        maxStack = 8,
+        sellPrice = 7,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_clear_glass_32.png",
+        description = "Hand-blown aqua-clear glass pane smelted from washed River Sand.",
+        usageHint = "Blow Empty Glass Bottles, upgrade Greenhouse Garden Lv.2–3 & Lv.3 Stations, craft First Aid Kit, or sell ($7).",
+        sourceHint = "Smelt 2 River Sand + 1 Pine Planks at Mercer Garage Smelter.",
+        rarity = ItemRarity.UNCOMMON
+    ),
+    EMPTY_GLASS_BOTTLE(
+        id = "empty_glass_bottle",
+        displayName = "Empty Glass Bottle",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 1,
+        maxStack = 8,
+        sellPrice = 2,
+        buyPrice = 3,
+        iconAsset = "runtime/items/item_empty_glass_bottle_32.png",
+        description = "Reusable corked vintage glass canteen bottle. Returns to your Pack after drinking!",
+        usageHint = "Refill for free at Rain Barrel, boil Clean Water at Camp Stove, or craft Berry drinks.",
+        sourceHint = "Smelt 1 Clear Glass → 2 Empty Bottles at Smelter, or buy at Bell's Market ($3).",
+        rarity = ItemRarity.COMMON
+    ),
+    RAW_LEATHER(
+        id = "raw_leather",
+        displayName = "Raw Leather",
+        category = ItemCategory.MATERIAL,
+        weightHalfLb = 2,
+        maxStack = 8,
+        sellPrice = 6,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_raw_leather_32.png",
+        description = "Supple cured animal hide recovered from hunting Valley Deer (×1) and Wild Boar (×2) in Pine Ridge Woods.",
+        usageHint = "Craft Hunting Bow, Leather Field Pack, Expedition Pack, and Leather Hunter Vest, or sell ($6).",
+        sourceHint = "Hunt Valley Deer (×1) or Wild Boar (×2) in Pine Ridge Woods.",
+        rarity = ItemRarity.UNCOMMON
+    ),
+    FIRST_AID_KIT(
+        id = "first_aid_kit",
+        displayName = "First Aid Kit",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 3,
+        maxStack = 3,
+        sellPrice = 10,
+        buyPrice = 14,
+        iconAsset = "runtime/items/item_first_aid_kit_32.png",
+        description = "Portable field medical kit. Restores +70 HP, +15 Stamina, and clears both Bruised and Soaked anywhere!",
+        usageHint = "Use from Pack or Quick-Heal HUD during tough Woods Boar hunts or Old Hydro Dam trips.",
+        sourceHint = "Buy at Bell's Market ($14) or craft at Workbench Lv.2 (2 Herbal Gauze, 1 Clean Water, 1 Clear Glass).",
+        staminaRestore = 15,
+        healthRestore = 70,
+        curesBruised = true,
+        curesSoaked = true,
+        rarity = ItemRarity.RARE
+    ),
+    CLEAN_WATER_BOTTLE(
+        id = "clean_water_bottle",
+        displayName = "Clean Water Bottle",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 2,
+        maxStack = 6,
+        sellPrice = 2,
+        buyPrice = 3,
+        iconAsset = "runtime/items/item_clean_water_bottle_32.png",
+        description = "Sparkling boiled valley drinking water. Restores +50% Water & +8 Stamina; returns an Empty Glass Bottle!",
+        usageHint = "Drink anytime to stay Hydrated, or brew Wild Berry Juice & Boar Hunter Stew.",
+        sourceHint = "Refill Empty Bottle free at Rain Barrel, boil at Camp Stove, or buy at Bell's Market ($3).",
+        waterRestore = 50,
+        staminaRestore = 8,
+        returnsEmptyBottle = true,
+        rarity = ItemRarity.COMMON
+    ),
+    WILD_BERRY_JUICE(
+        id = "wild_berry_juice",
+        displayName = "Wild Berry Juice",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 2,
+        maxStack = 6,
+        sellPrice = 8,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_wild_berry_juice_32.png",
+        description = "Sweet pressed valley redberry juice. Restores +65% Water, +15% Hunger, +18⚡ & Hydrated (2h). Returns Empty Bottle.",
+        usageHint = "Drink on the road for stamina & hydration, or sell at Market for $8.",
+        sourceHint = "Brew at Camp Stove Lv.1 (2 Wild Redberries + 1 Clean Water Bottle).",
+        hungerRestore = 15,
+        waterRestore = 65,
+        staminaRestore = 18,
+        hydratedMinutes = 120,
+        returnsEmptyBottle = true,
+        rarity = ItemRarity.UNCOMMON
+    ),
+    BERRY_HERBAL_TONIC(
+        id = "berry_herbal_tonic",
+        displayName = "Berry Herbal Tonic",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 2,
+        maxStack = 5,
+        sellPrice = 13,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_berry_herbal_tonic_32.png",
+        description = "Warm spiced redberry-yarrow elixir. Restores +80% Water, +28⚡, +20 HP, clears Soaked & Hydrated (3h). Returns Empty Bottle.",
+        usageHint = "Premier expedition drink for Rainy Woods & Old Dam runs, or sell for $13.",
+        sourceHint = "Brew at Camp Stove Lv.2 (2 Wild Redberries + 1 Wild Yarrow + 1 Clean Water Bottle).",
+        waterRestore = 80,
+        staminaRestore = 28,
+        healthRestore = 20,
+        hydratedMinutes = 180,
+        curesSoaked = true,
+        returnsEmptyBottle = true,
+        rarity = ItemRarity.RARE
+    ),
+    RAW_VENISON(
+        id = "raw_venison",
+        displayName = "Raw Venison",
+        category = ItemCategory.PRODUCE,
+        weightHalfLb = 3,
+        maxStack = 5,
+        sellPrice = 6,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_raw_venison_32.png",
+        description = "Lean tender deer venison hunted in Pine Ridge Woods.",
+        usageHint = "Cook Roasted Venison (Lv.1) or Chanterelle Venison Skillet (Lv.3), or sell for $6.",
+        sourceHint = "Hunt Valley Deer in Pine Ridge Woods with a Hunting Bow.",
+        rarity = ItemRarity.UNCOMMON
+    ),
+    RAW_BOAR_MEAT(
+        id = "raw_boar_meat",
+        displayName = "Raw Boar Meat",
+        category = ItemCategory.PRODUCE,
+        weightHalfLb = 4,
+        maxStack = 5,
+        sellPrice = 8,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_raw_boar_meat_32.png",
+        description = "Rich hearty wild boar chop prized by valley hunters.",
+        usageHint = "Smoke into Boar Jerky (Lv.1), simmer Boar Hunter Stew (Lv.2), or sell for $8.",
+        sourceHint = "Hunt Wild Boar in Pine Ridge Woods with a Hunting Bow (watch for charges!).",
+        rarity = ItemRarity.RARE
+    ),
+    ROASTED_VENISON(
+        id = "roasted_venison",
+        displayName = "Roasted Venison",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 2,
+        maxStack = 6,
+        sellPrice = 10,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_roasted_venison_32.png",
+        description = "Seared herb-crusted venison steak. Restores +55% Hunger, +25⚡ & Well Fed (2h).",
+        usageHint = "High-energy field meal or sell at Bell's Market for $10.",
+        sourceHint = "Cook at Camp Stove Lv.1 (1 Raw Venison + 1 Pine Planks).",
+        hungerRestore = 55,
+        staminaRestore = 25,
+        wellFedMinutes = 120,
+        rarity = ItemRarity.UNCOMMON
+    ),
+    SMOKED_BOAR_JERKY(
+        id = "smoked_boar_jerky",
+        displayName = "Smoked Boar Jerky",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 2,
+        maxStack = 8,
+        sellPrice = 9,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_smoked_boar_jerky_32.png",
+        description = "Savory hickory-cured boar jerky strips. Compact stackable travel food (+45% Hunger, +20⚡).",
+        usageHint = "Light stackable expedition ration (×8/slot) or sell for $9.",
+        sourceHint = "Smoke at Camp Stove Lv.1 (1 Raw Boar Meat + 1 Pine Planks → ×2 Jerky).",
+        hungerRestore = 45,
+        staminaRestore = 20,
+        rarity = ItemRarity.UNCOMMON
+    ),
+    BOAR_HUNTER_STEW(
+        id = "boar_hunter_stew",
+        displayName = "Boar Hunter Stew",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 3,
+        maxStack = 4,
+        sellPrice = 18,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_boar_hunter_stew_32.png",
+        description = "Hearty iron bowl of wild boar & valley tomato stew. Restores +85% Hunger, +25% Water, +40⚡, +25 HP & Well Fed (3h).",
+        usageHint = "Full-recovery meal that also hydrates, or sell for $18.",
+        sourceHint = "Cook at Camp Stove Lv.2 (1 Raw Boar Meat + 1 Valley Tomato + 1 Clean Water Bottle).",
+        hungerRestore = 85,
+        waterRestore = 25,
+        staminaRestore = 40,
+        healthRestore = 25,
+        wellFedMinutes = 180,
+        rarity = ItemRarity.RARE
+    ),
+    CHANTERELLE_VENISON_SKILLET(
+        id = "chanterelle_venison_skillet",
+        displayName = "Chanterelle Venison Skillet",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 3,
+        maxStack = 4,
+        sellPrice = 22,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_chanterelle_venison_skillet_32.png",
+        description = "Gourmet cast-iron venison & golden chanterelle skillet. Restores +80% Hunger, +45⚡, +30 HP & Well Fed (4h).",
+        usageHint = "Top-tier culinary feast for long expeditions or lucrative Market sale ($22).",
+        sourceHint = "Cook at Camp Stove Lv.3 (1 Raw Venison + 1 Chanterelle + 1 Wild Yarrow).",
+        hungerRestore = 80,
+        staminaRestore = 45,
+        healthRestore = 30,
+        wellFedMinutes = 240,
+        rarity = ItemRarity.EPIC
+    ),
+    GRILLED_BLUEGILL(
+        id = "grilled_bluegill",
+        displayName = "Grilled Bluegill",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 2,
+        maxStack = 6,
+        sellPrice = 7,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_grilled_bluegill_32.png",
+        description = "Crispy campfire-skewered bluegill panfish. Restores +38% Hunger & +18⚡.",
+        usageHint = "Affordable everyday cooked fish meal or sell for $7.",
+        sourceHint = "Cook at Camp Stove Lv.1 (2 Bluegill + 1 Pine Planks → ×2 Grilled Bluegill).",
+        hungerRestore = 38,
+        staminaRestore = 18,
+        rarity = ItemRarity.COMMON
+    ),
+    GOLDEN_PERCH_FILLET(
+        id = "golden_perch_fillet",
+        displayName = "Golden Perch Fillet",
+        category = ItemCategory.SUPPLY,
+        weightHalfLb = 2,
+        maxStack = 5,
+        sellPrice = 19,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_golden_perch_fillet_32.png",
+        description = "Pan-seared golden yellow perch fillet with valley tomato & yarrow. Restores +70% Hunger, +38⚡, +20 HP & Well Fed (3h).",
+        usageHint = "Turns prized Yellow Perch into a high-value gourmet dish ($19) or elite recovery meal.",
+        sourceHint = "Cook at Camp Stove Lv.2 (1 Yellow Perch + 1 Wild Yarrow + 1 Valley Tomato).",
+        hungerRestore = 70,
+        staminaRestore = 38,
+        healthRestore = 20,
+        wellFedMinutes = 180,
+        rarity = ItemRarity.RARE
+    ),
+    // --- Player Equipment Slots: Backpack, Ride, Hand, Body ---
+    CANVAS_DAYPACK(
+        id = "canvas_daypack",
+        displayName = "Canvas Daypack",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 2,
+        maxStack = 1,
+        sellPrice = null,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_canvas_daypack_32.png",
+        description = "Starter olive-canvas daypack equipped in your Backpack slot (8 base slots, 16 lb base weight).",
+        usageHint = "Equip in Backpack slot. Upgrade to Leather Field Pack or Expedition Pack at Workbench Lv.2–3.",
+        sourceHint = "Starter backpack equipped from Day 1.",
+        isEquipTool = true,
+        equipSlot = EquipSlot.BACKPACK,
+        backpackBaseSlots = 8,
+        backpackBaseWeightHalfLb = 32,
+        rarity = ItemRarity.COMMON
+    ),
+    LEATHER_FIELD_PACK(
+        id = "leather_field_pack",
+        displayName = "Leather Field Pack",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 3,
+        maxStack = 1,
+        sellPrice = 16,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_leather_field_pack_32.png",
+        description = "Stitched leather & iron-buckled backpack. Must be equipped in Backpack slot for 12 base slots & 22 lb capacity!",
+        usageHint = "Equip in Backpack slot (Pack tab) for +4 slots & +6 lb over Canvas Daypack.",
+        sourceHint = "Craft at Workbench Lv.2 (3 Raw Leather, 2 Iron Bar, 1 Pine Planks, $12).",
+        isEquipTool = true,
+        equipSlot = EquipSlot.BACKPACK,
+        backpackBaseSlots = 12,
+        backpackBaseWeightHalfLb = 44,
+        rarity = ItemRarity.RARE
+    ),
+    EXPEDITION_PACK(
+        id = "expedition_pack",
+        displayName = "Expedition Pack",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 4,
+        maxStack = 1,
+        sellPrice = 28,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_expedition_pack_32.png",
+        description = "Heavy steel-frame leather expedition pack. Equip in Backpack slot for a massive 16 base slots & 30 lb capacity!",
+        usageHint = "Equip in Backpack slot (Pack tab) for maximum carry space.",
+        sourceHint = "Craft at Workbench Lv.3 (4 Raw Leather, 3 Iron Bar, 2 Copper Coil, $22).",
+        isEquipTool = true,
+        equipSlot = EquipSlot.BACKPACK,
+        backpackBaseSlots = 16,
+        backpackBaseWeightHalfLb = 60,
+        rarity = ItemRarity.EPIC
+    ),
+    WOODEN_HAND_CART(
+        id = "wooden_hand_cart",
+        displayName = "Wooden Hand Cart",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 6,
+        maxStack = 1,
+        sellPrice = 14,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_wooden_hand_cart_32.png",
+        description = "Two-wheeled timber push cart. Must be equipped in the Ride slot (+8 lb weight & +4 Pack slots) — inactive if left in Pack!",
+        usageHint = "Equip in Ride slot (Pack tab) to haul heavy Quarry stone & Iron Ore effortlessly.",
+        sourceHint = "Craft at Workbench Lv.2 (4 Pine Planks, 2 Iron Bar, 2 Rusty Scrap, $14).",
+        isEquipTool = true,
+        equipSlot = EquipSlot.RIDE,
+        rideSlotsBonus = 4,
+        rideWeightHalfLbBonus = 16,
+        rarity = ItemRarity.RARE
+    ),
+    IRON_CARGO_CART(
+        id = "iron_cargo_cart",
+        displayName = "Iron Cargo Cart",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 8,
+        maxStack = 1,
+        sellPrice = 26,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_iron_cargo_cart_32.png",
+        description = "Forged iron-and-oak heavy cargo cart. Equip in Ride slot for +14 lb carry capacity & +6 extra Pack slots!",
+        usageHint = "Equip in Ride slot (Pack tab) for peak valley hauling capacity.",
+        sourceHint = "Craft at Workbench Lv.3 (4 Iron Bar, 3 Pine Planks, 1 Steel Bearing, $24).",
+        isEquipTool = true,
+        equipSlot = EquipSlot.RIDE,
+        rideSlotsBonus = 6,
+        rideWeightHalfLbBonus = 28,
+        rarity = ItemRarity.EPIC
+    ),
+    HUNTING_BOW(
+        id = "hunting_bow",
+        displayName = "Hunting Bow",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 3,
+        maxStack = 1,
+        sellPrice = 9,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_hunting_bow_32.png",
+        description = "Yew-wood recurve bow & arrows (1.5 lb). Equip in Hand (or carry in Pack) to hunt Valley Deer & Wild Boar in Pine Ridge Woods!",
+        usageHint = "Required to Hunt in Pine Ridge Woods for Raw Venison, Boar Meat & Raw Leather.",
+        sourceHint = "Craft at Workbench Lv.1 (2 Pine Planks, 2 Rusty Scrap, 1 Wild Yarrow, $6).",
+        isEquipTool = true,
+        equipSlot = EquipSlot.HAND,
+        rarity = ItemRarity.RARE
+    ),
+    LEATHER_HUNTER_VEST(
+        id = "leather_hunter_vest",
+        displayName = "Leather Hunter Vest",
+        category = ItemCategory.GEAR,
+        weightHalfLb = 3,
+        maxStack = 1,
+        sellPrice = 14,
+        buyPrice = null,
+        iconAsset = "runtime/items/item_leather_hunter_vest_32.png",
+        description = "Padded cured-leather hunter vest (1.5 lb). Wear in Body slot to cut Wild Boar & combat damage in half (-50%)!",
+        usageHint = "Equip in Body slot before hunting Wild Boar or entering Rail Yard disputes.",
+        sourceHint = "Craft at Workbench Lv.3 (4 Raw Leather, 2 Iron Bar, 2 Wild Yarrow, $16).",
+        isEquipTool = true,
+        equipSlot = EquipSlot.BODY,
+        rarity = ItemRarity.RARE
     );
 
-    val isEdible: Boolean get() = hungerRestore > 0
-    val isMedical: Boolean get() = !isEdible && (healthRestore > 0 || curesBruised)
+    val isEdible: Boolean get() = hungerRestore > 0 && waterRestore < 50
+    val isDrinkable: Boolean get() = waterRestore >= 50
+    val isMedical: Boolean get() = !isEdible && !isDrinkable && (healthRestore > 0 || curesBruised)
     val isBlueprint: Boolean get() = blueprintForTool != null
 
     companion object {
@@ -627,7 +1059,8 @@ enum class FacilityId(
     val cashCost: Int,
     val baseMinutes: Int,
     val effectSummary: String,
-    val propAsset: String
+    val propAsset: String,
+    val maxLevel: Int = 1
 ) {
     GARDEN_BED(
         id = "garden_bed",
@@ -635,8 +1068,9 @@ enum class FacilityId(
         materials = mapOf(ItemId.LUMBER to 2, ItemId.SCRAP to 1),
         cashCost = 5,
         baseMinutes = 30,
-        effectSummary = "Adds one plot. Plant before the pump is repaired.",
-        propAsset = "runtime/facilities/prop_garden_empty_64x48.png"
+        effectSummary = "Grows Valley Tomatoes (Lv.2 Glass Greenhouse yields ×4; Lv.3 ripens in 1 dawn!).",
+        propAsset = "runtime/facilities/prop_garden_empty_64x48.png",
+        maxLevel = 3
     ),
     WORKBENCH(
         id = "workbench",
@@ -644,8 +1078,9 @@ enum class FacilityId(
         materials = mapOf(ItemId.LUMBER to 4, ItemId.SCRAP to 4),
         cashCost = 10,
         baseMinutes = 45,
-        effectSummary = "Opens pump repair, field-cart assembly, and gear crafting.",
-        propAsset = "runtime/facilities/prop_workbench_64x48.png"
+        effectSummary = "Crafts tools, Hunting Bow, Backpacks, Carts & First Aid Kits (Lv.1–3).",
+        propAsset = "runtime/facilities/prop_workbench_64x48.png",
+        maxLevel = 3
     ),
     IRRIGATION_PUMP(
         id = "irrigation_pump",
@@ -662,8 +1097,9 @@ enum class FacilityId(
         materials = mapOf(ItemId.LUMBER to 4, ItemId.STONE to 2),
         cashCost = 12,
         baseMinutes = 30,
-        effectSummary = "Adds 40 ordinary stash units at Mercer Garage.",
-        propAsset = "runtime/facilities/prop_stash_shelves_64x48.png"
+        effectSummary = "Expands Mercer Garage Stash capacity (Lv.1: 80 → Lv.2: 120 → Lv.3: 180).",
+        propAsset = "runtime/facilities/prop_stash_shelves_64x48.png",
+        maxLevel = 3
     ),
     FIELD_CART(
         id = "field_cart",
@@ -680,8 +1116,19 @@ enum class FacilityId(
         materials = mapOf(ItemId.STONE to 2, ItemId.SCRAP to 3),
         cashCost = 10,
         baseMinutes = 30,
-        effectSummary = "Unlocks cooking Camp Stew, Smoked Fish, and Field Bandages.",
-        propAsset = "runtime/facilities/prop_camp_stove_64x48.png"
+        effectSummary = "Unlocks cooking & drinks (Lv.1–3 unlocks gourmet stews, fillets & longer buffs).",
+        propAsset = "runtime/facilities/prop_camp_stove_64x48.png",
+        maxLevel = 3
+    ),
+    SMELTER(
+        id = "smelter",
+        displayName = "Smelter Kiln",
+        materials = mapOf(ItemId.STONE to 3, ItemId.RIVER_SAND to 2, ItemId.LUMBER to 2),
+        cashCost = 12,
+        baseMinutes = 35,
+        effectSummary = "Smelts Iron Ore → Iron Bar & River Sand → Clear Glass / Bottles (Lv.1–3 adds bonus yield & Scrap recycling).",
+        propAsset = "runtime/facilities/prop_smelter_64x48.png",
+        maxLevel = 3
     ),
     RAIN_BARREL(
         id = "rain_barrel",
@@ -689,7 +1136,7 @@ enum class FacilityId(
         materials = mapOf(ItemId.LUMBER to 3, ItemId.SCRAP to 2),
         cashCost = 8,
         baseMinutes = 25,
-        effectSummary = "Collects rainwater on Rain days for free hydration (+15 Hunger, +10⚡).",
+        effectSummary = "Collects rainwater on Rain days for free hydration (+50% Water, +10⚡) & Empty Bottle refills.",
         propAsset = "runtime/facilities/prop_rain_barrel_64x48.png"
     ),
     SOLAR_LAMP(
@@ -736,7 +1183,8 @@ enum class CookRecipeId(
     val outputQty: Int,
     val ingredients: Map<ItemId, Int>,
     val minutes: Int,
-    val requiresStove: Boolean = true
+    val requiresStove: Boolean = true,
+    val requiredStoveLevel: Int = 1
 ) {
     CAMP_STEW(
         id = "cook_camp_stew",
@@ -744,7 +1192,8 @@ enum class CookRecipeId(
         outputQty = 1,
         ingredients = mapOf(ItemId.PRODUCE to 1, ItemId.FISH to 1, ItemId.BERRIES to 1),
         minutes = 15,
-        requiresStove = true
+        requiresStove = true,
+        requiredStoveLevel = 1
     ),
     SMOKED_FISH(
         id = "cook_smoked_fish",
@@ -752,7 +1201,53 @@ enum class CookRecipeId(
         outputQty = 2,
         ingredients = mapOf(ItemId.FISH to 1, ItemId.LUMBER to 1),
         minutes = 15,
-        requiresStove = true
+        requiresStove = true,
+        requiredStoveLevel = 1
+    ),
+    GRILLED_BLUEGILL(
+        id = "cook_grilled_bluegill",
+        outputItem = ItemId.GRILLED_BLUEGILL,
+        outputQty = 2,
+        ingredients = mapOf(ItemId.BLUEGILL to 2, ItemId.LUMBER to 1),
+        minutes = 12,
+        requiresStove = true,
+        requiredStoveLevel = 1
+    ),
+    BOILED_WATER(
+        id = "cook_boiled_water",
+        outputItem = ItemId.CLEAN_WATER_BOTTLE,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.EMPTY_GLASS_BOTTLE to 1),
+        minutes = 10,
+        requiresStove = true,
+        requiredStoveLevel = 1
+    ),
+    WILD_BERRY_JUICE(
+        id = "cook_berry_juice",
+        outputItem = ItemId.WILD_BERRY_JUICE,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.BERRIES to 2, ItemId.CLEAN_WATER_BOTTLE to 1),
+        minutes = 10,
+        requiresStove = true,
+        requiredStoveLevel = 1
+    ),
+    ROASTED_VENISON(
+        id = "cook_roasted_venison",
+        outputItem = ItemId.ROASTED_VENISON,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.RAW_VENISON to 1, ItemId.LUMBER to 1),
+        minutes = 15,
+        requiresStove = true,
+        requiredStoveLevel = 1
+    ),
+    SMOKED_BOAR_JERKY(
+        id = "cook_boar_jerky",
+        outputItem = ItemId.SMOKED_BOAR_JERKY,
+        outputQty = 2,
+        ingredients = mapOf(ItemId.RAW_BOAR_MEAT to 1, ItemId.LUMBER to 1),
+        minutes = 15,
+        requiresStove = true,
+        requiredStoveLevel = 1
     ),
     FIELD_BANDAGE(
         id = "craft_bandage",
@@ -760,9 +1255,163 @@ enum class CookRecipeId(
         outputQty = 1,
         ingredients = mapOf(ItemId.HERBS to 2, ItemId.SCRAP to 1),
         minutes = 10,
-        requiresStove = false
+        requiresStove = false,
+        requiredStoveLevel = 1
+    ),
+    GOLDEN_PERCH_FILLET(
+        id = "cook_golden_perch",
+        outputItem = ItemId.GOLDEN_PERCH_FILLET,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.YELLOW_PERCH to 1, ItemId.HERBS to 1, ItemId.PRODUCE to 1),
+        minutes = 18,
+        requiresStove = true,
+        requiredStoveLevel = 2
+    ),
+    BOAR_HUNTER_STEW(
+        id = "cook_boar_stew",
+        outputItem = ItemId.BOAR_HUNTER_STEW,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.RAW_BOAR_MEAT to 1, ItemId.PRODUCE to 1, ItemId.CLEAN_WATER_BOTTLE to 1),
+        minutes = 20,
+        requiresStove = true,
+        requiredStoveLevel = 2
+    ),
+    BERRY_HERBAL_TONIC(
+        id = "cook_berry_tonic",
+        outputItem = ItemId.BERRY_HERBAL_TONIC,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.BERRIES to 2, ItemId.HERBS to 1, ItemId.CLEAN_WATER_BOTTLE to 1),
+        minutes = 15,
+        requiresStove = true,
+        requiredStoveLevel = 2
+    ),
+    CHANTERELLE_VENISON_SKILLET(
+        id = "cook_chanterelle_skillet",
+        outputItem = ItemId.CHANTERELLE_VENISON_SKILLET,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.RAW_VENISON to 1, ItemId.CHANTERELLE to 1, ItemId.HERBS to 1),
+        minutes = 20,
+        requiresStove = true,
+        requiredStoveLevel = 3
     );
 }
+
+enum class SmeltRecipeId(
+    val id: String,
+    val outputItem: ItemId,
+    val outputQty: Int,
+    val ingredients: Map<ItemId, Int>,
+    val minutes: Int,
+    val requiredSmelterLevel: Int = 1
+) {
+    IRON_BAR(
+        id = "smelt_iron_bar",
+        outputItem = ItemId.IRON_BAR,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.IRON_ORE to 2, ItemId.LUMBER to 1),
+        minutes = 20,
+        requiredSmelterLevel = 1
+    ),
+    CLEAR_GLASS(
+        id = "smelt_clear_glass",
+        outputItem = ItemId.CLEAR_GLASS,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.RIVER_SAND to 2, ItemId.LUMBER to 1),
+        minutes = 15,
+        requiredSmelterLevel = 1
+    ),
+    GLASS_BOTTLES(
+        id = "smelt_glass_bottles",
+        outputItem = ItemId.EMPTY_GLASS_BOTTLE,
+        outputQty = 2,
+        ingredients = mapOf(ItemId.CLEAR_GLASS to 1),
+        minutes = 10,
+        requiredSmelterLevel = 1
+    ),
+    RECYCLE_SCRAP_IRON(
+        id = "smelt_recycle_scrap",
+        outputItem = ItemId.IRON_BAR,
+        outputQty = 1,
+        ingredients = mapOf(ItemId.SCRAP to 3, ItemId.LUMBER to 1),
+        minutes = 20,
+        requiredSmelterLevel = 3
+    );
+}
+
+enum class WorkbenchGearRecipe(
+    val id: String,
+    val outputItem: ItemId,
+    val materials: Map<ItemId, Int>,
+    val cashCost: Int,
+    val minutes: Int,
+    val requiredBenchLevel: Int = 1
+) {
+    HUNTING_BOW(
+        id = "wb_hunting_bow",
+        outputItem = ItemId.HUNTING_BOW,
+        materials = mapOf(ItemId.LUMBER to 2, ItemId.SCRAP to 2, ItemId.HERBS to 1),
+        cashCost = 6,
+        minutes = 20,
+        requiredBenchLevel = 1
+    ),
+    LEATHER_FIELD_PACK(
+        id = "wb_leather_pack",
+        outputItem = ItemId.LEATHER_FIELD_PACK,
+        materials = mapOf(ItemId.RAW_LEATHER to 3, ItemId.IRON_BAR to 2, ItemId.LUMBER to 1),
+        cashCost = 12,
+        minutes = 25,
+        requiredBenchLevel = 2
+    ),
+    WOODEN_HAND_CART(
+        id = "wb_wooden_cart",
+        outputItem = ItemId.WOODEN_HAND_CART,
+        materials = mapOf(ItemId.LUMBER to 4, ItemId.IRON_BAR to 2, ItemId.SCRAP to 2),
+        cashCost = 14,
+        minutes = 30,
+        requiredBenchLevel = 2
+    ),
+    FIRST_AID_KIT(
+        id = "wb_first_aid_kit",
+        outputItem = ItemId.FIRST_AID_KIT,
+        materials = mapOf(ItemId.BANDAGE to 2, ItemId.CLEAN_WATER_BOTTLE to 1, ItemId.CLEAR_GLASS to 1),
+        cashCost = 4,
+        minutes = 15,
+        requiredBenchLevel = 2
+    ),
+    EXPEDITION_PACK(
+        id = "wb_expedition_pack",
+        outputItem = ItemId.EXPEDITION_PACK,
+        materials = mapOf(ItemId.RAW_LEATHER to 4, ItemId.IRON_BAR to 3, ItemId.COPPER_WIRE to 2),
+        cashCost = 22,
+        minutes = 35,
+        requiredBenchLevel = 3
+    ),
+    IRON_CARGO_CART(
+        id = "wb_iron_cart",
+        outputItem = ItemId.IRON_CARGO_CART,
+        materials = mapOf(ItemId.IRON_BAR to 4, ItemId.LUMBER to 3, ItemId.PUMP_BEARING to 1),
+        cashCost = 24,
+        minutes = 40,
+        requiredBenchLevel = 3
+    ),
+    LEATHER_HUNTER_VEST(
+        id = "wb_hunter_vest",
+        outputItem = ItemId.LEATHER_HUNTER_VEST,
+        materials = mapOf(ItemId.RAW_LEATHER to 4, ItemId.IRON_BAR to 2, ItemId.HERBS to 2),
+        cashCost = 16,
+        minutes = 30,
+        requiredBenchLevel = 3
+    );
+}
+
+data class FacilityUpgradeSpec(
+    val targetLevel: Int,
+    val materials: Map<ItemId, Int>,
+    val cashCost: Int,
+    val minutes: Int,
+    val summaryEn: String,
+    val summaryId: String
+)
 
 enum class CraftToolRecipe(
     val tool: ItemId,
@@ -969,9 +1618,10 @@ data class MinigameResult(
 
 sealed class MinigameAction {
     data class QuarryMine(val material: ItemId) : MinigameAction()
-    data object Fishing : MinigameAction()
+    data class Fishing(val targetSpecies: ItemId? = null) : MinigameAction()
     data object WoodsChop : MinigameAction()
     data object WoodsForage : MinigameAction()
+    data class WoodsHunt(val prey: HuntPrey) : MinigameAction()
     data class RailLockpick(val fromBoxcar: Boolean, val spotIndex: Int) : MinigameAction()
     data object DamVoltage : MinigameAction()
     data class GarageCook(val recipe: CookRecipeId) : MinigameAction()
@@ -1086,6 +1736,7 @@ data class GameState(
     val health: Int = MAX_HEALTH,
     val stamina: Int = MAX_STAMINA,
     val hunger: Int = MAX_HUNGER,
+    val water: Int = MAX_WATER,
     val weather: WeatherType = WeatherType.CLEAR,
     val cash: Int = 25,
     val xp: Int = 0,
@@ -1108,6 +1759,11 @@ data class GameState(
     val unlockedBlueprints: Set<ItemId> = emptySet(),
     val blueprintPity: Map<ItemId, Int> = emptyMap(),
     val facilities: Set<FacilityId> = emptySet(),
+    val facilityLevels: Map<FacilityId, Int> = emptyMap(),
+    val equippedBackpack: ItemId = ItemId.CANVAS_DAYPACK,
+    val equippedRide: ItemId? = null,
+    val equippedHand: ItemId? = null,
+    val equippedBody: ItemId? = null,
     val garden: GardenPlotState = GardenPlotState(),
     val harvestCount: Int = 0,
     val footbridgeLumber: Int = 0,
@@ -1131,11 +1787,14 @@ data class GameState(
     val damSalvageCount: Int = 0,
     val fishedDay: Int = 0,
     val fishCountToday: Int = 0,
+    val huntedDay: Int = 0,
+    val huntsToday: Int = 0,
     val dailyJobCompletedDay: Int = 0,
     val dailyJobsCompletedCount: Int = 0,
     val silasQuestStage: Int = 0,
     val restedCharges: Int = 0,
     val wellFedUntilAbsMin: Int = 0,
+    val hydratedUntilAbsMin: Int = 0,
     val soakedUntilAbsMin: Int = 0,
     val bruised: Boolean = false,
     val npcTrust: Map<NpcId, Int> = mapOf(
@@ -1178,6 +1837,7 @@ data class GameState(
         const val MAX_HEALTH = 100
         const val MAX_STAMINA = 60
         const val MAX_HUNGER = 100
+        const val MAX_WATER = 100
         const val BASE_STASH_CAPACITY = 40
         const val SHELVES_BONUS_CAPACITY = 40
         const val MAX_LEVEL = 6

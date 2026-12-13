@@ -31,6 +31,7 @@ import com.lowwatercounty.game.media.UiSfx
 import com.lowwatercounty.game.sim.ActionOutcome
 import com.lowwatercounty.game.sim.CookRecipeId
 import com.lowwatercounty.game.sim.CraftToolRecipe
+import com.lowwatercounty.game.sim.EquipSlot
 import com.lowwatercounty.game.sim.FacilityId
 import com.lowwatercounty.game.sim.GameClock
 import com.lowwatercounty.game.sim.GameEngine
@@ -46,6 +47,8 @@ import com.lowwatercounty.game.sim.MinigameResult
 import com.lowwatercounty.game.sim.NpcId
 import com.lowwatercounty.game.sim.ObjectiveTracker
 import com.lowwatercounty.game.sim.SfxCue
+import com.lowwatercounty.game.sim.SmeltRecipeId
+import com.lowwatercounty.game.sim.WorkbenchGearRecipe
 import com.lowwatercounty.game.ui.AdminBookBuilder
 import com.lowwatercounty.game.ui.CountyMapCanvasView
 import com.lowwatercounty.game.ui.GuideAndTutorialBuilder
@@ -277,6 +280,7 @@ class MainActivity : AppCompatActivity() {
         val prevStaffed = GameRules.isMarketStaffed(prev)
         val prevSoaked = GameRules.isSoaked(prev)
         val prevWellFed = GameRules.isWellFed(prev)
+        val prevHydrated = GameRules.isHydrated(prev)
 
         totalPassiveTicks++
         val next = GameEngine.advancePassiveMinute(prev, totalPassiveTicks)
@@ -295,6 +299,7 @@ class MainActivity : AppCompatActivity() {
             next.day != prev.day ||
                 next.weather != prev.weather ||
                 next.hunger != prev.hunger ||
+                next.water != prev.water ||
                 next.activePromises != prev.activePromises ||
                 next.cartLoanActiveDay != prev.cartLoanActiveDay ||
                 next.quarryCallPromisedDay != prev.quarryCallPromisedDay ||
@@ -304,6 +309,7 @@ class MainActivity : AppCompatActivity() {
                 GameRules.isMarketStaffed(next) != prevStaffed ||
                 GameRules.isSoaked(next) != prevSoaked ||
                 GameRules.isWellFed(next) != prevWellFed ||
+                GameRules.isHydrated(next) != prevHydrated ||
                 (currentTab == MainTab.MAP && next.minuteOfDay % 5 == 0)
 
         if (structuralChange) {
@@ -928,21 +934,54 @@ class MainActivity : AppCompatActivity() {
         val locTitle = TextView(this).apply {
             text = L10n.locationName(gameState.location)
             setTextColor(ui.paper)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
             ui.applyFont(this, display = true)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = ui.dp(6)
+                marginEnd = ui.dp(4)
             }
         }
         row1.addView(locTitle)
+
+        // Compact $Cash Pill in Row 1 (exact 36dp height; tapping opens Pack/Equipment tab!)
+        if (migrationError == null) {
+            val cashPill = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                contentDescription = "Cash ${gameState.cash} dollars"
+                background = ui.pixelPillDrawable(UiKit.PillStyle.DARK, withRipple = true)
+                setPadding(ui.dp(6), 0, ui.dp(7), 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ui.dp(36)
+                ).apply { marginEnd = ui.dp(4) }
+                addView(ui.pixelIcon("runtime/ui/ic_cash_24.png", 14).apply {
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(3)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = "$${gameState.cash}"
+                    setTextColor(ui.recovery)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    ui.applyFont(this, bold = true)
+                    maxLines = 1
+                })
+                setOnClickListener {
+                    ui.haptic(it)
+                    sound.playSfx(SfxCue.UI_CONFIRM)
+                    currentOverlay = OverlayScreen.None
+                    currentTab = MainTab.PACK
+                    renderScreen(preserveScroll = false)
+                }
+            }
+            row1.addView(cashPill)
+        }
 
         // Compact Weather + Day/Time Pill — exact 36dp height matching Guide & Settings buttons!
         val clockLabel = TextView(this@MainActivity).apply {
             text = formatClockText()
             setTextColor(ui.recovery)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
             ui.applyFont(this, bold = true)
             maxLines = 1
         }
@@ -952,13 +991,13 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             contentDescription = "Day and Time"
             background = ui.pixelPillDrawable(UiKit.PillStyle.DARK, withRipple = true)
-            setPadding(ui.dp(8), 0, ui.dp(9), 0)
+            setPadding(ui.dp(6), 0, ui.dp(7), 0)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 ui.dp(36)
-            ).apply { marginEnd = ui.dp(5) }
-            addView(ui.pixelIcon(gameState.weather.iconAsset, 15).apply {
-                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+            ).apply { marginEnd = ui.dp(4) }
+            addView(ui.pixelIcon(gameState.weather.iconAsset, 14).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(3)
             })
             addView(clockLabel)
             setOnClickListener { handleSecretAdminTap() }
@@ -1018,13 +1057,20 @@ class MainActivity : AppCompatActivity() {
 
         if (migrationError != null) return
 
-        // Row 2: 4 Equal-Weight Responsive Stat Cells (HP | Stam | Hunger % | Cash $)
+        // Row 2: 4 Equal-Weight Responsive Vital Cells (HP | Stam | Hunger % | Water %)
         val hungerColor = when {
             gameState.hunger <= 30 -> ui.alert
             gameState.hunger <= 55 -> ui.amber
             else -> ui.recovery
         }
+        val waterColor = when {
+            gameState.water <= 25 -> ui.alert
+            gameState.water <= 50 -> ui.amber
+            else -> ui.rarityRareBlue
+        }
         val bestFood = GameRules.bestEdibleItem(gameState)
+        val bestDrink = GameRules.bestDrinkableItem(gameState)
+        val bestMed = GameRules.bestMedicalItem(gameState)
 
         val hudRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1068,45 +1114,37 @@ class MainActivity : AppCompatActivity() {
                 } else null
             )
         )
-        val curW = GameRules.packWeightHalfLb(gameState)
-        val capW = GameRules.packLimitHalfLb(gameState)
-        val packRatio = if (capW > 0) (curW.toFloat() / capW.toFloat()).coerceIn(0f, 1f) else 0f
-        val packBarColor = when {
-            packRatio >= 0.9f -> ui.alert
-            packRatio >= 0.7f -> ui.amber
-            else -> ui.recovery
-        }
         hudRow.addView(
             hudStatCell(
-                icon = "runtime/ui/ic_cash_24.png",
-                label = "$${gameState.cash}",
-                color = ui.recovery,
-                ratio = packRatio,
-                barColor = packBarColor,
+                icon = "runtime/ui/ic_water_24.png",
+                label = "${gameState.water}%",
+                color = waterColor,
+                ratio = gameState.water / GameState.MAX_WATER.toFloat(),
+                barColor = waterColor,
                 marginEndDp = 0,
-                contentDesc = "Cash ${gameState.cash} dollars, pack ${GameClock.formatWeightHalfLb(curW)} of ${GameClock.formatWeightHalfLb(capW)} lb",
-                onClick = {
-                    sound.playSfx(SfxCue.UI_CONFIRM)
-                    currentOverlay = OverlayScreen.None
-                    currentTab = MainTab.PACK
-                    renderScreen(preserveScroll = false)
-                }
+                contentDesc = "Water ${gameState.water} percent",
+                onClick = if (bestDrink != null && gameState.water < GameState.MAX_WATER) {
+                    { applyOutcome(GameEngine.drinkItem(gameState, bestDrink), "hud_drink_${bestDrink.id}") }
+                } else null
             )
         )
         topBarContainer.addView(hudRow)
 
-        // Row 3: Static 1-Tap Quick Survival Bar (Eat / Bandage appear automatically when hungry, low-stam w/ stamina food, or injured!)
+        // Row 3: Static 1-Tap Quick Survival Bar (Eat / Drink / Heal appear automatically when needed!)
         val showQuickEat = bestFood != null && (gameState.hunger <= 70 || (gameState.stamina <= 24 && bestFood.staminaRestore >= 10))
-        val showQuickHeal = (gameState.health <= 75 || gameState.bruised) && GameRules.hasBandageAccessible(gameState)
+        val showQuickDrink = bestDrink != null && gameState.water <= 65
+        val showQuickHeal = bestMed != null && (gameState.health <= 75 || gameState.bruised || (bestMed.curesSoaked && GameRules.isSoaked(gameState)))
         val statusBadges = buildList {
             if (GameRules.isRested(gameState)) add("Rested(${gameState.restedCharges})")
             if (GameRules.isWellFed(gameState)) add("Well Fed ${GameRules.wellFedRemainingMin(gameState)}m")
+            if (GameRules.isHydrated(gameState)) add("Hydrated ${GameRules.hydratedRemainingMin(gameState)}m")
+            if (GameRules.isDehydrated(gameState)) add(L10n.t("Dehydrated!", "Dehidrasi!"))
             if (GameRules.isSoaked(gameState)) add("Soaked ${GameRules.soakedRemainingMin(gameState)}m")
             if (gameState.bruised) add("Bruised -2lb")
             if (GameRules.hasActiveLoanedCart(gameState)) add("Loan Cart +6lb")
         }
 
-        if (showQuickEat || showQuickHeal || statusBadges.isNotEmpty()) {
+        if (showQuickEat || showQuickDrink || showQuickHeal || statusBadges.isNotEmpty()) {
             val quickScroll = HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
                 layoutParams = LinearLayout.LayoutParams(
@@ -1162,23 +1200,30 @@ class MainActivity : AppCompatActivity() {
                 quickRow.addView(eatBtn)
             }
 
-            if (showQuickHeal) {
-                val healBtn = LinearLayout(this).apply {
+            if (showQuickDrink && bestDrink != null) {
+                val urgentWater = gameState.water <= 25
+                val drinkBtn = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = ui.dp(30)
-                    background = ui.pixelPillDrawable(UiKit.PillStyle.GREEN, withRipple = true)
-                    contentDescription = "Quick Heal with Field Bandage"
+                    background = ui.pixelPillDrawable(
+                        if (urgentWater) UiKit.PillStyle.ALERT else UiKit.PillStyle.BLUE,
+                        withRipple = true
+                    )
+                    contentDescription = "Quick Drink ${bestDrink.displayName}"
                     setPadding(ui.dp(8), ui.dp(4), ui.dp(9), ui.dp(4))
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply { marginEnd = ui.dp(6) }
-                    addView(ui.pixelIcon("runtime/ui/ic_first_aid_24.png", 15).apply {
+                    addView(ui.pixelIcon("runtime/ui/ic_water_24.png", 15).apply {
                         (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
                     })
                     addView(TextView(this@MainActivity).apply {
-                        text = L10n.t("Heal +30HP", "Perban +30HP")
+                        text = L10n.t(
+                            "Drink ${L10n.itemShortTag(bestDrink)} (+${bestDrink.waterRestore}%)",
+                            "Minum ${L10n.itemShortTag(bestDrink)} (+${bestDrink.waterRestore}%)"
+                        )
                         setTextColor(ui.paper)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                         ui.applyFont(this, bold = true)
@@ -1186,7 +1231,38 @@ class MainActivity : AppCompatActivity() {
                     })
                     setOnClickListener {
                         ui.haptic(it)
-                        applyOutcome(GameEngine.useBandage(gameState), "quick_bandage")
+                        applyOutcome(GameEngine.drinkItem(gameState, bestDrink), "quick_drink_${bestDrink.id}")
+                    }
+                }
+                quickRow.addView(drinkBtn)
+            }
+
+            if (showQuickHeal && bestMed != null) {
+                val healBtn = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = ui.dp(30)
+                    background = ui.pixelPillDrawable(UiKit.PillStyle.GREEN, withRipple = true)
+                    contentDescription = "Quick Heal with ${bestMed.displayName}"
+                    setPadding(ui.dp(8), ui.dp(4), ui.dp(9), ui.dp(4))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginEnd = ui.dp(6) }
+                    addView(ui.pixelIcon(bestMed.iconAsset, 15).apply {
+                        (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(4)
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = if (bestMed == ItemId.FIRST_AID_KIT) L10n.t("First Aid +70HP", "P3K +70HP")
+                        else L10n.t("Heal +30HP", "Perban +30HP")
+                        setTextColor(ui.paper)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                        ui.applyFont(this, bold = true)
+                        maxLines = 1
+                    })
+                    setOnClickListener {
+                        ui.haptic(it)
+                        applyOutcome(GameEngine.useMedicalItem(gameState, bestMed), "quick_med_${bestMed.id}")
                     }
                 }
                 quickRow.addView(healBtn)
@@ -1510,9 +1586,21 @@ class MainActivity : AppCompatActivity() {
                                 packUiState = packUiState.copy(allowEmptySelection = false)
                                 applyOutcome(GameEngine.eatItem(gameState, item), "eat_${item.id}")
                             },
-                            onUseBandage = {
+                            onDrinkItem = { item ->
                                 packUiState = packUiState.copy(allowEmptySelection = false)
-                                applyOutcome(GameEngine.useBandage(gameState), "use_bandage")
+                                applyOutcome(GameEngine.drinkItem(gameState, item), "drink_${item.id}")
+                            },
+                            onUseMedicalItem = { item ->
+                                packUiState = packUiState.copy(allowEmptySelection = false)
+                                applyOutcome(GameEngine.useMedicalItem(gameState, item), "med_${item.id}")
+                            },
+                            onEquipItem = { item, fromStash ->
+                                packUiState = packUiState.copy(selectedEquipSlot = item.equipSlot, allowEmptySelection = false)
+                                applyOutcome(GameEngine.equipItem(gameState, item, fromStash), "equip_${item.id}")
+                            },
+                            onUnequipSlot = { slot: EquipSlot ->
+                                packUiState = packUiState.copy(selectedEquipSlot = null, allowEmptySelection = false)
+                                applyOutcome(GameEngine.unequipSlot(gameState, slot), "unequip_${slot.id}")
                             },
                             onLearnBlueprint = { bpItem ->
                                 packUiState = packUiState.copy(allowEmptySelection = false)
@@ -2142,6 +2230,7 @@ class MainActivity : AppCompatActivity() {
         onRest = { applyOutcome(GameEngine.restAtHome(gameState), "rest") },
         onSleep = { applyOutcome(GameEngine.sleepAtHome(gameState), "sleep") },
         onEatItem = { item -> applyOutcome(GameEngine.eatItem(gameState, item), "eat_${item.id}") },
+        onDrinkItem = { item -> applyOutcome(GameEngine.drinkItem(gameState, item), "drink_${item.id}") },
         onDrinkRainBarrel = { applyOutcome(GameEngine.drinkRainBarrel(gameState), "drink_rain_barrel") },
         onUnloadAll = { applyOutcome(GameEngine.unloadAllToStash(gameState), "unload_all") },
         onBuildFacility = { fac: FacilityId, useJune: Boolean ->
@@ -2150,11 +2239,20 @@ class MainActivity : AppCompatActivity() {
         onUnloadAndBuildFacility = { fac: FacilityId, useJune: Boolean ->
             applyOutcome(GameEngine.unloadAndBuildFacility(gameState, fac, useJune), "unload_build_${fac.id}")
         },
+        onUpgradeFacility = { fac: FacilityId ->
+            applyOutcome(GameEngine.upgradeFacility(gameState, fac), "upgrade_${fac.id}")
+        },
         onCookRecipe = { recipe: CookRecipeId ->
             launchOrRunMinigame(MinigameAction.GarageCook(recipe))
         },
+        onSmeltRecipe = { recipe: SmeltRecipeId ->
+            applyOutcome(GameEngine.smeltRecipe(gameState, recipe), "smelt_${recipe.id}")
+        },
         onCraftTool = { recipe: CraftToolRecipe ->
             applyOutcome(GameEngine.craftTool(gameState, recipe), "craft_${recipe.tool.id}")
+        },
+        onCraftWorkbenchGear = { recipe: WorkbenchGearRecipe ->
+            applyOutcome(GameEngine.craftWorkbenchGear(gameState, recipe), "wb_${recipe.id}")
         },
         onPlantCrop = { applyOutcome(GameEngine.plantCrop(gameState), "plant_crop") },
         onWaterPlot = { applyOutcome(GameEngine.waterPlot(gameState), "water_plot") },
@@ -2178,9 +2276,10 @@ class MainActivity : AppCompatActivity() {
         onLeaveLoot = { fromBoxcar, idx ->
             applyOutcome(GameEngine.leaveSpotLoot(gameState, fromBoxcar, idx), "leave_loot")
         },
-        onFishAtWater = { launchOrRunMinigame(MinigameAction.Fishing) },
+        onFishAtWater = { launchOrRunMinigame(MinigameAction.Fishing(GameRules.rollFishingSpecies(gameState))) },
         onChopWoods = { launchOrRunMinigame(MinigameAction.WoodsChop) },
         onForageWoods = { launchOrRunMinigame(MinigameAction.WoodsForage) },
+        onHuntWoods = { launchOrRunMinigame(MinigameAction.WoodsHunt(GameRules.rollHuntPrey(gameState))) },
         onSetSnare = { applyOutcome(GameEngine.setWoodsSnare(gameState), "set_snare") },
         onCheckSnare = { applyOutcome(GameEngine.checkWoodsSnare(gameState), "check_snare") },
         onSalvageDam = { launchOrRunMinigame(MinigameAction.DamVoltage) },

@@ -197,13 +197,14 @@ class SceneCanvasView(
                     if (FacilityId.WORKBENCH in state.facilities) add("workbench")
                     if (FacilityId.RAIN_BARREL in state.facilities) add("barrel")
                     if (FacilityId.SOLAR_LAMP in state.facilities) add("lamp")
-                    if (FacilityId.FIELD_CART in state.facilities) add("cart")
+                    if (FacilityId.FIELD_CART in state.facilities || state.equippedRide != null) add("cart")
                 }
+                val gardenTicksReq = if (GameRules.facilityLevel(state, FacilityId.GARDEN_BED) >= 3) 1 else 2
                 val groupStates = mapOf(
                     "pump" to if (GameRules.isPumpRepaired(state)) "running" else "broken",
                     "garden" to when {
                         FacilityId.GARDEN_BED !in state.facilities -> null
-                        state.garden.hasCrop && state.garden.growthTicks >= 2 -> "ripe"
+                        state.garden.hasCrop && state.garden.growthTicks >= gardenTicksReq -> "ripe"
                         state.garden.hasCrop -> "seedlings"
                         else -> "empty"
                     }
@@ -219,6 +220,31 @@ class SceneCanvasView(
                         drawProp(canvas, layer.assetPath, pt, scaleX, scaleY)
                         if (layer.id == "stove") garageStovePos = pt
                         if (layer.id == "lamp") garageLampPos = pt
+                    }
+                }
+                // Backyard Smelter Kiln prop when built (with chimney smoke!)
+                if (FacilityId.SMELTER in state.facilities) {
+                    assets.getBitmap("runtime/facilities/prop_smelter_64x48.png")?.let { bmp ->
+                        val sx = 126f * scaleX
+                        val sy = 148f * scaleY
+                        val sw = 54f * scaleX
+                        val sh = 40.5f * scaleY
+                        srcRect.set(0, 0, bmp.width, bmp.height)
+                        dstRect.set(sx, sy, sx + sw, sy + sh)
+                        canvas.drawBitmap(bmp, srcRect, dstRect, pixelPaint)
+                        val smokeFrame = if (reduceMotion) 0 else ((animTick / 2) + 2) % 4
+                        drawSpriteFrame(
+                            canvas = canvas,
+                            asset = "runtime/effects/fx_stove_smoke_4f.png",
+                            frameIndex = smokeFrame,
+                            cellW = 16,
+                            cellH = 16,
+                            x = 144,
+                            y = 136,
+                            scaleX = scaleX,
+                            scaleY = scaleY,
+                            paint = pixelPaint
+                        )
                     }
                 }
                 // Chimney smoke effect dynamically anchored to stove prop position

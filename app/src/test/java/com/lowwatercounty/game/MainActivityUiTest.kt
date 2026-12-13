@@ -884,17 +884,17 @@ class MainActivityUiTest {
         assertEquals("Clock pill and Guide button must share exact height", hintBtn.height, clockPill.height)
         assertEquals("Guide and Settings buttons must share exact height", hintBtn.height, settingsBtn.height)
 
-        // 3. Row 1 (Chop / Forage) and Row 2 (Set Snare / Rain) action tiles share exact identical height!
+        // 3. Row 1 (Chop / Forage) and Row 2 (Set Snare / Hunt) action tiles share exact identical height!
         val chopTitle = findTextView(activity.testWindowRoot()) { it.startsWith("Chop ") }!!
         val forageTitle = findTextView(activity.testWindowRoot()) { it.startsWith("Forage ") }!!
         val snareTitle = findTextView(activity.testWindowRoot()) { it.startsWith("Set Snare") }!!
-        val rainTitle = findTextView(activity.testWindowRoot()) { it == "Rain" }!!
+        val huntTitle = findTextView(activity.testWindowRoot()) { it.startsWith("Hunt") }!!
         val chopTile = chopTitle.parent.parent as View
         val forageTile = forageTitle.parent.parent as View
         val snareTile = snareTitle.parent.parent as View
-        val rainTile = rainTitle.parent.parent as View
+        val huntTile = huntTitle.parent.parent as View
         assertEquals("Row 1 left & right action tiles must have identical height", chopTile.height, forageTile.height)
-        assertEquals("Row 2 left & right action tiles must have identical height", snareTile.height, rainTile.height)
+        assertEquals("Row 2 left & right action tiles must have identical height", snareTile.height, huntTile.height)
         assertEquals(
             "Top action row and bottom action row must share EXACT identical height (no 2-line wrap mismatch!)",
             chopTile.height,
@@ -1156,5 +1156,117 @@ class MainActivityUiTest {
 
         assertSame("Tapping a Pack slot must use fast renderContentOnly without rebuilding TopBar!", topBarChildBefore, activity.testTopBar().getChildAt(0))
         assertNotNull("Inspector should update to Rusty Scrap after slot tap", findTextView(activity.testWindowRoot()) { it.contains("Rusty Scrap") })
+    }
+
+    @Test
+    fun v3SurvivalExpansionWaterHudEquipmentSlotsStaticBuildGridSmelterAndHuntingUi() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val store = com.lowwatercounty.game.media.PixelAssetStore(ctx)
+        // 1. Verify all new v3.0.0 UI icons, Smelter prop, and Hunting minigame sprites decode cleanly
+        val newSprites = listOf(
+            "runtime/ui/ic_water_24.png",
+            "runtime/ui/ic_smelter_24.png",
+            "runtime/ui/ic_hunt_24.png",
+            "runtime/ui/ic_slot_ride_24.png",
+            "runtime/ui/ic_slot_backpack_24.png",
+            "runtime/ui/ic_slot_hand_24.png",
+            "runtime/ui/ic_slot_body_24.png",
+            "runtime/facilities/prop_smelter_64x48.png",
+            "runtime/minigames/mg_hunt_deer_48.png",
+            "runtime/minigames/mg_hunt_boar_48.png",
+            "runtime/minigames/mg_hunt_crosshair_32.png"
+        )
+        for (path in newSprites) {
+            assertNotNull("Expected v3.0.0 pixel sprite to decode: $path", store.getBitmap(path))
+        }
+
+        // 2. Water HUD cell + 1-tap Quick Drink restores Water% and returns Empty Glass Bottle!
+        val activity = launchWithLang(AppLang.EN)
+        findTextView(activity.testModalBackdrop()) { it.contains("Skip") }?.performClick()
+        activity.testApplyGameState(
+            GameState(
+                location = LocationId.GARAGE,
+                water = 20,
+                cash = 100,
+                facilities = setOf(FacilityId.SMELTER, FacilityId.WORKBENCH, FacilityId.CAMP_STOVE),
+                facilityLevels = mapOf(FacilityId.SMELTER to 1, FacilityId.WORKBENCH to 1, FacilityId.CAMP_STOVE to 1),
+                flags = setOf("tutorial.guide_seen", "tutorial.radio_heard"),
+                pack = mapOf(
+                    ItemId.CLEAN_WATER_BOTTLE to 1,
+                    ItemId.WOODEN_HAND_CART to 1,
+                    ItemId.HUNTING_BOW to 1
+                ),
+                stash = mapOf(
+                    ItemId.IRON_ORE to 4,
+                    ItemId.IRON_BAR to 4,
+                    ItemId.STONE to 4,
+                    ItemId.LUMBER to 6
+                )
+            )
+        )
+        layoutAtDp(activity, 320, 640) // Narrow phone Gate G4 safety check!
+
+        assertNotNull("Expected Water HUD cell in Top Bar", findByContentDesc(activity.testTopBar()) { it == "Water 20 percent" })
+        val quickDrink = findByContentDesc(activity.testTopBar()) { it.startsWith("Quick Drink") }
+        assertNotNull("Expected 1-tap Quick Drink pill when thirsty", quickDrink)
+        quickDrink!!.performClick()
+        assertEquals(70, activity.testGameState().water)
+        assertEquals(1, activity.testGameState().pack[ItemId.EMPTY_GLASS_BOTTLE])
+
+        // 3. Static 2×4 Build Grid (NO HorizontalScrollView for buildings!) + Smelter Upgrade Lv.1 -> Lv.2
+        val buildTab = findTextView(activity.testWindowRoot()) { it.startsWith("Build") }!!
+        buildTab.performClick()
+        layoutAtDp(activity, 360, 780)
+
+        val smelterTile = findByContentDesc(activity.testWindowRoot()) { it.startsWith("Select building Smelter Kiln") }
+        assertNotNull("Expected Smelter Kiln visible directly in static 2×4 Build Grid", smelterTile)
+        smelterTile!!.performClick()
+        layoutAtDp(activity, 360, 780)
+        val upgradeBtn = findByContentDesc(activity.testWindowRoot()) { it == "Confirm Build Or Upgrade" }
+        assertNotNull(upgradeBtn)
+        assertTrue("Smelter Lv.2 upgrade should be enabled with materials", upgradeBtn!!.isEnabled)
+        upgradeBtn.performClick()
+        assertEquals(2, com.lowwatercounty.game.sim.GameRules.facilityLevel(activity.testGameState(), FacilityId.SMELTER))
+
+        // 4. Smelter sub-tab inside Cook/Craft smelts Iron Ore -> Iron Bar
+        val cookCraftTab = findTextView(activity.testWindowRoot()) { it == "Cook/Craft" }!!
+        cookCraftTab.performClick()
+        layoutAtDp(activity, 360, 780)
+        val smelterMode = findTextView(activity.testWindowRoot()) { it.startsWith("Smelter") }!!
+        smelterMode.performClick()
+        layoutAtDp(activity, 360, 780)
+        val smeltBtn = findByContentDesc(activity.testWindowRoot()) { it == "Confirm Smelt Recipe" }!!
+        assertTrue(smeltBtn.isEnabled)
+        val beforeBars = com.lowwatercounty.game.sim.GameRules.totalOwnedStock(activity.testGameState(), ItemId.IRON_BAR)
+        smeltBtn.performClick()
+        assertTrue(com.lowwatercounty.game.sim.GameRules.totalOwnedStock(activity.testGameState(), ItemId.IRON_BAR) > beforeBars)
+
+        // 5. Pack Tab 4 Equipment Slots: equip Wooden Hand Cart -> activates Ride slot!
+        val packTab = findByContentDesc(activity.testBottomNav()) { it.startsWith("Pack") }!!
+        packTab.performClick()
+        layoutAtDp(activity, 360, 780)
+        assertNotNull("Expected Ride equipment slot", findByContentDesc(activity.testWindowRoot()) { it.startsWith("Equipment slot ride:") })
+        assertNotNull("Expected Backpack equipment slot", findByContentDesc(activity.testWindowRoot()) { it.startsWith("Equipment slot backpack:") })
+        val cartSlot = findTextView(activity.testWindowRoot()) { it == "Hand Cart" }!!.parent.parent as View
+        cartSlot.performClick()
+        layoutAtDp(activity, 360, 780)
+        val equipBtn = findByContentDesc(activity.testWindowRoot()) { it == "Equip Wooden Hand Cart" }!!
+        equipBtn.performClick()
+        assertEquals(ItemId.WOODEN_HAND_CART, activity.testGameState().equippedRide)
+
+        // 6. Pine Ridge Woods Hunting Minigame launches & completes cleanly via Skip
+        activity.testApplyGameState(
+            activity.testGameState().copy(location = LocationId.WOODS, stamina = 60)
+        )
+        val areaTab = findByContentDesc(activity.testBottomNav()) { it.startsWith("Area") }!!
+        areaTab.performClick()
+        layoutAtDp(activity, 360, 780)
+        val huntTile = findTextView(activity.testWindowRoot()) { it.startsWith("Hunt (") }!!.parent.parent as View
+        huntTile.performClick()
+        layoutAtDp(activity, 360, 780)
+        assertEquals(View.VISIBLE, activity.testModalBackdrop().visibility)
+        val skipMg = findByContentDesc(activity.testModalBackdrop()) { it == "Skip Minigame" }!!
+        skipMg.performClick()
+        assertEquals(1, activity.testGameState().huntsToday)
     }
 }

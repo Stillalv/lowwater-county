@@ -15,6 +15,7 @@ object GameStateCodec {
         obj.put("health", state.health)
         obj.put("stamina", state.stamina)
         obj.put("hunger", state.hunger)
+        obj.put("water", state.water)
         obj.put("weather", state.weather.id)
         obj.put("cash", state.cash)
         obj.put("xp", state.xp)
@@ -31,6 +32,13 @@ object GameStateCodec {
         obj.put("unlockedBlueprints", JSONArray(state.unlockedBlueprints.map { it.id }))
         obj.put("blueprintPity", encodeItemMap(state.blueprintPity))
         obj.put("facilities", JSONArray(state.facilities.map { it.id }))
+        obj.put("facilityLevels", JSONObject().apply {
+            state.facilityLevels.forEach { (k, v) -> if (v > 0) put(k.id, v) }
+        })
+        obj.put("equippedBackpack", state.equippedBackpack.id)
+        state.equippedRide?.let { obj.put("equippedRide", it.id) }
+        state.equippedHand?.let { obj.put("equippedHand", it.id) }
+        state.equippedBody?.let { obj.put("equippedBody", it.id) }
 
         obj.put("garden", JSONObject().apply {
             put("hasCrop", state.garden.hasCrop)
@@ -61,12 +69,15 @@ object GameStateCodec {
         obj.put("damSalvageCount", state.damSalvageCount)
         obj.put("fishedDay", state.fishedDay)
         obj.put("fishCountToday", state.fishCountToday)
+        obj.put("huntedDay", state.huntedDay)
+        obj.put("huntsToday", state.huntsToday)
         obj.put("dailyJobCompletedDay", state.dailyJobCompletedDay)
         obj.put("dailyJobsCompletedCount", state.dailyJobsCompletedCount)
         obj.put("silasQuestStage", state.silasQuestStage)
 
         obj.put("restedCharges", state.restedCharges)
         obj.put("wellFedUntilAbsMin", state.wellFedUntilAbsMin)
+        obj.put("hydratedUntilAbsMin", state.hydratedUntilAbsMin)
         obj.put("soakedUntilAbsMin", state.soakedUntilAbsMin)
         obj.put("bruised", state.bruised)
 
@@ -223,6 +234,7 @@ object GameStateCodec {
             health = obj.getInt("health"),
             stamina = obj.getInt("stamina"),
             hunger = obj.optInt("hunger", GameState.MAX_HUNGER).coerceIn(0, GameState.MAX_HUNGER),
+            water = obj.optInt("water", GameState.MAX_WATER).coerceIn(0, GameState.MAX_WATER),
             weather = WeatherType.fromId(obj.optString("weather", WeatherType.CLEAR.id)),
             cash = obj.getInt("cash"),
             xp = obj.getInt("xp"),
@@ -239,6 +251,19 @@ object GameStateCodec {
                 ).toSet(),
             blueprintPity = decodeItemMap(obj.optJSONObject("blueprintPity")),
             facilities = decodeStringSet(obj.optJSONArray("facilities")).map { FacilityId.fromId(it) }.toSet(),
+            facilityLevels = decodeFacilityLevels(obj.optJSONObject("facilityLevels")),
+            equippedBackpack = runCatching {
+                ItemId.fromId(obj.optString("equippedBackpack", ItemId.CANVAS_DAYPACK.id))
+            }.getOrDefault(ItemId.CANVAS_DAYPACK),
+            equippedRide = if (obj.has("equippedRide") && !obj.isNull("equippedRide")) {
+                runCatching { ItemId.fromId(obj.getString("equippedRide")) }.getOrNull()
+            } else null,
+            equippedHand = if (obj.has("equippedHand") && !obj.isNull("equippedHand")) {
+                runCatching { ItemId.fromId(obj.getString("equippedHand")) }.getOrNull()
+            } else null,
+            equippedBody = if (obj.has("equippedBody") && !obj.isNull("equippedBody")) {
+                runCatching { ItemId.fromId(obj.getString("equippedBody")) }.getOrNull()
+            } else null,
             garden = garden,
             harvestCount = obj.optInt("harvestCount", 0),
             footbridgeLumber = obj.optInt("footbridgeLumber", 0),
@@ -260,11 +285,14 @@ object GameStateCodec {
             damSalvageCount = obj.optInt("damSalvageCount", 0),
             fishedDay = obj.optInt("fishedDay", 0),
             fishCountToday = obj.optInt("fishCountToday", 0),
+            huntedDay = obj.optInt("huntedDay", 0),
+            huntsToday = obj.optInt("huntsToday", 0),
             dailyJobCompletedDay = obj.optInt("dailyJobCompletedDay", 0),
             dailyJobsCompletedCount = obj.optInt("dailyJobsCompletedCount", 0),
             silasQuestStage = obj.optInt("silasQuestStage", 0),
             restedCharges = obj.optInt("restedCharges", 0),
             wellFedUntilAbsMin = obj.optInt("wellFedUntilAbsMin", 0),
+            hydratedUntilAbsMin = obj.optInt("hydratedUntilAbsMin", 0),
             soakedUntilAbsMin = obj.optInt("soakedUntilAbsMin", 0),
             bruised = obj.optBoolean("bruised", false),
             npcTrust = npcTrust,
@@ -296,6 +324,20 @@ object GameStateCodec {
 
     private fun encodeItemMap(map: Map<ItemId, Int>): JSONObject = JSONObject().apply {
         map.forEach { (item, qty) -> if (qty > 0) put(item.id, qty) }
+    }
+
+    private fun decodeFacilityLevels(obj: JSONObject?): Map<FacilityId, Int> {
+        if (obj == null) return emptyMap()
+        val result = linkedMapOf<FacilityId, Int>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val lv = obj.optInt(key, 0)
+            if (lv > 0) {
+                runCatching { FacilityId.fromId(key) }.getOrNull()?.let { result[it] = lv }
+            }
+        }
+        return result
     }
 
     private fun decodeItemMap(obj: JSONObject?): Map<ItemId, Int> {

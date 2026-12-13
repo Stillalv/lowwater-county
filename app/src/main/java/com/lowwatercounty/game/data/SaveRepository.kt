@@ -275,6 +275,7 @@ class SaveRepository(private val context: Context) {
         require(state.health in 0..GameState.MAX_HEALTH) { "Invalid health: ${state.health}" }
         require(state.stamina in 0..GameState.MAX_STAMINA) { "Invalid stamina: ${state.stamina}" }
         require(state.hunger in 0..GameState.MAX_HUNGER) { "Invalid hunger: ${state.hunger}" }
+        require(state.water in 0..GameState.MAX_WATER) { "Invalid water: ${state.water}" }
         require(state.pack.values.all { it >= 0 }) { "Negative pack quantity" }
         require(state.stash.values.all { it >= 0 }) { "Negative stash quantity" }
     }
@@ -330,13 +331,19 @@ class SaveRepository(private val context: Context) {
          * moves each previously crafted tool physically into Pack (if fits) or Stash and keeps its Blueprint unlocked!
          */
         internal fun migrateLegacyGearToPhysicalItems(state: GameState): GameState {
-            if (state.craftedTools.isEmpty()) return state
-            val newPack = state.pack.toMutableMap()
-            val newStash = state.stash.toMutableMap()
-            var temp = state.copy(craftedTools = emptySet(), unlockedBlueprints = state.unlockedBlueprints + state.craftedTools)
-            for (tool in state.craftedTools) {
+            var temp = state
+            // Migrate legacy FIELD_CART garage facility smoothly into physical Wooden Hand Cart in Ride slot!
+            if (FacilityId.FIELD_CART in temp.facilities && temp.equippedRide == null) {
+                temp = temp.copy(equippedRide = ItemId.WOODEN_HAND_CART)
+            }
+            if (temp.craftedTools.isEmpty()) return temp
+            val newPack = temp.pack.toMutableMap()
+            val newStash = temp.stash.toMutableMap()
+            val oldCrafted = temp.craftedTools
+            temp = temp.copy(craftedTools = emptySet(), unlockedBlueprints = temp.unlockedBlueprints + oldCrafted)
+            for (tool in oldCrafted) {
                 if ((newPack[tool] ?: 0) > 0 || (newStash[tool] ?: 0) > 0) continue
-                if (tool == ItemId.SNARE_TRAP && (state.snareSetDay > 0 || state.snareReady)) continue
+                if (tool == ItemId.SNARE_TRAP && (temp.snareSetDay > 0 || temp.snareReady)) continue
                 if (GameRules.canFitInPack(temp, tool, 1)) {
                     newPack[tool] = (newPack[tool] ?: 0) + 1
                     temp = temp.copy(pack = newPack)

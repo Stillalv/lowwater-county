@@ -21,6 +21,7 @@ import android.widget.TextView
 import com.lowwatercounty.game.media.PixelAssetStore
 import com.lowwatercounty.game.sim.GameRules
 import com.lowwatercounty.game.sim.GameState
+import com.lowwatercounty.game.sim.HuntPrey
 import com.lowwatercounty.game.sim.ItemId
 import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.MinigameAction
@@ -122,11 +123,13 @@ object MinigameOverlayBuilder {
         when (action) {
             is MinigameAction.QuarryMine,
             is MinigameAction.WoodsChop,
+            is MinigameAction.WoodsHunt,
             is MinigameAction.RailLockpick,
             is MinigameAction.DamVoltage -> {
                 val btnLabel = when (action) {
                     is MinigameAction.QuarryMine -> L10n.t("STRIKE!", "PUKUL!")
                     is MinigameAction.WoodsChop -> L10n.t("CHOP!", "TEBANG!")
+                    is MinigameAction.WoodsHunt -> L10n.t("SHOOT ARROW!", "LEPAS PANAH!")
                     is MinigameAction.RailLockpick -> L10n.t("PRY PIN!", "CONGKEL!")
                     is MinigameAction.DamVoltage -> L10n.t("PULL BREAKER!", "CABUT SAKELAR!")
                     else -> "ACT!"
@@ -211,11 +214,44 @@ object MinigameOverlayBuilder {
             L10n.t("Quarry Strike · ${L10n.itemName(action.material)}", "Tambang Quarry · ${L10n.itemName(action.material)}"),
             L10n.t("Tap STRIKE inside the amber sweet spot (3 hits) for +1 bonus!", "Ketuk PUKUL pas di zona emas (3×) untuk bonus +1 bahan!")
         )
-        is MinigameAction.Fishing -> Triple(
-            "runtime/ui/ic_fish_24.png",
-            L10n.t("River Fishing · Tension Bobber", "Memancing · Jaga Pelampung"),
-            L10n.t("Hold to keep fish in green zone — PERFECT boosts Rare Perch & Catfish odds!", "Tahan agar ikan di zona hijau — PERFECT naikkan peluang Perch & Lele!")
-        )
+        is MinigameAction.Fishing -> {
+            val sp = action.targetSpecies
+            val raritySub = when (sp) {
+                ItemId.YELLOW_PERCH -> L10n.t(
+                    "★ RARE BITE! Fast darting fish — keep tension high or it snaps free!",
+                    "★ TARIKAN LANGKA! Ikan lincah — jaga di zona hijau atau lepas!"
+                )
+                ItemId.FISH -> L10n.t(
+                    "Uncommon Bite! Strong river pull — hold steady in the green zone!",
+                    "Tarikan Kuat! Jaga pelampung tetap di zona hijau!"
+                )
+                else -> L10n.t(
+                    "Calm Bite · Hold to reel bobber up, release to drop.",
+                    "Tarikan Tenang · Tahan tarik ke atas, lepas untuk turun."
+                )
+            }
+            val titleTag = when (sp) {
+                ItemId.YELLOW_PERCH -> L10n.t("River Fishing · ★ RARE BITE", "Memancing · ★ TARIKAN LANGKA")
+                ItemId.FISH -> L10n.t("River Fishing · Strong Bite", "Memancing · Tarikan Kuat")
+                else -> L10n.t("River Fishing · Tension Bobber", "Memancing · Jaga Pelampung")
+            }
+            Triple("runtime/ui/ic_fish_24.png", titleTag, raritySub)
+        }
+        is MinigameAction.WoodsHunt -> {
+            val isBoar = action.prey == HuntPrey.BOAR
+            Triple(
+                "runtime/ui/ic_hunt_24.png",
+                if (isBoar) L10n.t("Pine Woods · ⚠ Wild Boar!", "Hutan Pinus · ⚠ Babi Hutan!")
+                else L10n.t("Pine Woods · Valley Deer", "Hutan Pinus · Rusa Lembah"),
+                if (isBoar) L10n.t(
+                    "Shoot when crosshair locks on Boar! 2 arrows — missing triggers a Boar charge!",
+                    "Bidik tepat ke Babi Hutan! 2 panah — jika meleset Babi akan menyeruduk!"
+                ) else L10n.t(
+                    "Shoot when crosshair locks on Deer! Bullseye grants 2× Venison + extra Leather!",
+                    "Bidik tepat ke Rusa! Tepat sasaran beri 2× Daging Rusa + Kulit ekstra!"
+                )
+            )
+        }
         is MinigameAction.WoodsChop -> Triple(
             "runtime/ui/ic_chop_24.png",
             L10n.t("Pine Woods · Rhythm Chop", "Tebang Pinus · Ritme Kapak"),
@@ -303,17 +339,34 @@ private class MinigameCanvasView(
     }
     private var sweetCenter = 0.5f
 
-    // --- 2. Fishing Tension Bobber ---
+    // --- 2. Fishing Tension Bobber (scaled by species rarity!) ---
     private var isHolding = false
     private var bobberY = 0.55f // 0 = top, 1 = bottom
     private var bobberVel = 0f
     private var fishY = 0.50f
     private var fishTargetY = 0.35f
-    private var fishMoveTimer = 0.8f
+    private var fishMoveTimer = 0.7f
     private var catchProgress = 0.34f
     private var fishOverlapSec = 0f
     private var fishElapsedSec = 0f
-    private val fishZoneHeight = (0.28f + ((state.skills[SkillId.INSIGHT] ?: 1) - 1) * 0.04f).coerceAtMost(0.38f)
+    private val fishSpecies: ItemId = (action as? MinigameAction.Fishing)?.targetSpecies ?: ItemId.BLUEGILL
+    private val fishZoneHeight: Float = run {
+        val insight = state.skills[SkillId.INSIGHT] ?: 1
+        when (fishSpecies) {
+            ItemId.YELLOW_PERCH -> (0.21f + (insight - 1) * 0.03f).coerceAtMost(0.30f)
+            ItemId.FISH -> (0.26f + (insight - 1) * 0.035f).coerceAtMost(0.35f)
+            else -> (0.32f + (insight - 1) * 0.04f).coerceAtMost(0.42f)
+        }
+    }
+
+    // --- 8. Woods Hunting Steady-Aim Archery ---
+    private var preyX = 0.32f
+    private var preyDir = 1f
+    private var preyMovePause = 0f
+    private var aimX = 0.72f
+    private var aimDir = -1f
+    private var arrowsLeft = 2
+    private var shotFlashTimer = 0f
 
     // --- 4. Woods Forage Bush Spotter (3x3) ---
     private enum class BushKind { IDLE, BERRY, HERB, BLUEPRINT, THORNS }
@@ -405,6 +458,7 @@ private class MinigameCanvasView(
         when (action) {
             is MinigameAction.QuarryMine -> handleQuarryStrike()
             is MinigameAction.WoodsChop -> handleWoodsChopStrike()
+            is MinigameAction.WoodsHunt -> handleHuntShoot()
             is MinigameAction.RailLockpick -> handleLockpickTap()
             is MinigameAction.DamVoltage -> handleDamBreakerTap()
             else -> Unit
@@ -477,20 +531,33 @@ private class MinigameCanvasView(
             is MinigameAction.Fishing -> {
                 fishElapsedSec += dt
                 val insight = state.skills[SkillId.INSIGHT] ?: 1
-                val calmFactor = if (state.weather == WeatherType.RAIN) 0.85f else 1f
+                val calmFactor = if (state.weather == WeatherType.RAIN) 0.88f else 1f
+                val cfg = when (fishSpecies) {
+                    ItemId.YELLOW_PERCH -> floatArrayOf(0.90f, 0.38f, 0.78f, 0.24f, 0.17f, 8.5f, 0.55f)
+                    ItemId.FISH -> floatArrayOf(0.66f, 0.58f, 1.05f, 0.25f, 0.14f, 8.0f, 0.42f)
+                    else -> floatArrayOf(0.46f, 0.82f, 1.35f, 0.28f, 0.11f, 7.5f, 0f)
+                }
+                val baseSpeed = cfg[0]
+                val minWait = cfg[1]
+                val maxWait = cfg[2]
+                val gainRate = cfg[3]
+                val drainRate = cfg[4]
+                val maxTime = cfg[5]
+                val escapeThreshold = cfg[6]
                 // Fish movement
                 fishMoveTimer -= dt
                 if (fishMoveTimer <= 0f) {
-                    fishTargetY = 0.14f + rng.nextFloat() * 0.72f
-                    fishMoveTimer = (0.75f + rng.nextFloat() * 0.75f) * (1f + (insight - 1) * 0.12f)
+                    fishTargetY = 0.12f + rng.nextFloat() * 0.76f
+                    val span = (maxWait - minWait).coerceAtLeast(0.1f)
+                    fishMoveTimer = (minWait + rng.nextFloat() * span) * (1f + (insight - 1) * 0.12f)
                 }
-                val fishSpeed = (0.58f * calmFactor) / (1f + (insight - 1) * 0.12f)
+                val fishSpeed = (baseSpeed * calmFactor) / (1f + (insight - 1) * 0.10f)
                 val diff = fishTargetY - fishY
                 fishY += diff.coerceIn(-fishSpeed * dt, fishSpeed * dt)
 
                 // Bobber physics
-                val accel = if (isHolding) -2.4f else 2.1f
-                bobberVel = (bobberVel + accel * dt).coerceIn(-0.95f, 0.95f)
+                val accel = if (isHolding) -2.45f else 2.15f
+                bobberVel = (bobberVel + accel * dt).coerceIn(-0.98f, 0.98f)
                 bobberY += bobberVel * dt
                 val halfZ = fishZoneHeight / 2f
                 if (bobberY < halfZ) { bobberY = halfZ; bobberVel = 0f }
@@ -499,9 +566,9 @@ private class MinigameCanvasView(
                 val overlapping = abs(fishY - bobberY) <= halfZ + 0.03f
                 if (overlapping) {
                     fishOverlapSec += dt
-                    catchProgress = (catchProgress + 0.26f * dt).coerceAtMost(1f)
+                    catchProgress = (catchProgress + gainRate * dt).coerceAtMost(1f)
                 } else {
-                    catchProgress = (catchProgress - 0.13f * dt).coerceAtLeast(0.05f)
+                    catchProgress = (catchProgress - drainRate * dt).coerceAtLeast(0.04f)
                 }
                 updateHeaderStatus()
 
@@ -509,9 +576,9 @@ private class MinigameCanvasView(
                     onPlaySfx(SfxCue.MG_FISH_SPLASH)
                     triggerVfx("runtime/minigames/mg_fish_splash_4f.png", 0.44f, 0.25f)
                     val ratio = fishOverlapSec / fishElapsedSec.coerceAtLeast(0.5f)
-                    if (ratio >= 0.62f) {
+                    if (ratio >= 0.60f) {
                         finishMinigame(
-                            MinigameResult(grade = MinigameGrade.PERFECT, bonusYield = 1),
+                            MinigameResult(grade = MinigameGrade.PERFECT, bonusYield = 0),
                             "★ PERFECT CATCH!"
                         )
                     } else {
@@ -520,13 +587,48 @@ private class MinigameCanvasView(
                             L10n.t("NICE CATCH!", "TANGKAPAN BAGUS!")
                         )
                     }
-                } else if (fishElapsedSec >= 7.5f) {
-                    onPlaySfx(SfxCue.MG_FISH_SPLASH)
-                    finishMinigame(
-                        MinigameResult(grade = MinigameGrade.NORMAL),
-                        L10n.t("REEL IN!", "TERTANGKAP!")
-                    )
+                } else if (fishElapsedSec >= maxTime) {
+                    if (escapeThreshold > 0f && catchProgress < escapeThreshold) {
+                        onPlaySfx(SfxCue.MG_MISS)
+                        finishMinigame(
+                            MinigameResult(grade = MinigameGrade.HAZARD),
+                            L10n.t("FISH ESCAPED!", "IKAN LEPAS!")
+                        )
+                    } else {
+                        onPlaySfx(SfxCue.MG_FISH_SPLASH)
+                        finishMinigame(
+                            MinigameResult(grade = MinigameGrade.NORMAL),
+                            L10n.t("REEL IN!", "TERTANGKAP!")
+                        )
+                    }
                 }
+            }
+
+            is MinigameAction.WoodsHunt -> {
+                if (shotFlashTimer > 0f) shotFlashTimer = (shotFlashTimer - dt).coerceAtLeast(0f)
+                val insight = state.skills[SkillId.INSIGHT] ?: 1
+                val isBoar = action.prey == HuntPrey.BOAR
+                // Prey pacing with brief natural pauses
+                if (preyMovePause > 0f) {
+                    preyMovePause -= dt
+                } else {
+                    val preySpeed = if (isBoar) 0.50f else 0.40f
+                    preyX += preyDir * preySpeed * dt
+                    if (preyX >= 0.84f) {
+                        preyX = 0.84f
+                        preyDir = -1f
+                        preyMovePause = if (isBoar) 0.14f else 0.24f
+                    } else if (preyX <= 0.16f) {
+                        preyX = 0.16f
+                        preyDir = 1f
+                        preyMovePause = if (isBoar) 0.14f else 0.24f
+                    }
+                }
+                // Crosshair glide (slowed slightly by Insight rank)
+                val aimSpeed = (if (isBoar) 0.86f else 0.76f) * (1f - (insight - 1) * 0.12f)
+                aimX += aimDir * aimSpeed * dt
+                if (aimX >= 0.86f) { aimX = 0.86f; aimDir = -1f }
+                if (aimX <= 0.14f) { aimX = 0.14f; aimDir = 1f }
             }
 
             is MinigameAction.WoodsForage -> {
@@ -791,12 +893,75 @@ private class MinigameCanvasView(
         }
     }
 
+    private fun handleHuntShoot() {
+        val hunt = action as? MinigameAction.WoodsHunt ?: return
+        if (arrowsLeft <= 0) return
+        arrowsLeft--
+        shotFlashTimer = 0.22f
+        val dist = abs(aimX - preyX)
+        val insight = state.skills[SkillId.INSIGHT] ?: 1
+        val bullseyeRad = 0.075f + (insight - 1) * 0.015f
+        val hitRad = 0.17f + (insight - 1) * 0.02f
+        updateHeaderStatus()
+        when {
+            dist <= bullseyeRad -> {
+                shakeTimer = 0.16f
+                onPlaySfx(SfxCue.PERFECT)
+                triggerVfx("runtime/minigames/mg_hit_spark_4f.png", preyX, 0.50f)
+                finishMinigame(
+                    MinigameResult(grade = MinigameGrade.PERFECT, staminaRefund = 1),
+                    "★ BULLSEYE!"
+                )
+            }
+            dist <= hitRad -> {
+                shakeTimer = 0.12f
+                onPlaySfx(SfxCue.CHOP)
+                triggerVfx("runtime/minigames/mg_hit_spark_4f.png", preyX, 0.50f)
+                finishMinigame(
+                    MinigameResult(grade = MinigameGrade.GOOD),
+                    L10n.t("CLEAN HIT!", "KENA SASARAN!")
+                )
+            }
+            arrowsLeft > 0 -> {
+                shakeTimer = 0.16f
+                preyDir = -preyDir
+                onPlaySfx(SfxCue.MG_MISS)
+                triggerVfx("runtime/minigames/mg_miss_puff_4f.png", aimX, 0.50f)
+            }
+            else -> {
+                shakeTimer = 0.28f
+                onPlaySfx(if (hunt.prey.isDangerous) SfxCue.WARNING else SfxCue.MG_MISS)
+                triggerVfx("runtime/minigames/mg_miss_puff_4f.png", aimX, 0.50f)
+                finishMinigame(
+                    MinigameResult(grade = MinigameGrade.HAZARD),
+                    if (hunt.prey.isDangerous) L10n.t("BOAR CHARGE!", "BABI MENYERUDUK!")
+                    else L10n.t("DEER ESCAPED!", "RUSA KABUR!")
+                )
+            }
+        }
+    }
+
     private fun updateHeaderStatus() {
         when (action) {
             is MinigameAction.QuarryMine, is MinigameAction.WoodsChop ->
                 onStatusChanged("$strikesDone/$totalStrikes · ★$perfectHits", if (perfectHits == strikesDone && strikesDone > 0) ui.recovery else ui.amber)
-            is MinigameAction.Fishing ->
-                onStatusChanged("${(catchProgress * 100).toInt()}%", if (catchProgress >= 0.75f) ui.recovery else ui.amber)
+            is MinigameAction.Fishing -> {
+                val rarityLabel = when (fishSpecies) {
+                    ItemId.YELLOW_PERCH -> "★ RARE"
+                    ItemId.FISH -> "UNCMN"
+                    else -> "CALM"
+                }
+                val color = when {
+                    catchProgress >= 0.75f -> ui.recovery
+                    fishSpecies == ItemId.YELLOW_PERCH -> Color.parseColor("#6EB5FF")
+                    else -> ui.amber
+                }
+                onStatusChanged("$rarityLabel · ${(catchProgress * 100).toInt()}%", color)
+            }
+            is MinigameAction.WoodsHunt -> {
+                val label = L10n.t("Arrows: $arrowsLeft/2", "Panah: $arrowsLeft/2")
+                onStatusChanged(label, if (action.prey.isDangerous) ui.alert else ui.amber)
+            }
             is MinigameAction.WoodsForage ->
                 onStatusChanged("${String.format(java.util.Locale.US, "%.1f", forageTimeLeft)}s · ★$forageScore", ui.amber)
             is MinigameAction.RailLockpick ->
@@ -847,6 +1012,7 @@ private class MinigameCanvasView(
             is MinigameAction.Fishing -> drawFishing(canvas, w, h)
             is MinigameAction.WoodsChop -> drawWoodsChop(canvas, w, h)
             is MinigameAction.WoodsForage -> drawWoodsForage(canvas, w, h)
+            is MinigameAction.WoodsHunt -> drawWoodsHunt(canvas, w, h)
             is MinigameAction.RailLockpick -> drawRailLockpick(canvas, w, h)
             is MinigameAction.DamVoltage -> drawDamVoltage(canvas, w, h)
             is MinigameAction.GarageCook -> drawGarageCook(canvas, w, h)
@@ -967,10 +1133,21 @@ private class MinigameCanvasView(
         val bobSz = ui.dp(24).toFloat()
         drawFullSprite(canvas, "runtime/minigames/mg_fish_bobber_24.png", colLeft + colW + ui.dp(6), (zTop + zBot) / 2f - bobSz / 2f, bobSz, bobSz)
 
-        // Animated 2-frame Catfish
-        val fishFrame = ((elapsedSec * 6f).toInt()) % 2
+        // Animated 2-frame Fish with rarity aura glow!
+        val fishFrame = ((elapsedSec * (if (fishSpecies == ItemId.YELLOW_PERCH) 9f else 6f)).toInt()) % 2
         val fishSz = ui.dp(34).toFloat()
         val fy = colTop + fishY * colH - fishSz / 2f
+        val fishCx = colLeft + colW / 2f
+        val fishCy = fy + fishSz / 2f
+        val auraColor = when (fishSpecies) {
+            ItemId.YELLOW_PERCH -> Color.parseColor("#666EB5FF")
+            ItemId.FISH -> Color.parseColor("#5594DEAC")
+            else -> Color.TRANSPARENT
+        }
+        if (auraColor != Color.TRANSPARENT) {
+            shapePaint.color = auraColor
+            canvas.drawCircle(fishCx, fishCy, fishSz * 0.52f, shapePaint)
+        }
         drawSpriteFrame(canvas, "runtime/minigames/mg_fish_sprite_24.png", fishFrame, 2, colLeft + (colW - fishSz) / 2f, fy, fishSz, fishSz)
 
         // Right-side Catch Progress Bar
@@ -985,6 +1162,69 @@ private class MinigameCanvasView(
         textPaint.color = ui.paper
         textPaint.textSize = ui.dp(11).toFloat()
         canvas.drawText(L10n.t("CATCH", "TARIK"), progLeft + progW / 2f, colTop + colH - ui.dp(6), textPaint)
+    }
+
+    private fun drawWoodsHunt(canvas: Canvas, w: Float, h: Float) {
+        val hunt = action as? MinigameAction.WoodsHunt ?: return
+        // Pine clearing sky + ground layers
+        shapePaint.color = Color.parseColor("#182B24")
+        canvas.drawRect(0f, 0f, w, h * 0.64f, shapePaint)
+        shapePaint.color = Color.parseColor("#243A29")
+        canvas.drawRect(0f, h * 0.64f, w, h, shapePaint)
+        shapePaint.color = Color.parseColor("#354F36")
+        canvas.drawRect(0f, h * 0.62f, w, h * 0.67f, shapePaint)
+
+        // Prey sprite (48x48 pixel art, facing direction of travel!)
+        val preySz = ui.dp(78).toFloat()
+        val px = w * preyX
+        val bobY = sin(elapsedSec * (if (hunt.prey.isDangerous) 9f else 6f)) * ui.dp(3)
+        val py = h * 0.48f + bobY
+        if (hunt.prey.isDangerous) {
+            shapePaint.color = Color.parseColor("#44E06B58")
+            canvas.drawCircle(px, py + ui.dp(6), preySz * 0.50f, shapePaint)
+        }
+        canvas.save()
+        if (preyDir < 0f) {
+            canvas.scale(-1f, 1f, px, py)
+        }
+        drawFullSprite(canvas, hunt.prey.spriteAsset, px - preySz / 2f, py - preySz / 2f, preySz, preySz)
+        canvas.restore()
+
+        // Horizontal alignment track at bottom so player can read lock-on distance clearly
+        val padX = ui.dp(18).toFloat()
+        val trackW = w - padX * 2f
+        val trackY = h * 0.82f
+        val trackH = ui.dp(12).toFloat()
+        shapePaint.color = Color.parseColor("#16232E")
+        canvas.drawRoundRect(padX, trackY, padX + trackW, trackY + trackH, ui.dp(5).toFloat(), ui.dp(5).toFloat(), shapePaint)
+        val targetZoneL = padX + ((preyX - 0.16f).coerceIn(0f, 1f)) * trackW
+        val targetZoneR = padX + ((preyX + 0.16f).coerceIn(0f, 1f)) * trackW
+        shapePaint.color = if (hunt.prey.isDangerous) Color.parseColor("#88E06B58") else Color.parseColor("#8894DEAC")
+        canvas.drawRect(targetZoneL, trackY + ui.dp(1), targetZoneR, trackY + trackH - ui.dp(1), shapePaint)
+        val bullL = padX + ((preyX - 0.07f).coerceIn(0f, 1f)) * trackW
+        val bullR = padX + ((preyX + 0.07f).coerceIn(0f, 1f)) * trackW
+        shapePaint.color = ui.amber
+        canvas.drawRect(bullL, trackY + ui.dp(1), bullR, trackY + trackH - ui.dp(1), shapePaint)
+
+        // Aim marker on track + crisp mg_hunt_crosshair_32 over clearing!
+        val ax = padX + aimX * trackW
+        shapePaint.color = ui.paper
+        canvas.drawRect(ax - ui.dp(2), trackY - ui.dp(3), ax + ui.dp(2), trackY + trackH + ui.dp(3), shapePaint)
+
+        val crossSz = ui.dp(52).toFloat()
+        val crossX = w * aimX
+        val crossY = h * 0.48f + sin(elapsedSec * 4.5f) * ui.dp(4)
+        drawFullSprite(canvas, "runtime/minigames/mg_hunt_crosshair_32.png", crossX - crossSz / 2f, crossY - crossSz / 2f, crossSz, crossSz)
+
+        // Top warning tag for Wild Boar
+        textPaint.textSize = ui.dp(12).toFloat()
+        textPaint.color = if (hunt.prey.isDangerous) ui.alert else ui.recovery
+        val preyCaption = if (hunt.prey.isDangerous) {
+            L10n.t("⚠ WILD BOAR · Charges on miss!", "⚠ BABI HUTAN · Menyeruduk jika meleset!")
+        } else {
+            L10n.t("VALLEY DEER · Lock crosshair on target!", "RUSA LEMBAH · Bidik tepat di tengah!")
+        }
+        canvas.drawText(preyCaption, w / 2f, ui.dp(18).toFloat(), textPaint)
     }
 
     private fun drawWoodsForage(canvas: Canvas, w: Float, h: Float) {

@@ -86,20 +86,20 @@ object ObjectiveTracker {
                 "• Silas Boone: Hutan 7–12, Bendungan 12–5, Market sore (tukar komponen Bendungan!)."
         ),
         L10n.t("Pack, Gear & Rescue", "Tas, Alat & Rescue") to L10n.t(
-            "• Pack limit: 16 lb + 4/Str + 6/Cart; 8 boxes + 2/Str + 4/Cart.\n" +
-                "• Craft 5 physical Gear tools at Workbench (after learning Blueprints): carry in Pack to use, store in Stash when not needed, never break.\n" +
+            "• Equipment Slots (Pack tab): Ride (Carts +8–14 lb), Backpack (Canvas → Leather → Expedition up to 30 lb / 16 slots), Hand (Rod/Hatchet/Bow/Lantern), Body (Oilskin Coat / Hunter Vest).\n" +
+                "• Ride & Backpack items MUST be equipped in their slot to grant capacity bonuses!\n" +
                 "• Rescue: Safe return home next dawn if 0 HP/stranded. Quest items, Gear, Blueprints & Cash stay safe.",
-            "• Batas Tas: 16 lb + 4/Str + 6/Gerobak; 8 kotak + 2/Str + 4/Gerobak.\n" +
-                "• Craft 5 Alat fisik di Meja Kerja (setelah pelajari Blueprint): bawa di Tas agar aktif dipakai, simpan di Gudang jika tidak dipakai, tidak bisa rusak.\n" +
+            "• Slot Perlengkapan (tab Tas): Ride (Gerobak +8–14 lb), Tas (Kanvas → Kulit → Ekspedisi s/d 30 lb / 16 kotak), Tangan (Joran/Kapak/Busur/Lentera), Tubuh (Jas Hujan / Rompi Kulit).\n" +
+                "• Gerobak & Tas HARUS dipasang di slotnya agar bonus kapasitas aktif!\n" +
                 "• Rescue: Pulang aman besok pagi bila 0 HP/kehabisan stamina. Item quest, Alat, Blueprint & Uang aman."
         ),
-        L10n.t("Survival & Cooking", "Survival & Masak") to L10n.t(
-            "• Hunger ≤30% adds +1 stamina cost. Tap the glowing Eat button on top bar!\n" +
-                "• Camp Stove: Catfish Tomato Stew (+75 Hunger, +35⚡, +15 HP), Smoked Catfish (+45 Hunger).\n" +
-                "• Herbal Gauze (2 Wild Yarrow + 1 Rusty Scrap): Heal +30 HP & cure Bruised anywhere!",
-            "• Lapar ≤30% menambah +1 biaya stamina. Ketuk tombol cepat Makan di bar atas!\n" +
-                "• Kompor Kayu: Sup Lele Tomat (+75 Lapar, +35⚡, +15 HP), Lele Asap (+45 Lapar).\n" +
-                "• Perban Kasa (2 Daun Yarrow + 1 Besi Rongsok): Sembuhkan +30 HP & Memar di mana saja!"
+        L10n.t("Survival, Smelt & Hunt", "Survival, Tungku & Berburu") to L10n.t(
+            "• Hunger ≤30% or Water ≤25% adds +1 stamina cost. Tap Quick-Eat or Quick-Drink on top bar! Rain Barrel gives +50% Water & refills Empty Bottles for free.\n" +
+                "• Smelter Kiln (Lv.1–3): Mine Iron Ore at Quarry → Iron Bar; River Sand → Clear Glass → Empty Bottles & Greenhouse upgrades!\n" +
+                "• Woods Hunting: Craft Hunting Bow (Workbench Lv.1) to hunt Deer & Boar for Venison, Boar Meat & Raw Leather! Wear Hunter Vest to halve Boar damage.",
+            "• Lapar ≤30% atau Air ≤25% menambah +1 biaya stamina. Ketuk tombol cepat Makan/Minum di bar atas! Tong Air Hujan beri +50% Air & isi ulang Botol Kosong gratis.\n" +
+                "• Tungku Smelter (Lv.1–3): Tambang Bijih Besi di Quarry → Batangan Besi; Pasir Sungai → Kaca Bening → Botol Kosong & Greenhouse!\n" +
+                "• Berburu Hutan: Craft Busur (Meja Lv.1) untuk berburu Rusa & Babi demi Daging & Kulit Mentah! Pakai Rompi Kulit agar damage Babi berkurang 50%."
         )
     )
 
@@ -127,8 +127,9 @@ object ObjectiveTracker {
         val benchBuilt = FacilityId.WORKBENCH in state.facilities
         val pumpDone = GameRules.isPumpRepaired(state)
         val bridgeOpen = GameRules.isBridgeOpen(state)
-        val cartBuilt = FacilityId.FIELD_CART in state.facilities
+        val cartBuilt = GameRules.hasPersonalCart(state)
         val stoveBuilt = FacilityId.CAMP_STOVE in state.facilities
+        val smelterBuilt = FacilityId.SMELTER in state.facilities
         val rodCrafted = GameRules.hasToolAnywhere(state, ItemId.FISHING_ROD)
         val hasFuse = hasTurbineFuseOwned(state)
         val damPowered = GameRules.isDamPowered(state)
@@ -325,15 +326,30 @@ object ObjectiveTracker {
                 chapter = 2
             )
         )
+        if (!smelterBuilt) {
+            val sandOwned = GameRules.totalOwnedStock(state, ItemId.RIVER_SAND)
+            steps.add(
+                ObjectiveStep(
+                    id = "smelter_kiln",
+                    title = L10n.t("Build Smelter Kiln", "Bangun Tungku Smelter"),
+                    summary = L10n.t("Smelt Quarry Iron Ore → Iron Bar & River Sand → Clear Glass for Lv.2–3 upgrades!", "Lebur Bijih Besi Quarry → Batangan Besi & Pasir → Kaca Bening untuk upgrade Lv.2–3!"),
+                    progressText = "${L10n.itemShortTag(ItemId.STONE)} ${minOf(stnOwned, 3)}/3 · ${L10n.itemShortTag(ItemId.RIVER_SAND)} ${minOf(sandOwned, 2)}/2 · ${L10n.itemShortTag(ItemId.LUMBER)} ${minOf(lumOwned, 2)}/2 · $${minOf(state.cash, 12)}/$12",
+                    locationHint = LocationId.GARAGE,
+                    status = ObjectiveStatus.ACTIVE,
+                    chapter = 2
+                )
+            )
+        }
         if (!cartBuilt) {
+            val ironOwned = GameRules.totalOwnedStock(state, ItemId.IRON_BAR)
             steps.add(
                 ObjectiveStep(
                     id = "field_cart",
-                    title = L10n.t("Upgrade: Build Field Cart", "Upgrade: Bangun Gerobak Dorong"),
-                    summary = L10n.t("Adds +6 lb weight & +4 pack slots permanently.", "Tambah +6 lb beban & +4 kotak tas permanen."),
-                    progressText = "${L10n.itemName(ItemId.SCRAP)} ${minOf(scrOwned, 4)}/4 · ${L10n.itemName(ItemId.LUMBER)} ${minOf(lumOwned, 2)}/2 · $${minOf(state.cash, 15)}/$15",
+                    title = L10n.t("Craft & Equip Hand Cart", "Craft & Pasang Gerobak Kayu"),
+                    summary = L10n.t("Craft Wooden Hand Cart at Workbench Lv.2 & equip in Ride slot (+8 lb & +4 slots).", "Craft Gerobak Kayu di Meja Lv.2 & pasang di slot Ride (+8 lb & +4 kotak)."),
+                    progressText = "${L10n.itemShortTag(ItemId.LUMBER)} ${minOf(lumOwned, 4)}/4 · ${L10n.itemShortTag(ItemId.IRON_BAR)} ${minOf(ironOwned, 2)}/2 · ${L10n.itemShortTag(ItemId.SCRAP)} ${minOf(scrOwned, 2)}/2 · $${minOf(state.cash, 14)}/$14",
                     locationHint = LocationId.GARAGE,
-                    status = if (benchBuilt) ObjectiveStatus.ACTIVE else ObjectiveStatus.LOCKED,
+                    status = if (GameRules.facilityLevel(state, FacilityId.WORKBENCH) >= 2) ObjectiveStatus.ACTIVE else ObjectiveStatus.LOCKED,
                     chapter = 1
                 )
             )
@@ -404,6 +420,26 @@ object ObjectiveTracker {
                 },
                 actionCue = L10n.t("Pick an action in the encounter dialog.", "Pilih aksi di kotak encounter."),
                 targetLocation = LocationId.RAIL_YARD,
+                isUrgent = true
+            )
+        }
+        if (GameRules.isThirsty(state)) {
+            val drink = GameRules.bestDrinkableItem(state)
+            return SmartHint(
+                title = L10n.t("You're Thirsty (${state.water}%)", "Kamu Haus (${state.water}%)"),
+                body = if (drink != null) {
+                    L10n.t(
+                        "Low water raises stamina costs (0% drains HP)! Tap Quick-Drink on the top bar for ${drink.displayName}.",
+                        "Haus menambah biaya stamina (0% mengurangi HP)! Ketuk tombol cepat Minum di bar atas untuk ${L10n.itemName(drink)}."
+                    )
+                } else {
+                    L10n.t(
+                        "No drinks on hand! Buy Clean Water at Bell's Market ($3), brew Berry Juice at Camp Stove, or drink from your Rain Barrel.",
+                        "Tidak ada minuman! Beli Air Bersih di Bell's Market ($3), buat Jus Beri di Kompor, atau minum dari Tong Air Hujan."
+                    )
+                },
+                actionCue = if (drink != null) L10n.t("Tap Drink on top HUD bar!", "Ketuk tombol Minum di bar atas!") else L10n.t("Visit Bell's Market or Mercer Garage.", "Pergi ke Bell's Market atau Mercer Garage."),
+                targetLocation = if (drink != null) null else LocationId.MARKET,
                 isUrgent = true
             )
         }
