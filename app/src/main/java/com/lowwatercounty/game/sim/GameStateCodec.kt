@@ -16,6 +16,8 @@ object GameStateCodec {
         obj.put("stamina", state.stamina)
         obj.put("hunger", state.hunger)
         obj.put("water", state.water)
+        obj.put("hungerRemainderMin", state.hungerRemainderMin)
+        obj.put("waterRemainderMin", state.waterRemainderMin)
         obj.put("weather", state.weather.id)
         obj.put("cash", state.cash)
         obj.put("xp", state.xp)
@@ -57,6 +59,7 @@ object GameStateCodec {
         obj.put("damFuse", state.damFuse)
         obj.put("damCopper", state.damCopper)
         obj.put("damBattery", state.damBattery)
+        obj.put("damIronBar", state.damIronBar)
         obj.put("damScrap", state.damScrap)
         obj.put("damCash", state.damCash)
         obj.put("snareSetDay", state.snareSetDay)
@@ -235,6 +238,8 @@ object GameStateCodec {
             stamina = obj.getInt("stamina"),
             hunger = obj.optInt("hunger", GameState.MAX_HUNGER).coerceIn(0, GameState.MAX_HUNGER),
             water = obj.optInt("water", GameState.MAX_WATER).coerceIn(0, GameState.MAX_WATER),
+            hungerRemainderMin = obj.optInt("hungerRemainderMin", 0).coerceAtLeast(0),
+            waterRemainderMin = obj.optInt("waterRemainderMin", 0).coerceAtLeast(0),
             weather = WeatherType.fromId(obj.optString("weather", WeatherType.CLEAR.id)),
             cash = obj.getInt("cash"),
             xp = obj.getInt("xp"),
@@ -265,6 +270,7 @@ object GameStateCodec {
             damFuse = obj.optInt("damFuse", 0),
             damCopper = obj.optInt("damCopper", 0),
             damBattery = obj.optInt("damBattery", 0),
+            damIronBar = obj.optInt("damIronBar", 0),
             damScrap = obj.optInt("damScrap", 0),
             damCash = obj.optInt("damCash", 0),
             snareSetDay = obj.optInt("snareSetDay", 0),

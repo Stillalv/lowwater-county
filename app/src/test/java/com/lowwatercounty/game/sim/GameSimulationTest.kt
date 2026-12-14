@@ -155,8 +155,8 @@ class GameSimulationTest {
         // Complete Footbridge contributions (simulate gathered stock in batches)
         state = state.copy(
             location = LocationId.MARKET,
-            cash = 35,
-            pack = mapOf(ItemId.LUMBER to 12, ItemId.STONE to 8, ItemId.SCRAP to 6)
+            cash = 45,
+            pack = mapOf(ItemId.LUMBER to 16, ItemId.STONE to 10, ItemId.SCRAP to 8)
         )
         state = GameEngine.contributeToFootbridge(state).also { assertTrue(it.success) }.state
         assertTrue(GameRules.isFootbridgeReadyToBuild(state))
@@ -210,9 +210,9 @@ class GameSimulationTest {
 
     @Test
     fun rescueRemovesHalfOrdinaryHeaviestFirstBreakingTiesByIdAndProtectsQuestBearing() {
-        // Pack: 1 Stone (6 halfLb), 2 Lumber (4 halfLb), 1 Pump Bearing (protected!), 1 Ration (2 halfLb), 1 Scrap (2 halfLb)
+        // Pack: 1 Stone (4 halfLb), 2 Lumber (3 halfLb), 1 Pump Bearing (protected!), 1 Ration (2 halfLb), 1 Scrap (2 halfLb)
         // Eligible ordinary units: Stone(1) + Lumber(2) + Ration(1) + Scrap(1) = 5 units -> lose floor(5/2) = 2 units
-        // Heaviest first: 1 Stone (6 halfLb), then 1 Lumber (4 halfLb) -> total 2 lost!
+        // Heaviest first: 1 Stone (4 halfLb), then 1 Lumber (3 halfLb) -> total 2 lost!
         val state = GameState(
             location = LocationId.RAIL_YARD,
             health = 0,
@@ -258,21 +258,21 @@ class GameSimulationTest {
         var state = GameState(location = LocationId.QUARRY, minuteOfDay = 14 * 60)
         // Borrow cart
         state = GameEngine.handleDialogueOutcome(state, "eli.loan.accept").also { assertTrue(it.success) }.state
-        assertEquals(44, GameRules.packLimitHalfLb(state)) // 16 + 6 = 22 lb = 44 halfLb
+        assertEquals(56, GameRules.packLimitHalfLb(state)) // 20 + 8 = 28 lb = 56 halfLb
 
-        // Pack 20 lb of stone/lumber (exceeds 16 lb base limit!)
-        state = state.copy(pack = mapOf(ItemId.LUMBER to 10)) // 20 lb
+        // Pack 21 lb of lumber (14 * 1.5 lb = 42 halfLb, exceeds 20 lb base limit!)
+        state = state.copy(pack = mapOf(ItemId.LUMBER to 14))
         // Advance past 6:00 PM -> overdue
         state = GameEngine.advanceTime(state, 5 * 60)
         assertTrue("eli.loan.overdue" in state.flags)
         assertEquals(-1, state.npcTrust[NpcId.ELI])
-        assertEquals(32, GameRules.packLimitHalfLb(state)) // Back to 16 lb
-        assertEquals(10, state.pack[ItemId.LUMBER])        // Never deletes possessions!
+        assertEquals(40, GameRules.packLimitHalfLb(state)) // Back to 20 lb
+        assertEquals(14, state.pack[ItemId.LUMBER])        // Never deletes possessions!
 
         // Repay with 2 Lumber
         state = GameEngine.handleDialogueOutcome(state, "eli.loan.repair").also { assertTrue(it.success) }.state
         assertFalse("eli.loan.overdue" in state.flags)
-        assertEquals(8, state.pack[ItemId.LUMBER])
+        assertEquals(12, state.pack[ItemId.LUMBER])
     }
 
     @Test

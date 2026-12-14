@@ -54,8 +54,8 @@ object GameRules {
             FacilityId.CAMP_STOVE -> if (cur == 1) {
                 FacilityUpgradeSpec(
                     targetLevel = 2,
-                    materials = mapOf(ItemId.IRON_BAR to 2, ItemId.STONE to 2, ItemId.LUMBER to 2),
-                    cashCost = 16,
+                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.STONE to 4, ItemId.LUMBER to 3),
+                    cashCost = 24,
                     minutes = 35,
                     summaryEn = "Cast-Iron Stove: unlocks Golden Perch Fillet, Boar Stew, Berry Tonic & +20% bonus dish chance.",
                     summaryId = "Kompor Besi: buka Fillet Perch, Sup Babi, Tonik Beri & +20% peluang porsi bonus."
@@ -63,8 +63,8 @@ object GameRules {
             } else {
                 FacilityUpgradeSpec(
                     targetLevel = 3,
-                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.CLEAR_GLASS to 2, ItemId.COPPER_WIRE to 2),
-                    cashCost = 26,
+                    materials = mapOf(ItemId.IRON_BAR to 5, ItemId.CLEAR_GLASS to 4, ItemId.COPPER_WIRE to 3, ItemId.SHEET_METAL to 2),
+                    cashCost = 42,
                     minutes = 45,
                     summaryEn = "Homestead Kitchen: unlocks Chanterelle Venison Skillet & +50% Well Fed / Hydrated buff duration.",
                     summaryId = "Dapur Lengkap: buka Wajan Rusa Jamur & durasi buff Well Fed / Hydrated +50%."
@@ -73,27 +73,27 @@ object GameRules {
             FacilityId.SMELTER -> if (cur == 1) {
                 FacilityUpgradeSpec(
                     targetLevel = 2,
-                    materials = mapOf(ItemId.IRON_BAR to 2, ItemId.STONE to 3, ItemId.LUMBER to 2),
-                    cashCost = 16,
+                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.STONE to 5, ItemId.RIVER_SAND to 3),
+                    cashCost = 25,
                     minutes = 35,
-                    summaryEn = "Brick Furnace: -30% smelt time & 25% chance for +1 bonus Iron Bar or Clear Glass.",
-                    summaryId = "Tungku Bata: waktu lebur -30% & 25% peluang +1 Besi Bar / Kaca ekstra."
+                    summaryEn = "Brick Furnace: -20% smelt time & 15% chance for +1 bonus Iron Bar or Clear Glass.",
+                    summaryId = "Tungku Bata: waktu lebur -20% & 15% peluang +1 Besi Bar / Kaca ekstra."
                 )
             } else {
                 FacilityUpgradeSpec(
                     targetLevel = 3,
-                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.COPPER_WIRE to 2, ItemId.CLEAR_GLASS to 2),
-                    cashCost = 28,
+                    materials = mapOf(ItemId.IRON_BAR to 6, ItemId.SHEET_METAL to 3, ItemId.COPPER_WIRE to 3, ItemId.BATTERY_CELL to 2),
+                    cashCost = 45,
                     minutes = 45,
-                    summaryEn = "Blast Smelter: unlocks Rusty Scrap → Iron Bar recycling & 40% bonus yield chance!",
-                    summaryId = "Tungku Blast: buka daur ulang Besi Rongsok → Besi Bar & 40% peluang bonus!"
+                    summaryEn = "Blast Smelter: -30% smelt time, 25% bonus yield & unlocks 4× Scrap → Iron Bar recycling!",
+                    summaryId = "Tungku Blast: waktu -30%, 25% peluang bonus & daur ulang 4× Rongsok → Besi Bar!"
                 )
             }
             FacilityId.WORKBENCH -> if (cur == 1) {
                 FacilityUpgradeSpec(
                     targetLevel = 2,
-                    materials = mapOf(ItemId.IRON_BAR to 2, ItemId.RAW_LEATHER to 2, ItemId.LUMBER to 3),
-                    cashCost = 16,
+                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.RAW_LEATHER to 3, ItemId.LUMBER to 4),
+                    cashCost = 25,
                     minutes = 35,
                     summaryEn = "Reinforced Bench: unlocks Leather Field Pack, Wooden Hand Cart & First Aid Kit crafting.",
                     summaryId = "Meja Kerja Besi: buka craft Ransel Kulit, Gerobak Kayu & Kotak P3K."
@@ -101,8 +101,8 @@ object GameRules {
             } else {
                 FacilityUpgradeSpec(
                     targetLevel = 3,
-                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.CLEAR_GLASS to 2, ItemId.COPPER_WIRE to 2),
-                    cashCost = 26,
+                    materials = mapOf(ItemId.IRON_BAR to 6, ItemId.SHEET_METAL to 3, ItemId.CLEAR_GLASS to 4, ItemId.COPPER_WIRE to 3),
+                    cashCost = 45,
                     minutes = 45,
                     summaryEn = "Master Workshop: unlocks Expedition Pack, Iron Cargo Cart, Leather Hunter Vest & -30% craft time.",
                     summaryId = "Bengkel Master: buka Tas Ekspedisi, Gerobak Besi, Rompi Kulit & waktu craft -30%."
@@ -111,27 +111,27 @@ object GameRules {
             FacilityId.STASH_SHELVES -> if (cur == 1) {
                 FacilityUpgradeSpec(
                     targetLevel = 2,
-                    materials = mapOf(ItemId.IRON_BAR to 2, ItemId.LUMBER to 4),
-                    cashCost = 15,
+                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.LUMBER to 6, ItemId.STONE to 2),
+                    cashCost = 22,
                     minutes = 30,
-                    summaryEn = "Iron-Braced Shelves: expands Garage Stash to 120 units.",
-                    summaryId = "Rak Rangka Besi: perluas Gudang Garasi jadi 120 kapasitas."
+                    summaryEn = "Iron-Braced Shelves: expands Garage Stash to 130 units.",
+                    summaryId = "Rak Rangka Besi: perluas Gudang Garasi jadi 130 kapasitas."
                 )
             } else {
                 FacilityUpgradeSpec(
                     targetLevel = 3,
-                    materials = mapOf(ItemId.IRON_BAR to 3, ItemId.LUMBER to 4, ItemId.STONE to 2),
-                    cashCost = 24,
+                    materials = mapOf(ItemId.IRON_BAR to 5, ItemId.LUMBER to 8, ItemId.STONE to 4, ItemId.SHEET_METAL to 2),
+                    cashCost = 38,
                     minutes = 35,
-                    summaryEn = "Warehouse Racks: expands Garage Stash to 180 units!",
-                    summaryId = "Rak Gudang Besar: perluas Gudang Garasi jadi 180 kapasitas!"
+                    summaryEn = "Warehouse Racks: expands Garage Stash to 200 units!",
+                    summaryId = "Rak Gudang Besar: perluas Gudang Garasi jadi 200 kapasitas!"
                 )
             }
             FacilityId.GARDEN_BED -> if (cur == 1) {
                 FacilityUpgradeSpec(
                     targetLevel = 2,
-                    materials = mapOf(ItemId.CLEAR_GLASS to 2, ItemId.LUMBER to 3, ItemId.IRON_BAR to 1),
-                    cashCost = 14,
+                    materials = mapOf(ItemId.CLEAR_GLASS to 4, ItemId.LUMBER to 4, ItemId.IRON_BAR to 2),
+                    cashCost = 22,
                     minutes = 30,
                     summaryEn = "Glass Cold-Frame Greenhouse: harvests ×4 Valley Tomatoes per crop!",
                     summaryId = "Rumah Kaca Mini: panen meningkat jadi ×4 Tomat Lembah!"
@@ -139,8 +139,8 @@ object GameRules {
             } else {
                 FacilityUpgradeSpec(
                     targetLevel = 3,
-                    materials = mapOf(ItemId.CLEAR_GLASS to 3, ItemId.IRON_BAR to 2, ItemId.COPPER_WIRE to 1),
-                    cashCost = 22,
+                    materials = mapOf(ItemId.CLEAR_GLASS to 6, ItemId.IRON_BAR to 4, ItemId.COPPER_WIRE to 2, ItemId.BATTERY_CELL to 1),
+                    cashCost = 38,
                     minutes = 35,
                     summaryEn = "Heated Greenhouse: Valley Tomatoes ripen in just 1 watered dawn!",
                     summaryId = "Greenhouse Hangat: Tomat Lembah matang hanya dalam 1× fajar!"
@@ -168,6 +168,65 @@ object GameRules {
 
     fun isDamPowered(state: GameState): Boolean =
         FacilityId.HYDRO_DAM in state.facilities || "hydro_dam_powered" in state.flags
+
+    fun hasClinicAnnex(state: GameState): Boolean =
+        FacilityId.VALLEY_CLINIC in state.facilities
+
+    fun hasRadioTower(state: GameState): Boolean =
+        FacilityId.RADIO_TOWER in state.facilities
+
+    fun hasMercerPickup(state: GameState): Boolean =
+        FacilityId.MERCER_PICKUP in state.facilities
+
+    fun levelForXp(xp: Int): Int {
+        var lvl = 1
+        for (i in GameState.LEVEL_XP_THRESHOLDS.indices) {
+            if (xp >= GameState.LEVEL_XP_THRESHOLDS[i]) lvl = i + 1
+        }
+        return lvl.coerceIn(1, GameState.MAX_LEVEL)
+    }
+
+    fun xpThresholdForNextLevel(level: Int): Int? =
+        if (level >= GameState.MAX_LEVEL) null else GameState.LEVEL_XP_THRESHOLDS[level]
+
+    fun effectiveBuildCashCost(state: GameState, baseCash: Int): Int {
+        if (baseCash <= 0) return 0
+        val mech = state.skills[SkillId.MECHANICS] ?: 1
+        return if (mech >= 5) ((baseCash * 85 + 50) / 100).coerceAtLeast(1) else baseCash
+    }
+
+    /**
+     * Bell's Market counter (8:00 AM–6:00 PM) pays 100%; 24/7 overnight Drop Box pays 85% (min $1).
+     */
+    fun effectiveMarketSellTotal(state: GameState, item: ItemId, qty: Int): Int {
+        val base = (item.sellPrice ?: 0) * qty
+        if (base <= 0) return 0
+        return if (isMarketStaffed(state)) base else maxOf(1, (base * 85 + 50) / 100)
+    }
+
+    /**
+     * Valley Clinic Annex lowers Market medical supply buy prices by 20% (rounded up to prevent arbitrage).
+     */
+    fun effectiveMarketBuyPrice(state: GameState, item: ItemId): Int {
+        val base = item.buyPrice ?: return 0
+        val isClinicItem = item == ItemId.BANDAGE || item == ItemId.FIRST_AID_KIT
+        return if (isClinicItem && hasClinicAnnex(state)) ((base * 80 + 99) / 100).coerceAtLeast(1) else base
+    }
+
+    /**
+     * Insight Rank 5 earns +15% bonus payout on Daily Market Contracts.
+     */
+    fun effectiveDailyJobReward(state: GameState, job: DailyJobData): Int {
+        val ins = state.skills[SkillId.INSIGHT] ?: 1
+        return if (ins >= 5) (job.cashReward * 115 + 50) / 100 else job.cashReward
+    }
+
+    fun canCompleteEndgameProject(state: GameState, facility: FacilityId): Boolean {
+        if (!facility.isEndgameProject || !isDamPowered(state) || facility in state.facilities) return false
+        val cashCost = effectiveBuildCashCost(state, facility.cashCost)
+        if (state.cash < cashCost) return false
+        return facility.materials.all { (item, req) -> totalOwnedStock(state, item) >= req }
+    }
 
     // Physical gear: active when equipped in player slot OR carried in Pack (Ride/Backpack bonuses strictly require Equip Slot!)
     fun hasTool(state: GameState, tool: ItemId): Boolean =
@@ -314,13 +373,13 @@ object GameRules {
 
     fun packLimitHalfLb(state: GameState): Int {
         val strRank = state.skills[SkillId.STRENGTH] ?: 1
-        val bpBase = state.equippedBackpack.backpackBaseWeightHalfLb.takeIf { it > 0 } ?: 32
+        val bpBase = state.equippedBackpack.backpackBaseWeightHalfLb.takeIf { it > 0 } ?: 40
         var halfLb = bpBase + (strRank - 1) * 8
         val rideBonus = state.equippedRide?.rideWeightHalfLbBonus ?: 0
         if (rideBonus > 0) {
             halfLb += rideBonus
         } else if (FacilityId.FIELD_CART in state.facilities || hasActiveLoanedCart(state)) {
-            halfLb += 12 // +6 lb legacy/loaned cart
+            halfLb += 16 // +8 lb legacy/loaned cart
         }
         if (state.bruised) {
             halfLb -= 4 // -2 lb
@@ -336,7 +395,7 @@ object GameRules {
 
     fun packSlotLimit(state: GameState): Int {
         val strRank = state.skills[SkillId.STRENGTH] ?: 1
-        val bpSlots = state.equippedBackpack.backpackBaseSlots.takeIf { it > 0 } ?: 8
+        val bpSlots = state.equippedBackpack.backpackBaseSlots.takeIf { it > 0 } ?: 10
         var slots = bpSlots + 2 * (strRank - 1)
         val rideSlots = state.equippedRide?.rideSlotsBonus ?: 0
         if (rideSlots > 0) {
@@ -549,8 +608,8 @@ object GameRules {
     fun stashLimit(state: GameState): Int = when (facilityLevel(state, FacilityId.STASH_SHELVES)) {
         0 -> GameState.BASE_STASH_CAPACITY
         1 -> GameState.BASE_STASH_CAPACITY + GameState.SHELVES_BONUS_CAPACITY
-        2 -> 120
-        else -> 180
+        2 -> 130
+        else -> 200
     }
 
     fun totalOwnedStock(state: GameState, item: ItemId): Int =
@@ -562,7 +621,7 @@ object GameRules {
 
     fun canBuildOrUpgradeFacility(state: GameState, facility: FacilityId): Boolean {
         if (state.location != LocationId.GARAGE) return false
-        if (facility == FacilityId.COUNTY_FOOTBRIDGE || facility == FacilityId.HYDRO_DAM) return false
+        if (facility == FacilityId.COUNTY_FOOTBRIDGE || facility == FacilityId.HYDRO_DAM || facility.isEndgameProject) return false
         val level = facilityLevel(state, facility)
         if (level >= facility.maxLevel) return false
         if (level == 0) {
@@ -572,11 +631,11 @@ object GameRules {
             if (facility == FacilityId.FIELD_CART && (state.skills[SkillId.MECHANICS] ?: 1) < 2 && !canUseJuneCartService(state)) {
                 return false
             }
-            if (state.cash < facility.cashCost) return false
+            if (state.cash < effectiveBuildCashCost(state, facility.cashCost)) return false
             return facility.materials.all { (item, req) -> totalOwnedStock(state, item) >= req }
         }
         val spec = nextUpgradeSpec(state, facility) ?: return false
-        if (state.cash < spec.cashCost) return false
+        if (state.cash < effectiveBuildCashCost(state, spec.cashCost)) return false
         return spec.materials.all { (item, req) -> totalOwnedStock(state, item) >= req }
     }
 
@@ -814,10 +873,17 @@ object GameRules {
     }
 
     fun fishStaminaCost(state: GameState): Int {
-        var cost = 5
+        val countToday = if (state.fishedDay == state.day) state.fishCountToday else 0
+        var cost = 5 + if (countToday >= 4) 2 else 0 // Soft diminishing fatigue on casts 5–6!
         if (isRested(state)) cost -= 2
         if (isHungry(state)) cost += 1
+        if (isThirsty(state)) cost += 1
         return cost.coerceAtLeast(1)
+    }
+
+    fun isFishingTired(state: GameState): Boolean {
+        val countToday = if (state.fishedDay == state.day) state.fishCountToday else 0
+        return countToday >= 4
     }
 
     fun salvageDamStaminaCost(state: GameState): Int {
@@ -833,7 +899,8 @@ object GameRules {
             from = state.location,
             to = destination,
             bridgeOpen = isBridgeOpen(state),
-            wellFed = isWellFed(state)
+            wellFed = isWellFed(state),
+            pickupRestored = hasMercerPickup(state)
         )
 
     fun buildDurationMinutes(state: GameState, facility: FacilityId): Int {
@@ -852,8 +919,10 @@ object GameRules {
 
     fun pushBackSuccessPercent(state: GameState): Int = when (state.skills[SkillId.STRENGTH] ?: 1) {
         1 -> 50
-        2 -> 65
-        else -> 80
+        2 -> 62
+        3 -> 74
+        4 -> 84
+        else -> 92
     }
 
     fun stashStockOf(state: GameState, item: ItemId): Int {
@@ -971,20 +1040,20 @@ object GameRules {
     }
 
     fun footbridgeRemaining(state: GameState): Map<String, Int> = mapOf(
-        "lumber" to (12 - state.footbridgeLumber).coerceAtLeast(0),
-        "stone" to (8 - state.footbridgeStone).coerceAtLeast(0),
-        "scrap" to (6 - state.footbridgeScrap).coerceAtLeast(0),
-        "cash" to (35 - state.footbridgeCash).coerceAtLeast(0)
+        "lumber" to (16 - state.footbridgeLumber).coerceAtLeast(0),
+        "stone" to (10 - state.footbridgeStone).coerceAtLeast(0),
+        "scrap" to (8 - state.footbridgeScrap).coerceAtLeast(0),
+        "cash" to (45 - state.footbridgeCash).coerceAtLeast(0)
     )
 
     fun isFootbridgeReadyToBuild(state: GameState): Boolean =
         isPumpRepaired(state) &&
             state.harvestCount >= 1 &&
             !isBridgeOpen(state) &&
-            state.footbridgeLumber >= 12 &&
-            state.footbridgeStone >= 8 &&
-            state.footbridgeScrap >= 6 &&
-            state.footbridgeCash >= 35
+            state.footbridgeLumber >= 16 &&
+            state.footbridgeStone >= 10 &&
+            state.footbridgeScrap >= 8 &&
+            state.footbridgeCash >= 45
 
     fun deterministicRollPercent(worldSeed: Long, salt: Long): Int {
         var z = worldSeed xor (salt * -7046029254386353131L)
@@ -1016,44 +1085,48 @@ object GameRules {
         return items to entry.cash
     }
 
-    fun spotClueLabel(worldSeed: Long, day: Int, spotIndex: Int): String =
-        rollOrdinarySpotEntry(worldSeed, day, spotIndex).clueEn
+    fun spotClueLabel(worldSeed: Long, day: Int, spotIndex: Int): String {
+        val entry = rollOrdinarySpotEntry(worldSeed, day, spotIndex)
+        return L10n.t(entry.clueEn, entry.clueId)
+    }
 
     fun spotValueScore(worldSeed: Long, day: Int, spotIndex: Int): Int =
         rollOrdinarySpotEntry(worldSeed, day, spotIndex).spotScore
 
     fun damRemaining(state: GameState): Map<String, Int> = mapOf(
         "fuse" to (1 - state.damFuse).coerceAtLeast(0),
-        "copper" to (6 - state.damCopper).coerceAtLeast(0),
-        "battery" to (4 - state.damBattery).coerceAtLeast(0),
-        "scrap" to (8 - state.damScrap).coerceAtLeast(0),
-        "cash" to (40 - state.damCash).coerceAtLeast(0)
+        "copper" to (10 - state.damCopper).coerceAtLeast(0),
+        "battery" to (6 - state.damBattery).coerceAtLeast(0),
+        "iron" to (6 - state.damIronBar).coerceAtLeast(0),
+        "scrap" to (12 - state.damScrap).coerceAtLeast(0),
+        "cash" to (85 - state.damCash).coerceAtLeast(0)
     )
 
     fun isDamReadyToRestore(state: GameState): Boolean =
         !isDamPowered(state) &&
             state.damFuse >= 1 &&
-            state.damCopper >= 6 &&
-            state.damBattery >= 4 &&
-            state.damScrap >= 8 &&
-            state.damCash >= 40
+            state.damCopper >= 10 &&
+            state.damBattery >= 6 &&
+            state.damIronBar >= 6 &&
+            state.damScrap >= 12 &&
+            state.damCash >= 85
 
     fun dailyJobForDay(worldSeed: Long, day: Int): DailyJobData {
         val pool = listOf(
             DailyJobData(day, ItemId.FISH, 2, 17, "Fresh River Catfish", "Antar 2 Lele Sungai"),
-            DailyJobData(day, ItemId.BERRIES, 3, 10, "Wild Redberry Basket", "Antar 3 Beri Merah"),
+            DailyJobData(day, ItemId.BERRIES, 4, 12, "Wild Redberry Basket", "Antar 4 Beri Merah"),
             DailyJobData(day, ItemId.HERBS, 2, 12, "Clinic Yarrow Supply", "Antar 2 Daun Yarrow"),
-            DailyJobData(day, ItemId.COPPER_WIRE, 2, 15, "Spare Copper Coils", "Antar 2 Gulungan Tembaga"),
-            DailyJobData(day, ItemId.SMOKED_FISH, 1, 12, "Smoked Trail Catfish", "Antar 1 Lele Asap"),
-            DailyJobData(day, ItemId.BANDAGE, 1, 11, "Emergency Herbal Gauze", "Antar 1 Perban Kasa"),
+            DailyJobData(day, ItemId.COPPER_WIRE, 2, 16, "Spare Copper Coils", "Antar 2 Gulungan Tembaga"),
+            DailyJobData(day, ItemId.SMOKED_FISH, 2, 15, "Smoked Trail Catfish", "Antar 2 Lele Asap"),
+            DailyJobData(day, ItemId.BANDAGE, 2, 13, "Emergency Herbal Gauze", "Antar 2 Perban Kasa"),
             DailyJobData(day, ItemId.BLUEGILL, 3, 14, "Bluegill Fry Basket", "Antar 3 Ikan Bluegill"),
             DailyJobData(day, ItemId.YELLOW_PERCH, 2, 30, "Golden Perch Catch", "Antar 2 Ikan Perch Kuning"),
             DailyJobData(day, ItemId.CHANTERELLE, 2, 28, "Wild Chanterelle Order", "Antar 2 Jamur Chanterelle"),
             DailyJobData(day, ItemId.SHEET_METAL, 2, 28, "Sheet Metal Patching", "Antar 2 Pelat Baja"),
             DailyJobData(day, ItemId.RIVER_SAND, 3, 14, "Masonry River Sand", "Antar 3 Pasir Sungai"),
-            DailyJobData(day, ItemId.IRON_BAR, 2, 28, "Forged Iron Bars", "Antar 2 Batangan Besi"),
-            DailyJobData(day, ItemId.CLEAR_GLASS, 2, 20, "Clear Window Glass", "Antar 2 Kaca Bening"),
-            DailyJobData(day, ItemId.ROASTED_VENISON, 2, 26, "Roasted Venison Plates", "Antar 2 Rusa Panggang")
+            DailyJobData(day, ItemId.IRON_BAR, 2, 32, "Forged Iron Bars", "Antar 2 Batangan Besi"),
+            DailyJobData(day, ItemId.CLEAR_GLASS, 2, 15, "Clear Window Glass", "Antar 2 Kaca Bening"),
+            DailyJobData(day, ItemId.ROASTED_VENISON, 2, 30, "Roasted Venison Plates", "Antar 2 Rusa Panggang")
         )
         val idx = deterministicRollPercent(worldSeed, day * 419L + 11L) % pool.size
         return pool[idx]
@@ -1061,6 +1134,7 @@ object GameRules {
 
     /**
      * Exact single-hook fishing species percentages (always sum to 100% -> 1 cast = 1 fish!).
+     * Applies soft diminishing returns on tired casts (5-6), plus Insight Rank 4 & Radio Tower boosts.
      * Returns Triple(bluegillPct, catfishPct, perchPct).
      */
     fun fishingSpeciesOdds(state: GameState, isPerfect: Boolean): Triple<Int, Int, Int> {
@@ -1075,6 +1149,20 @@ object GameRules {
             else ->
                 if (isPerfect) Triple(25, 40, 35) else Triple(55, 30, 15)
         }
+        // Soft diminishing returns on casts 5-6 (tired waters)
+        if (isFishingTired(state)) {
+            val drop = minOf(15, (perch - 5).coerceAtLeast(0))
+            perch -= drop
+            blue += drop
+        }
+        // Insight Rank 4+ (+10% Perch) & Radio Tower (+15% Perch) shift odds from Bluegill cleanly
+        val rareBoost = (if ((state.skills[SkillId.INSIGHT] ?: 1) >= 4) 10 else 0) +
+            (if (hasRadioTower(state)) 15 else 0)
+        if (rareBoost > 0 && blue > 5) {
+            val shift = minOf(rareBoost, blue - 5)
+            blue -= shift
+            perch += shift
+        }
         // Gentle quest assist during Silas Stage 1 if player still needs River Catfish
         if (state.silasQuestStage == 1 && (state.pack[ItemId.FISH] ?: 0) < 2 && blue >= 10) {
             blue -= 10
@@ -1085,65 +1173,65 @@ object GameRules {
 
     /**
      * Authoritative per-map Drop Rate Guide displayed in Buku Panduan / Guide.
-     * Kept 100% synced with GameEngine drop rolls and sell prices!
+     * Kept 100% synced with GameEngine drop rolls and JSON catalog prices!
      */
     fun dropTableForLocation(loc: LocationId): List<MapDropEntry> = when (loc) {
         LocationId.GARAGE -> listOf(
             MapDropEntry(ItemId.PRODUCE, "Garden Bed Harvest", "Panen Kebun Sayur", "100% (3× Lv.1 · 4× Lv.2 · 1 dawn Lv.3)", "100% (3× Lv.1 · 4× Lv.2 · 1 fajar Lv.3)"),
-            MapDropEntry(ItemId.IRON_BAR, "Smelter Kiln", "Tungku Smelter", "2 Iron Ore + 1 Planks (+25–40% bonus Lv.2–3)", "2 Bijih Besi + 1 Papan (+25–40% bonus Lv.2–3)"),
-            MapDropEntry(ItemId.CLEAR_GLASS, "Smelter Kiln", "Tungku Smelter", "2 River Sand + 1 Planks (→ 2 Bottles)", "2 Pasir Sungai + 1 Papan (→ 2 Botol)"),
+            MapDropEntry(ItemId.IRON_BAR, "Smelter Kiln", "Tungku Smelter", "2 Ore + 1 Planks → 1 Bar (+15–25% Lv.2–3)", "2 Bijih + 1 Papan → 1 Bar (+15–25% Lv.2–3)"),
+            MapDropEntry(ItemId.CLEAR_GLASS, "Smelter Kiln", "Tungku Smelter", "2 Sand + 1 Planks → 2× Glass (1 → 3 Bottles)", "2 Pasir + 1 Papan → 2× Kaca (1 → 3 Botol)"),
             MapDropEntry(ItemId.CLEAN_WATER_BOTTLE, "Rain Barrel / Stove", "Tong Hujan / Kompor", "Free Rain Barrel refill or boil Empty Bottle", "Isi gratis Tong Hujan atau rebus Botol Kosong"),
             MapDropEntry(ItemId.WILD_BERRY_JUICE, "Camp Stove Lv.1–2", "Kompor Lv.1–2", "2 Redberries + Clean Water (+Yarrow for Tonic)", "2 Beri + Air Bersih (+Yarrow utk Tonik)")
         )
         LocationId.MARKET -> listOf(
-            MapDropEntry(ItemId.CLEAN_WATER_BOTTLE, "Bell's Market Shop", "Toko Bell's Market", "Buy $3 (+50% Water, keeps Bottle)", "Beli $3 (+50% Haus, botol kembali)"),
-            MapDropEntry(ItemId.FIRST_AID_KIT, "Bell's Market Shop", "Toko Bell's Market", "Buy $14 (+70 HP, +15⚡, cures all)", "Beli $14 (+70 HP, +15⚡, sembuh total)"),
-            MapDropEntry(ItemId.SEED_PACKET, "Bell's Market Shop", "Toko Bell's Market", "Buy $2 (8 AM–6 PM)", "Beli $2 (08:00–18:00)"),
-            MapDropEntry(ItemId.RATION, "Bell's Market Shop", "Toko Bell's Market", "Buy $3 or Trade 1 Tomato", "Beli $3 atau Tukar 1 Tomat"),
-            MapDropEntry(ItemId.BANDAGE, "Bell's Market Shop", "Toko Bell's Market", "Buy $6 (+30 HP, clears Bruised)", "Beli $6 (+30 HP, sembuh Bruised)"),
+            MapDropEntry(ItemId.CLEAN_WATER_BOTTLE, "Bell's Market Shop", "Toko Bell's Market", "Buy $4 (+50% Water, keeps Bottle)", "Beli $4 (+50% Air, botol kembali)"),
+            MapDropEntry(ItemId.FIRST_AID_KIT, "Bell's Market Shop", "Toko Bell's Market", "Buy $24 ($19 w/ Clinic · +75 HP, cures all)", "Beli $24 ($19 dgn Klinik · +75 HP, sembuh total)"),
+            MapDropEntry(ItemId.SEED_PACKET, "Bell's Market Shop", "Toko Bell's Market", "Buy $2 (Counter 8 AM–6 PM)", "Beli $2 (Kasir 08:00–18:00)"),
+            MapDropEntry(ItemId.RATION, "Bell's Market Shop", "Toko Bell's Market", "Buy $4 or Barter 1 Tomato ($4 ↔ $4)", "Beli $4 atau Tukar 1 Tomat ($4 ↔ $4)"),
+            MapDropEntry(ItemId.BANDAGE, "Bell's Market Shop", "Toko Bell's Market", "Buy $8 ($7 w/ Clinic · +30 HP)", "Beli $8 ($7 dgn Klinik · +30 HP)"),
             MapDropEntry(ItemId.PUMP_BEARING, "Bell's Market Shop", "Toko Bell's Market", "Buy $12 (spare part)", "Beli $12 (suku cadang)"),
             MapDropEntry(ItemId.BP_FISHING_ROD, "Daily Market Jobs", "Kontrak Harian Market", "100% on 2nd Job completed", "100% selesai Kontrak ke-2")
         )
         LocationId.QUARRY -> listOf(
-            MapDropEntry(ItemId.IRON_ORE, "Mine Iron Vein", "Tambang Bijih Besi", "100% (2×; +1 PERFECT · Smelts to Iron Bar)", "100% (2×; +1 PERFECT · Lebur jadi Besi Bar)"),
-            MapDropEntry(ItemId.LUMBER, "Mine / Gather", "Tambang / Kumpul", "100% (2×, 3× Hatchet, +1 PERFECT)", "100% (2×, 3× Kapak, +1 PERFECT)"),
-            MapDropEntry(ItemId.SCRAP, "Mine Scrap", "Tambang Besi", "100% (2×; +1 PERFECT)", "100% (2×; +1 PERFECT)"),
-            MapDropEntry(ItemId.STONE, "Mine Slate", "Tambang Batu Slate", "100% (2×; +1 PERFECT)", "100% (2×; +1 PERFECT)"),
-            MapDropEntry(ItemId.RIVER_SAND, "Side-drop (Slate/Ore)", "Sampingan (Batu/Bijih)", "35% Slate (50%★) · 18% Iron Ore", "35% Batu (50%★) · 18% Bijih Besi"),
-            MapDropEntry(ItemId.SHEET_METAL, "Side-drop (Scrap/Slate)", "Sampingan (Besi/Batu)", "Scrap 12% (22%★) · Slate 8% (15%★)", "Besi 12% (22%★) · Batu 8% (15%★)"),
+            MapDropEntry(ItemId.IRON_ORE, "Mine Iron / Slate", "Tambang Bijih / Batu", "100% Iron Vein (2×) · 18% Slate (28%★)", "100% Vena Bijih (2×) · 18% Batu (28%★)"),
+            MapDropEntry(ItemId.STONE, "Mine Slate / Ore", "Tambang Batu / Bijih", "100% Slate (2×) · 20% Iron Vein (30%★)", "100% Batu (2×) · 20% Vena Bijih (30%★)"),
+            MapDropEntry(ItemId.SCRAP, "Machinery Scrap Bin", "Bak Rongsok Mesin", "100% (2×; +1 PERFECT)", "100% (2×; +1 PERFECT)"),
+            MapDropEntry(ItemId.LUMBER, "Pit-Prop Planks", "Potongan Papan Tambang", "100% (2×, 3× Hatchet, +1 PERFECT)", "100% (2×, 3× Kapak, +1 PERFECT)"),
+            MapDropEntry(ItemId.SHEET_METAL, "Side-drop (Scrap ONLY)", "Sampingan (KHUSUS Besi)", "15% Scrap Bin (25%★ · 0% on rock!)", "15% Bak Besi (25%★ · 0% dari batu!)"),
+            MapDropEntry(ItemId.RIVER_SAND, "Side-drop (Rock Grit)", "Sampingan (Kerikil)", "15% Slate · 12% Iron Vein", "15% Batu Slate · 12% Bijih Besi"),
+            MapDropEntry(ItemId.EMPTY_GLASS_BOTTLE, "Side-drop (Scrap Bin)", "Sampingan (Bak Besi)", "12% Scrap Bin (1× Bottle)", "12% Bak Besi (1× Botol)"),
             MapDropEntry(ItemId.BP_IRON_AXE, "Rare Blueprint", "Blueprint Langka", "10% base + pity + PERFECT", "10% dasar + pity + PERFECT")
         )
         LocationId.RAIL_YARD -> listOf(
-            MapDropEntry(ItemId.BLUEGILL, "Dock Fishing (1 fish)", "Memancing (1 ikan)", "55% Day (25%★) · 25% Rain/Dusk", "55% Siang (25%★) · 25% Hujan/Sore"),
-            MapDropEntry(ItemId.FISH, "Dock Fishing (1 fish)", "Memancing (1 ikan)", "30% Day (40%★) · 60% Rain/Dusk", "30% Siang (40%★) · 60% Hujan/Sore"),
-            MapDropEntry(ItemId.YELLOW_PERCH, "Dock Fishing (1 fish)", "Memancing (1 ikan)", "15% Normal · 35% PERFECT!", "15% Biasa · 35% PERFECT!"),
-            MapDropEntry(ItemId.RIVER_SAND, "Dredge / Low Water", "Kerukan / Low Water", "18% Fish (28% Low) · 20% Crate", "18% Mancing (28% Low) · 20% Peti"),
-            MapDropEntry(ItemId.SCRAP, "Crates & Boxcar", "Peti & Gerbong", "50% Crate (2×) · 10% Fish Dredge", "50% Peti (2×) · 10% Kerukan"),
-            MapDropEntry(ItemId.RATION, "Ordinary Crates", "Peti Biasa", "30% Crate (1×)", "30% Peti (1×)"),
-            MapDropEntry(ItemId.SHEET_METAL, "Crates & Boxcar", "Peti & Gerbong Biru", "Crate 12% (22%★) · Boxcar 30% (50%★)", "Peti 12% (22%★) · Gerbong 30% (50%★)"),
+            MapDropEntry(ItemId.BLUEGILL, "Dock Fishing (6/day)", "Mancing Dermaga (6/h)", "55% Day (25%★) · 25% Rain/Dusk", "55% Siang (25%★) · 25% Hujan/Sore"),
+            MapDropEntry(ItemId.FISH, "Dock Fishing (6/day)", "Mancing Dermaga (6/h)", "30% Day (40%★) · 60% Rain/Dusk", "30% Siang (40%★) · 60% Hujan/Sore"),
+            MapDropEntry(ItemId.YELLOW_PERCH, "Dock Fishing (6/day)", "Mancing Dermaga (6/h)", "15% Normal · 35% PERFECT! (casts 5–6 tired)", "15% Biasa · 35% PERFECT! (lemparan 5–6 lelah)"),
+            MapDropEntry(ItemId.RIVER_SAND, "Dock Dredge / Low Water", "Kerukan Sungai / Surut", "25% Fish (35% Low Water) · 20% Crate", "25% Mancing (35% Surut) · 20% Peti"),
+            MapDropEntry(ItemId.SCRAP, "Freight Crates & Boxcar", "Peti Kargo & Gerbong", "26% (2×) + 16% w/ Planks · 10% Dredge", "26% (2×) + 16% dgn Papan · 10% Kerukan"),
+            MapDropEntry(ItemId.RATION, "Freight Crates", "Peti Kargo Rel", "15% Crate (1×) · 12% Bottles · 8% Copper · 6% Gauze", "15% Peti (1×) · 12% Botol · 8% Tembaga · 6% Perban"),
+            MapDropEntry(ItemId.SHEET_METAL, "Crates & Boxcar", "Peti & Gerbong Biru", "5% Crate (+8% bonus / 18%★) · 30% Boxcar (50%★)", "5% Peti (+8% bonus / 18%★) · 30% Gerbong (50%★)"),
             MapDropEntry(ItemId.PUMP_BEARING, "Blue Boxcar", "Gerbong Biru", "100% Low Water (7–12) if needed", "100% Low Water (7–12) jika perlu"),
-            MapDropEntry(ItemId.BP_RAINCOAT, "Crates & Boxcar", "Peti & Gerbong", "10% Clear · 22% Rain + pity", "10% Cerah · 22% Hujan + pity")
+            MapDropEntry(ItemId.BP_RAINCOAT, "Crates & Boxcar", "Peti & Gerbong", "10% Clear · 22% Rain + pity (also BP Rod 15%)", "10% Cerah · 22% Hujan + pity (juga BP Joran 15%)")
         )
         LocationId.WOODS -> listOf(
-            MapDropEntry(ItemId.RAW_VENISON, "Hunt Deer (Bow)", "Berburu Rusa (Busur)", "52–65% Hunt (1–2× + 1 Leather)", "52–65% Berburu (1–2× + 1 Kulit)"),
-            MapDropEntry(ItemId.RAW_BOAR_MEAT, "Hunt Wild Boar (Bow)", "Berburu Babi (Busur)", "35–48% Hunt (1–2× + 2 Leather · Risky!)", "35–48% Berburu (1–2× + 2 Kulit · Agresif!)"),
-            MapDropEntry(ItemId.RAW_LEATHER, "Woods Hunting", "Berburu di Hutan", "100% on Hunt hit (Deer ×1 · Boar ×2)", "100% kena buruan (Rusa ×1 · Babi ×2)"),
+            MapDropEntry(ItemId.RAW_VENISON, "Hunt Deer / Wire Snare", "Berburu Rusa / Jerat", "52–65% Hunt · 70% Wire Snare (1× + Leather)", "52–65% Berburu · 70% Jerat Kawat (1× + Kulit)"),
+            MapDropEntry(ItemId.RAW_BOAR_MEAT, "Hunt Boar / Wire Snare", "Berburu Babi / Jerat", "35–48% Hunt · 30% Wire Snare (1× + Leather)", "35–48% Berburu · 30% Jerat Kawat (1× + Kulit)"),
+            MapDropEntry(ItemId.RAW_LEATHER, "Hunt & Wire Snare", "Berburu & Jerat Kawat", "100% Hunt (Deer ×1 · Boar ×2) & 100% Snare (×1)", "100% Berburu (Rusa ×1 · Babi ×2) & 100% Jerat (×1)"),
             MapDropEntry(ItemId.LUMBER, "Chop Pine Trees", "Tebang Pinus", "100% (3×; +1 Hatchet/Storm/★)", "100% (3×; +1 Kapak/Badai/★)"),
-            MapDropEntry(ItemId.BERRIES, "Forest Forage", "Forage Hutan", "82% combined (1–2× + Fog/★)", "82% gabungan (1–2× + Kabut/★)"),
-            MapDropEntry(ItemId.HERBS, "Forest Forage", "Forage Hutan", "55% combined (1× + Fog/★)", "55% gabungan (1× + Kabut/★)"),
-            MapDropEntry(ItemId.SEED_PACKET, "Forest Forage", "Forage Hutan", "18% (1× Tomato Seeds)", "18% (1× Bibit Tomat)"),
+            MapDropEntry(ItemId.BERRIES, "Forest Forage (3/day)", "Forage Hutan (3/h)", "82% combined (1–2× + Fog/★)", "82% gabungan (1–2× + Kabut/★)"),
+            MapDropEntry(ItemId.HERBS, "Forest Forage (3/day)", "Forage Hutan (3/h)", "55% combined (1× + Fog/★)", "55% gabungan (1× + Kabut/★)"),
+            MapDropEntry(ItemId.SEED_PACKET, "Forest Forage (3/day)", "Forage Hutan (3/h)", "18% (1× Tomato Seeds)", "18% (1× Bibit Tomat)"),
             MapDropEntry(ItemId.CHANTERELLE, "Forage ONLY (Damp)", "KHUSUS Forage Hutan", "10% Clear (15%★) · 35% Rain/Fog (55%★)", "10% Cerah (15%★) · 35% Hujan/Kabut (55%★)"),
-            MapDropEntry(ItemId.RATION, "Wire Snare Trap", "Jerat Kawat (Besok)", "100% (1× Ration + 2× Berries)", "100% (1× Ransum + 2× Beri)"),
-            MapDropEntry(ItemId.BP_SNARE_TRAP, "Rare Blueprint", "Blueprint Langka", "12% Clear · 25% Storm + pity", "12% Cerah · 25% Badai + pity")
+            MapDropEntry(ItemId.BP_SNARE_TRAP, "Rare Blueprint", "Blueprint Langka", "12% Clear · 25% Storm + pity (Woods Forage)", "12% Cerah · 25% Badai + pity (Forage Hutan)")
         )
         LocationId.DAM -> listOf(
-            MapDropEntry(ItemId.YELLOW_PERCH, "Dam Fishing (1 fish)", "Memancing (1 ikan)", "30% Clear/Fog · 45% PERFECT!", "30% Cerah/Kabut · 45% PERFECT!"),
-            MapDropEntry(ItemId.FISH, "Dam Fishing (1 fish)", "Memancing (1 ikan)", "40% Clear · 60% Rain/Dusk (50%★)", "40% Cerah · 60% Hujan/Sore (50%★)"),
-            MapDropEntry(ItemId.BLUEGILL, "Dam Fishing (1 fish)", "Memancing (1 ikan)", "30% Clear · 5–15% Rain/PERFECT", "30% Cerah · 5–15% Hujan/PERFECT"),
-            MapDropEntry(ItemId.COPPER_WIRE, "Turbine Salvage", "Salvage Turbin", "85% Salvage (1–2×) · 12% Fish", "85% Salvage (1–2×) · 12% Mancing"),
-            MapDropEntry(ItemId.BATTERY_CELL, "Turbine Salvage", "Salvage Turbin", "50% Salvage (1–2× + Lantern)", "50% Salvage (1–2× + Lentera)"),
+            MapDropEntry(ItemId.YELLOW_PERCH, "Dam Fishing (6/day)", "Mancing Waduk (6/h)", "30% Clear/Fog · 45% PERFECT! (+Insight/Tower)", "30% Cerah/Kabut · 45% PERFECT! (+Insight/Menara)"),
+            MapDropEntry(ItemId.FISH, "Dam Fishing (6/day)", "Mancing Waduk (6/h)", "40% Clear · 60% Rain/Dusk (50%★)", "40% Cerah · 60% Hujan/Sore (50%★)"),
+            MapDropEntry(ItemId.BLUEGILL, "Dam Fishing (6/day)", "Mancing Waduk (6/h)", "30% Clear · 5–15% Rain/PERFECT", "30% Cerah · 5–15% Hujan/PERFECT"),
+            MapDropEntry(ItemId.COPPER_WIRE, "Turbine Salvage (3/d)", "Salvage Turbin (3/h)", "85% Salvage (1–2×) · 12% Fish Dredge", "85% Salvage (1–2×) · 12% Kerukan Pancing"),
+            MapDropEntry(ItemId.BATTERY_CELL, "Turbine Salvage (3/d)", "Salvage Turbin (3/h)", "50% Salvage (1–2× + Lantern)", "50% Salvage (1–2× + Lentera)"),
             MapDropEntry(ItemId.SHEET_METAL, "Salvage / Fish Dredge", "Salvage / Kerukan", "Salvage 18% (+10% Lamp/+12%★) · Fish 6% (12%★)", "Salvage 18% (+10% Lampu/+12%★) · Mancing 6% (12%★)"),
-            MapDropEntry(ItemId.RIVER_SAND, "Dam Fishing Dredge", "Kerukan Mancing", "12% side-drop (1×)", "12% sampingan (1×)"),
+            MapDropEntry(ItemId.RIVER_SAND, "Dam Fishing Dredge", "Kerukan Mancing", "10% side-drop (1×)", "10% sampingan (1×)"),
             MapDropEntry(ItemId.TURBINE_FUSE, "Turbine Salvage", "Salvage Turbin", "100% 1st salvage / Dam Surge", "100% salvage ke-1 / Dam Surge"),
             MapDropEntry(ItemId.BP_LANTERN, "Rare Blueprint", "Blueprint Langka", "12% Normal · 30% Dam Surge", "12% Biasa · 30% Dam Surge")
         )
@@ -1211,11 +1299,11 @@ object GameRules {
                         "silas.quest1.accept"
                     ),
                     DialogueChoiceData(
-                        L10n.t("Buy 1 Copper Coil ($6)", "Beli 1 Gulungan Tembaga ($6)"),
+                        L10n.t("Buy 1 Copper Coil ($9)", "Beli 1 Gulungan Tembaga ($9)"),
                         "silas.buy.copper"
                     ),
                     DialogueChoiceData(
-                        L10n.t("Buy 1 Dry-Cell Battery ($8)", "Beli 1 Baterai 6V ($8)"),
+                        L10n.t("Buy 1 Dry-Cell Battery ($12)", "Beli 1 Baterai 6V ($12)"),
                         "silas.buy.battery"
                     )
                 )
@@ -1239,13 +1327,13 @@ object GameRules {
                         )
                     }
                     if (offerRaincoatBp) {
-                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Yellow Oilskin Coat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
+                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Yellow Oilskin Coat ($20)", "Beli Blueprint: Jas Hujan ($20)"), "silas.buy.bp_raincoat"))
                     }
-                    add(DialogueChoiceData(L10n.t("Buy 1 Copper Coil ($6)", "Beli 1 Gulungan Tembaga ($6)"), "silas.buy.copper"))
+                    add(DialogueChoiceData(L10n.t("Buy 1 Copper Coil ($9)", "Beli 1 Gulungan Tembaga ($9)"), "silas.buy.copper"))
                     if (!fuseOwned) {
-                        add(DialogueChoiceData(L10n.t("Buy Ceramic Fuse ($18)", "Beli Sekring Keramik ($18)"), "silas.buy.fuse"))
+                        add(DialogueChoiceData(L10n.t("Buy Ceramic Fuse ($25)", "Beli Sekring Keramik ($25)"), "silas.buy.fuse"))
                     } else {
-                        add(DialogueChoiceData(L10n.t("Buy 1 Dry-Cell Battery ($8)", "Beli 1 Baterai 6V ($8)"), "silas.buy.battery"))
+                        add(DialogueChoiceData(L10n.t("Buy 1 Dry-Cell Battery ($12)", "Beli 1 Baterai 6V ($12)"), "silas.buy.battery"))
                     }
                 }
             )
@@ -1268,13 +1356,13 @@ object GameRules {
                         )
                     }
                     if (offerRaincoatBp) {
-                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Yellow Oilskin Coat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
+                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Yellow Oilskin Coat ($20)", "Beli Blueprint: Jas Hujan ($20)"), "silas.buy.bp_raincoat"))
                     }
-                    add(DialogueChoiceData(L10n.t("Buy 1 Dry-Cell Battery ($8)", "Beli 1 Baterai 6V ($8)"), "silas.buy.battery"))
+                    add(DialogueChoiceData(L10n.t("Buy 1 Dry-Cell Battery ($12)", "Beli 1 Baterai 6V ($12)"), "silas.buy.battery"))
                     if (!fuseOwned) {
-                        add(DialogueChoiceData(L10n.t("Buy Ceramic Fuse ($18)", "Beli Sekring Keramik ($18)"), "silas.buy.fuse"))
+                        add(DialogueChoiceData(L10n.t("Buy Ceramic Fuse ($25)", "Beli Sekring Keramik ($25)"), "silas.buy.fuse"))
                     } else {
-                        add(DialogueChoiceData(L10n.t("Buy 1 Copper Coil ($6)", "Beli 1 Gulungan Tembaga ($6)"), "silas.buy.copper"))
+                        add(DialogueChoiceData(L10n.t("Buy 1 Copper Coil ($9)", "Beli 1 Gulungan Tembaga ($9)"), "silas.buy.copper"))
                     }
                 }
             )
@@ -1290,13 +1378,13 @@ object GameRules {
                 choices = buildList {
                     add(DialogueChoiceData(L10n.t("Trade 2 Catfish → 2 Copper Coils", "Tukar 2 Lele → 2 Gulungan Tembaga"), "silas.trade.fish_copper"))
                     if (offerRaincoatBp) {
-                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Yellow Oilskin Coat ($18)", "Beli Blueprint: Jas Hujan ($18)"), "silas.buy.bp_raincoat"))
+                        add(DialogueChoiceData(L10n.t("Buy Blueprint: Yellow Oilskin Coat ($20)", "Beli Blueprint: Jas Hujan ($20)"), "silas.buy.bp_raincoat"))
                     }
-                    add(DialogueChoiceData(L10n.t("Buy 1 Dry-Cell Battery ($8)", "Beli 1 Baterai 6V ($8)"), "silas.buy.battery"))
+                    add(DialogueChoiceData(L10n.t("Buy 1 Dry-Cell Battery ($12)", "Beli 1 Baterai 6V ($12)"), "silas.buy.battery"))
                     if (!fuseOwned) {
-                        add(DialogueChoiceData(L10n.t("Buy Ceramic Fuse ($18)", "Beli Sekring Keramik ($18)"), "silas.buy.fuse"))
+                        add(DialogueChoiceData(L10n.t("Buy Ceramic Fuse ($25)", "Beli Sekring Keramik ($25)"), "silas.buy.fuse"))
                     } else {
-                        add(DialogueChoiceData(L10n.t("Buy 1 Copper Coil ($6)", "Beli 1 Gulungan Tembaga ($6)"), "silas.buy.copper"))
+                        add(DialogueChoiceData(L10n.t("Buy 1 Copper Coil ($9)", "Beli 1 Gulungan Tembaga ($9)"), "silas.buy.copper"))
                     }
                 }
             )

@@ -3,8 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val appVersionCode = (project.findProperty("lowwater.versionCode") as String?)?.toIntOrNull() ?: 22
-val appVersionName = (project.findProperty("lowwater.versionName") as String?) ?: "3.0.0"
+val appVersionCode = (project.findProperty("lowwater.versionCode") as String?)?.toIntOrNull() ?: 23
+val appVersionName = (project.findProperty("lowwater.versionName") as String?) ?: "3.1.0"
 
 val contentSourceDir = layout.projectDirectory.dir("src/main/content")
 val runtimeAssetsDir = layout.projectDirectory.dir("src/main/assets")

@@ -2287,6 +2287,9 @@ class MainActivity : AppCompatActivity() {
         onSalvageDam = { launchOrRunMinigame(MinigameAction.DamVoltage) },
         onContributeDam = { applyOutcome(GameEngine.contributeToHydroDam(gameState), "contribute_dam") },
         onCompleteDam = { applyOutcome(GameEngine.completeHydroDam(gameState), "complete_dam") },
+        onCompleteEndgameProject = { proj: FacilityId ->
+            applyOutcome(GameEngine.completeEndgameProject(gameState, proj), "endgame_${proj.id}")
+        },
         onCompleteDailyJob = { applyOutcome(GameEngine.completeDailyJob(gameState), "complete_daily_job") },
         onJuneShareChoice = { honor ->
             applyOutcome(

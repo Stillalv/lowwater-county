@@ -233,13 +233,13 @@ class MainActivityUiTest {
         layoutAtDp(activity, 360, 780)
 
         val root = activity.testWindowRoot()
-        val scrapSlot = findByContentDesc(root) { it.startsWith("Rusty Scrap, stack of 2 of 8") }
+        val scrapSlot = findByContentDesc(root) { it.startsWith("Rusty Scrap, stack of 2 of 10") }
         assertNotNull("Expected Rusty Scrap stack slot in 4-column grid", scrapSlot)
         assertTrue("Grid slot cell must have positive dimensions", scrapSlot!!.width > 0 && scrapSlot.height > 0)
 
-        // Tap Rusty Scrap slot -> inspect details including sourceHint ("Where:") and max stack ("×8/slot")
+        // Tap Rusty Scrap slot -> inspect details including sourceHint ("Where:") and max stack ("×10/slot")
         scrapSlot.performClick()
-        assertNotNull(findTextView(root) { it.contains("×8/slot") })
+        assertNotNull(findTextView(root) { it.contains("×10/slot") })
         assertNotNull(findTextView(root) { it.startsWith("Where:") })
 
         // Unload entire Rusty Scrap stack -> selection must auto-snap to remaining item (NOT Empty Slot!)
@@ -486,9 +486,10 @@ class MainActivityUiTest {
             fishTile.height in minTilePx..maxTilePx
         )
 
-        // Tap Lele ×3 tile -> select it -> tap Jual 1 (+$6) -> keeps remaining 2 Lele Sungai!
+        // Tap Lele ×3 tile -> select it -> tap Jual 1 at Drop Box 85% price (+$5) -> keeps remaining 2 Lele Sungai!
         fishTile.performClick()
-        val expectedPrice = ItemId.FISH.sellPrice!!
+        val expectedPrice = com.lowwatercounty.game.sim.GameRules.effectiveMarketSellTotal(activity.testGameState(), ItemId.FISH, 1)
+        assertEquals("After-hours Drop Box (5:35 AM) should pay 85% ($5 for $6 Catfish)", 5, expectedPrice)
         val sellOneBtn = findTextView(activity.testWindowRoot()) { it == "Jual 1 (+$$expectedPrice)" }
         assertNotNull("Expected 'Jual 1 (+$$expectedPrice)' button for selected Catfish stack", sellOneBtn)
         sellOneBtn!!.performClick()
@@ -1199,7 +1200,8 @@ class MainActivityUiTest {
                 stash = mapOf(
                     ItemId.IRON_ORE to 4,
                     ItemId.IRON_BAR to 4,
-                    ItemId.STONE to 4,
+                    ItemId.STONE to 5,
+                    ItemId.RIVER_SAND to 3,
                     ItemId.LUMBER to 6
                 )
             )

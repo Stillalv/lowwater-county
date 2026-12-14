@@ -558,11 +558,11 @@ object GuideAndTutorialBuilder {
     ) {
         // Skills
         root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
-            addView(ui.sectionHeader(L10n.t("Skills (1 CP per rank, max 3)", "Skill (1 CP per rank, maks 3)")))
+            addView(ui.sectionHeader(L10n.t("Skills (1 CP per rank, max ${GameState.MAX_SKILL_RANK})", "Skill (1 CP per rank, maks ${GameState.MAX_SKILL_RANK})")))
             for (skill in SkillId.entries) {
                 val rank = state.skills[skill] ?: 1
                 addView(ui.subCard(ui.cardDark, ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 5).apply {
-                    addView(ui.iconTextRow(skill.iconAsset, "${skill.displayName} — Rank $rank / 3", ui.paper, bold = true))
+                    addView(ui.iconTextRow(skill.iconAsset, "${skill.displayName} — Rank $rank / ${GameState.MAX_SKILL_RANK}", ui.paper, bold = true))
                     if (rank < GameState.MAX_SKILL_RANK) {
                         val nextRank = rank + 1
                         val preview = skillNextPreview(skill, nextRank)
@@ -581,7 +581,9 @@ object GuideAndTutorialBuilder {
                                 ) { onSpendPoint(skill) }
                             }
                         } else {
-                            ui.secondaryButton(L10n.t("Needs 1 CP (100 XP)", "Butuh 1 CP (100 XP)"), enabled = false, compact = true) {}
+                            val nextXp = GameRules.xpThresholdForNextLevel(state.level)
+                            val xpNote = if (nextXp != null) "${state.xp}/$nextXp XP" else "MAX LV"
+                            ui.secondaryButton(L10n.t("Needs 1 CP ($xpNote)", "Butuh 1 CP ($xpNote)"), enabled = false, compact = true) {}
                         }
                         addView(btn)
                     } else {
@@ -683,18 +685,20 @@ object GuideAndTutorialBuilder {
 
     private fun skillNextPreview(skill: SkillId, nextRank: Int): String = when (skill) {
         SkillId.STRENGTH -> L10n.t(
-            "Next: +4 lb weight (${16 + 4 * (nextRank - 1)} lb) & +2 pack boxes.",
-            "Berikutnya: +4 lb beban (${16 + 4 * (nextRank - 1)} lb) & +2 kotak tas."
+            "Next: +4 lb weight (+${4 * (nextRank - 1)} lb total) & +2 pack boxes.",
+            "Berikutnya: +4 lb beban (+${4 * (nextRank - 1)} lb total) & +2 kotak tas."
         )
-        SkillId.MECHANICS -> if (nextRank == 2) {
-            L10n.t("Next: Unlocks solo Field Cart build.", "Berikutnya: Buka rakit Gerobak Dorong sendiri.")
-        } else {
-            L10n.t("Next: Garage builds 10 min faster.", "Berikutnya: Bangun garasi 10 menit lebih cepat.")
+        SkillId.MECHANICS -> when (nextRank) {
+            2 -> L10n.t("Next: Unlocks solo Field Cart build.", "Berikutnya: Buka rakit Gerobak Dorong sendiri.")
+            3 -> L10n.t("Next: Garage builds 10 min faster.", "Berikutnya: Bangun garasi 10 menit lebih cepat.")
+            4 -> L10n.t("Next: +10% Smelter bonus yield & -20% Workbench craft time.", "Berikutnya: +10% peluang bonus Smelter & -20% waktu craft.")
+            else -> L10n.t("Next: -15% cash cost on all Garage builds, upgrades & county projects!", "Berikutnya: diskon -15% biaya tunai semua bangun, upgrade & proyek lembah!")
         }
-        SkillId.INSIGHT -> if (nextRank == 2) {
-            L10n.t("Next: Extra crate clues & peaceful Talk in conflicts.", "Berikutnya: Petunjuk peti & selesai damai saat konflik.")
-        } else {
-            L10n.t("Next: Reveals best daily crate once per day.", "Berikutnya: Tunjukkan peti terbaik 1× per hari.")
+        SkillId.INSIGHT -> when (nextRank) {
+            2 -> L10n.t("Next: Extra crate clues & peaceful Talk in conflicts.", "Berikutnya: Petunjuk peti & selesai damai saat konflik.")
+            3 -> L10n.t("Next: Reveals best daily crate once per day.", "Berikutnya: Tunjukkan peti terbaik 1× per hari.")
+            4 -> L10n.t("Next: +10% rare Yellow Perch & Chanterelle odds.", "Berikutnya: +10% peluang Perch Kuning & Jamur Chanterelle.")
+            else -> L10n.t("Next: +15% cash bonus on all Daily Market Jobs!", "Berikutnya: +15% bonus bayaran semua Kontrak Harian Market!")
         }
     }
 }

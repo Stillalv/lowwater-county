@@ -3,11 +3,11 @@
   "lootTables": [
     {
       "id": "rail_yard_ordinary_spot",
-      "description": "Deterministic ordinary crate table at Lowwater Rail Yard (weights sum to 100).",
+      "description": "Deterministic 8-outcome rail-freight crate table at Lowwater Rail Yard (weights sum to 100).",
       "entries": [
         {
           "id": "scrap_pair",
-          "weight": 50,
+          "weight": 26,
           "items": [
             {
               "itemId": "scrap",
@@ -17,12 +17,31 @@
           "cash": 0,
           "spotScore": 4,
           "clueKey": "rail_crate_scrap",
-          "clueEn": "Clue: Bent metal brackets and bolts (Scrap).",
-          "clueId": "Petunjuk: Siku dan baut logam bengkok (Besi Rongsok)."
+          "clueEn": "Clue: Bent metal brackets and rail bolts (Scrap).",
+          "clueId": "Petunjuk: Siku dan baut sambungan rel berkarat (Besi Rongsok)."
+        },
+        {
+          "id": "timber_and_scrap",
+          "weight": 16,
+          "items": [
+            {
+              "itemId": "lumber",
+              "qty": 1
+            },
+            {
+              "itemId": "scrap",
+              "qty": 1
+            }
+          ],
+          "cash": 0,
+          "spotScore": 4,
+          "clueKey": "rail_crate_timber_scrap",
+          "clueEn": "Clue: Intact pine crating with iron braces (Planks & Scrap).",
+          "clueId": "Petunjuk: Peti papan pinus utuh dengan siku besi (Papan & Rongsok)."
         },
         {
           "id": "canned_ration",
-          "weight": 30,
+          "weight": 15,
           "items": [
             {
               "itemId": "ration",
@@ -30,20 +49,80 @@
             }
           ],
           "cash": 0,
-          "spotScore": 3,
+          "spotScore": 4,
           "clueKey": "rail_crate_ration",
-          "clueEn": "Clue: Sealed tin cans stacked dry (Ration).",
-          "clueId": "Petunjuk: Kaleng ransum bersegel tersusun kering (Ransum)."
+          "clueEn": "Clue: Sealed tin cans stacked dry (Canned Ration).",
+          "clueId": "Petunjuk: Kaleng ransum bersegel tersusun kering (Ransum Kaleng)."
+        },
+        {
+          "id": "glass_bottles",
+          "weight": 12,
+          "items": [
+            {
+              "itemId": "empty_glass_bottle",
+              "qty": 2
+            }
+          ],
+          "cash": 0,
+          "spotScore": 4,
+          "clueKey": "rail_crate_bottles",
+          "clueEn": "Clue: Corked glass bottles clinking in straw (Empty Bottles).",
+          "clueId": "Petunjuk: Botol kaca gabus berdenting di dalam jerami (Botol Kosong)."
         },
         {
           "id": "loose_change",
-          "weight": 20,
+          "weight": 12,
           "items": [],
-          "cash": 3,
-          "spotScore": 3,
+          "cash": 5,
+          "spotScore": 5,
           "clueKey": "rail_crate_cash",
-          "clueEn": "Clue: Heavy coin jar rattling inside (Loose Change).",
-          "clueId": "Petunjuk: Stoples koin berat berdenting di dalam (Uang Receh)."
+          "clueEn": "Clue: Heavy conductor coin box rattling inside ($5 Loose Change).",
+          "clueId": "Petunjuk: Kotak koin kondektur berat berdenting di dalam ($5 Uang Receh)."
+        },
+        {
+          "id": "copper_coil",
+          "weight": 8,
+          "items": [
+            {
+              "itemId": "copper_wire",
+              "qty": 1
+            }
+          ],
+          "cash": 0,
+          "spotScore": 5,
+          "clueKey": "rail_crate_copper",
+          "clueEn": "Clue: Coiled rail-signal copper cable (Copper Coil).",
+          "clueId": "Petunjuk: Gulungan kabel tembaga sinyal rel (Gulungan Tembaga)."
+        },
+        {
+          "id": "emergency_gauze",
+          "weight": 6,
+          "items": [
+            {
+              "itemId": "bandage",
+              "qty": 1
+            }
+          ],
+          "cash": 0,
+          "spotScore": 6,
+          "clueKey": "rail_crate_gauze",
+          "clueEn": "Clue: Red-cross caboose first-aid tin (Herbal Gauze).",
+          "clueId": "Petunjuk: Kaleng P3K gerbong kereta (Perban Kasa Herbal)."
+        },
+        {
+          "id": "sheet_metal_plate",
+          "weight": 5,
+          "items": [
+            {
+              "itemId": "sheet_metal",
+              "qty": 1
+            }
+          ],
+          "cash": 0,
+          "spotScore": 10,
+          "clueKey": "rail_crate_sheet_metal",
+          "clueEn": "Clue: Clean heavy steel car plating (Rare Sheet Metal!).",
+          "clueId": "Petunjuk: Pelat dinding baja gerbong mulus (Pelat Baja Langka!)."
         }
       ]
     }

@@ -84,6 +84,7 @@ object LocationScreenBuilder {
         val onSalvageDam: () -> Unit,
         val onContributeDam: () -> Unit,
         val onCompleteDam: () -> Unit,
+        val onCompleteEndgameProject: (FacilityId) -> Unit,
         val onCompleteDailyJob: () -> Unit,
         val onJuneShareChoice: (Boolean) -> Unit,
         val onConflictTalk: () -> Unit,
@@ -654,8 +655,9 @@ object LocationScreenBuilder {
                                 val have = GameRules.totalOwnedStock(state, mat)
                                 matRow.addView(buildIngredientChip(context, ui, mat.iconAsset, "${L10n.itemShortTag(mat)} $have/$req", have >= req))
                             }
-                            val cashOk = state.cash >= spec.cashCost
-                            matRow.addView(buildIngredientChip(context, ui, "runtime/ui/ic_cash_24.png", "$${state.cash}/$${spec.cashCost}", cashOk))
+                            val effCash = GameRules.effectiveBuildCashCost(state, spec.cashCost)
+                            val cashOk = state.cash >= effCash
+                            matRow.addView(buildIngredientChip(context, ui, "runtime/ui/ic_cash_24.png", "$${state.cash}/$$effCash", cashOk))
                             matScroll.addView(matRow)
                             addView(matScroll)
 
@@ -667,7 +669,7 @@ object LocationScreenBuilder {
                                     FacilityId.WORKBENCH !in state.facilities
                                 val btnText = when {
                                     needsBench -> L10n.t("Requires Workbench first", "Butuh Meja Kerja dulu")
-                                    directOk -> L10n.t("Build Lv.1 · ${dur}m ($${spec.cashCost})", "Bangun Lv.1 · ${dur}m ($${spec.cashCost})")
+                                    directOk -> L10n.t("Build Lv.1 · ${dur}m ($$effCash)", "Bangun Lv.1 · ${dur}m ($$effCash)")
                                     unloadOk -> L10n.t("Unload & Build Lv.1 · ${dur}m", "Simpan & Bangun · ${dur}m")
                                     else -> L10n.t("Missing materials or cash", "Bahan atau uang belum cukup")
                                 }
@@ -677,7 +679,7 @@ object LocationScreenBuilder {
                             } else {
                                 val dur = GameRules.upgradeDurationMinutes(state, spec.minutes)
                                 val btnText = if (readyNow) {
-                                    L10n.t("Upgrade → Lv.${spec.targetLevel} · ${dur}m ($${spec.cashCost})", "Upgrade → Lv.${spec.targetLevel} · ${dur}m ($${spec.cashCost})")
+                                    L10n.t("Upgrade → Lv.${spec.targetLevel} · ${dur}m ($$effCash)", "Upgrade → Lv.${spec.targetLevel} · ${dur}m ($$effCash)")
                                 } else {
                                     L10n.t("Need materials for Lv.${spec.targetLevel}", "Bahan Upgrade Lv.${spec.targetLevel} kurang")
                                 }
@@ -1364,35 +1366,40 @@ object LocationScreenBuilder {
         })
     }
 
-    private fun cookEffectSummary(item: ItemId): String = when (item) {
-        ItemId.CAMP_STEW -> L10n.t("+75% Hung · +35⚡ · +15HP · $14", "+75% Lapar · +35⚡ · +15HP · $14")
-        ItemId.SMOKED_FISH -> L10n.t("+45% Hung · +22⚡ · $8", "+45% Lapar · +22⚡ · $8")
-        ItemId.GRILLED_BLUEGILL -> L10n.t("+32% Hung · +14⚡ · $6", "+32% Lapar · +14⚡ · $6")
-        ItemId.GOLDEN_PERCH_FILLET -> L10n.t("+70% Hung · +38⚡ · +20HP · $19", "+70% Lapar · +38⚡ · +20HP · $19")
-        ItemId.ROASTED_VENISON -> L10n.t("+55% Hung · +26⚡ · +12HP · $12", "+55% Lapar · +26⚡ · +12HP · $12")
-        ItemId.SMOKED_BOAR_JERKY -> L10n.t("+42% Hung · +20⚡ · $9", "+42% Lapar · +20⚡ · $9")
-        ItemId.BOAR_HUNTER_STEW -> L10n.t("+80% Hung · +15% Air · +35⚡ · +25HP", "+80% Lapar · +15% Air · +35⚡ · +25HP")
-        ItemId.CHANTERELLE_VENISON_SKILLET -> L10n.t("+85% Hung · +42⚡ · +25HP · $22", "+85% Lapar · +42⚡ · +25HP · $22")
-        ItemId.CLEAN_WATER_BOTTLE -> L10n.t("+50% Water · +8⚡ · Keeps Bottle", "+50% Air · +8⚡ · Botol kembali")
-        ItemId.WILD_BERRY_JUICE -> L10n.t("+65% Water · +12% Hung · +16⚡", "+65% Air · +12% Lapar · +16⚡")
-        ItemId.BERRY_HERBAL_TONIC -> L10n.t("+75% Water · +25⚡ · +20HP · Cures Soaked", "+75% Air · +25⚡ · +20HP · Sembuh Basah")
-        ItemId.BANDAGE -> L10n.t("+30 HP · Cures Bruised · $5", "+30 HP · Sembuh Bruised · $5")
-        else -> L10n.itemDescription(item)
+    private fun cookEffectSummary(item: ItemId): String {
+        val parts = buildList {
+            if (item.hungerRestore > 0) add("+${item.hungerRestore}% ${L10n.t("Hung", "Lapar")}")
+            if (item.waterRestore > 0) add("+${item.waterRestore}% ${L10n.t("Water", "Air")}")
+            if (item.staminaRestore > 0) add("+${item.staminaRestore}⚡")
+            if (item.healthRestore > 0) add("+${item.healthRestore}HP")
+            if (item.curesSoaked) add(L10n.t("Cures Soaked", "Sembuh Basah"))
+            if (item.curesBruised && !item.curesSoaked) add(L10n.t("Cures Bruised", "Sembuh Bruised"))
+            if (item.returnsEmptyBottle) add(L10n.t("Keeps Bottle", "Botol Kembali"))
+            item.sellPrice?.let { add("$$it") }
+        }
+        return if (parts.isNotEmpty()) parts.joinToString(" · ") else L10n.itemDescription(item)
     }
 
     private fun gearShortRole(tool: ItemId): String = when (tool) {
         ItemId.FISHING_ROD -> L10n.t("Fish at Rail & Dam", "Mancing Rail & Bendungan")
-        ItemId.SNARE_TRAP -> L10n.t("Passive Woods trap", "Jerat pasif Hutan")
+        ItemId.SNARE_TRAP -> L10n.t("Passive Woods wildlife trap", "Jerat satwa pasif Hutan")
         ItemId.RAINCOAT -> L10n.t("Immune to Soaked", "Kebal Basah/Hujan")
         ItemId.IRON_AXE -> L10n.t("-2⚡ & +1 Planks", "-2⚡ & +1 Papan")
         ItemId.LANTERN -> L10n.t("+1 Dam salvage", "+1 Salvage Bendungan")
         ItemId.HUNTING_BOW -> L10n.t("Hunt Deer & Boar in Woods", "Berburu Rusa & Babi di Hutan")
-        ItemId.LEATHER_FIELD_PACK -> L10n.t("12 slots · 22 lb capacity", "12 kotak · beban 22 lb")
-        ItemId.EXPEDITION_PACK -> L10n.t("16 slots · 30 lb capacity!", "16 kotak · beban 30 lb!")
-        ItemId.WOODEN_HAND_CART -> L10n.t("+8 lb & +4 slots (Ride)", "+8 lb & +4 kotak (Ride)")
-        ItemId.IRON_CARGO_CART -> L10n.t("+14 lb & +6 slots (Ride)!", "+14 lb & +6 kotak (Ride)!")
+        ItemId.LEATHER_FIELD_PACK, ItemId.EXPEDITION_PACK -> L10n.t(
+            "${tool.backpackBaseSlots} slots · ${GameClock.formatWeightHalfLb(tool.backpackBaseWeightHalfLb)} lb capacity",
+            "${tool.backpackBaseSlots} kotak · beban ${GameClock.formatWeightHalfLb(tool.backpackBaseWeightHalfLb)} lb"
+        )
+        ItemId.WOODEN_HAND_CART, ItemId.IRON_CARGO_CART -> L10n.t(
+            "+${GameClock.formatWeightHalfLb(tool.rideWeightHalfLbBonus)} lb & +${tool.rideSlotsBonus} slots (Ride)",
+            "+${GameClock.formatWeightHalfLb(tool.rideWeightHalfLbBonus)} lb & +${tool.rideSlotsBonus} kotak (Ride)"
+        )
         ItemId.LEATHER_HUNTER_VEST -> L10n.t("-50% Boar & combat dmg", "-50% damage Babi & konflik")
-        ItemId.FIRST_AID_KIT -> L10n.t("+70 HP · +15⚡ · Cures all", "+70 HP · +15⚡ · Sembuh total")
+        ItemId.FIRST_AID_KIT -> L10n.t(
+            "+${tool.healthRestore} HP · +${tool.staminaRestore}⚡ · Cures all",
+            "+${tool.healthRestore} HP · +${tool.staminaRestore}⚡ · Sembuh total"
+        )
         else -> ""
     }
 
@@ -1426,53 +1433,52 @@ object LocationScreenBuilder {
                         addView(ui.smallText(GameRules.marketChalkboardText(state), ui.alert, bold = true))
                     }
                     val buyRow1 = listOf(ItemId.SEED_PACKET, ItemId.RATION, ItemId.CLEAN_WATER_BOTTLE).map { item ->
-                        val p = item.buyPrice ?: 0
+                        val p = GameRules.effectiveMarketBuyPrice(state, item)
                         val ok = staffed && state.cash >= p && GameRules.canFitInPack(state, item, 1)
-                        val sub = if (item == ItemId.CLEAN_WATER_BOTTLE) "$$p · +50%" else "$$p"
+                        val sub = if (item == ItemId.CLEAN_WATER_BOTTLE) "$$p · +${item.waterRestore}%" else "$$p"
                         ui.compactGridTile(item.iconAsset, L10n.itemShortTag(item), sub, enabled = ok) { cb.onBuyMarket(item, 1) }
                     }
                     addView(ui.threeColumnRow(buyRow1, bottomMarginDp = 5))
 
-                    val bandageOk = staffed && state.cash >= 6 && GameRules.canFitInPack(state, ItemId.BANDAGE, 1)
-                    val bearingOk = staffed && state.cash >= 12 && GameRules.canFitInPack(state, ItemId.PUMP_BEARING, 1)
+                    val bandagePrice = GameRules.effectiveMarketBuyPrice(state, ItemId.BANDAGE)
+                    val bearingPrice = GameRules.effectiveMarketBuyPrice(state, ItemId.PUMP_BEARING)
+                    val bandageOk = staffed && state.cash >= bandagePrice && GameRules.canFitInPack(state, ItemId.BANDAGE, 1)
+                    val bearingOk = staffed && state.cash >= bearingPrice && GameRules.canFitInPack(state, ItemId.PUMP_BEARING, 1)
                     val freeAid = "mae.free_aid_available" in state.flags
-                    val aidPrice = if (freeAid) 0 else (ItemId.FIRST_AID_KIT.buyPrice ?: 14)
+                    val aidPrice = if (freeAid) 0 else GameRules.effectiveMarketBuyPrice(state, ItemId.FIRST_AID_KIT)
                     val aidOk = staffed && state.cash >= aidPrice && GameRules.canFitInPack(state, ItemId.FIRST_AID_KIT, 1)
 
                     val buyRow2 = listOf(
-                        ui.compactGridTile(ItemId.BANDAGE.iconAsset, L10n.itemShortTag(ItemId.BANDAGE), "$6 · +30HP", enabled = bandageOk) { cb.onBuyMarket(ItemId.BANDAGE, 1) },
-                        ui.compactGridTile(ItemId.PUMP_BEARING.iconAsset, "Bearing", "$12", enabled = bearingOk) { cb.onBuyMarket(ItemId.PUMP_BEARING, 1) },
+                        ui.compactGridTile(ItemId.BANDAGE.iconAsset, L10n.itemShortTag(ItemId.BANDAGE), "$$bandagePrice · +${ItemId.BANDAGE.healthRestore}HP", enabled = bandageOk) { cb.onBuyMarket(ItemId.BANDAGE, 1) },
+                        ui.compactGridTile(ItemId.PUMP_BEARING.iconAsset, "Bearing", "$$bearingPrice", enabled = bearingOk) { cb.onBuyMarket(ItemId.PUMP_BEARING, 1) },
                         ui.compactGridTile(
                             ItemId.FIRST_AID_KIT.iconAsset,
                             L10n.itemShortTag(ItemId.FIRST_AID_KIT),
-                            if (freeAid) "FREE · +70HP" else "$$aidPrice · +70HP",
+                            if (freeAid) "FREE · +${ItemId.FIRST_AID_KIT.healthRestore}HP" else "$$aidPrice · +${ItemId.FIRST_AID_KIT.healthRestore}HP",
                             highlight = freeAid && aidOk,
                             enabled = aidOk
                         ) { cb.onFirstAid() }
                     )
                     addView(ui.threeColumnRow(buyRow2, bottomMarginDp = 5))
 
-                    val berryOk = staffed && state.cash >= 2 && GameRules.canFitInPack(state, ItemId.BERRIES, 1)
-                    val bottleOk = staffed && state.cash >= 3 && GameRules.canFitInPack(state, ItemId.EMPTY_GLASS_BOTTLE, 1)
+                    val bottlePrice = GameRules.effectiveMarketBuyPrice(state, ItemId.EMPTY_GLASS_BOTTLE)
+                    val bottleOk = staffed && state.cash >= bottlePrice && GameRules.canFitInPack(state, ItemId.EMPTY_GLASS_BOTTLE, 1)
                     val barterOk = staffed && GameRules.canExchangeProduceForRation(state)
-                    val buyRow3 = listOf(
-                        ui.compactGridTile(ItemId.BERRIES.iconAsset, L10n.itemShortTag(ItemId.BERRIES), "$2", enabled = berryOk) { cb.onBuyMarket(ItemId.BERRIES, 1) },
-                        ui.compactGridTile(ItemId.EMPTY_GLASS_BOTTLE.iconAsset, L10n.itemShortTag(ItemId.EMPTY_GLASS_BOTTLE), "$3", enabled = bottleOk) { cb.onBuyMarket(ItemId.EMPTY_GLASS_BOTTLE, 1) },
-                        ui.compactGridTile(
-                            ItemId.RATION.iconAsset,
-                            L10n.t("Barter", "Tukar"),
-                            L10n.t("1 Tom→Rat", "1 Tom→Rans"),
-                            highlight = barterOk,
-                            enabled = barterOk
-                        ) { cb.onExchangeProduce() }
-                    )
-                    addView(ui.threeColumnRow(buyRow3, bottomMarginDp = 0))
+                    val bottleTile = ui.compactGridTile(ItemId.EMPTY_GLASS_BOTTLE.iconAsset, L10n.itemShortTag(ItemId.EMPTY_GLASS_BOTTLE), "$$bottlePrice", enabled = bottleOk) { cb.onBuyMarket(ItemId.EMPTY_GLASS_BOTTLE, 1) }
+                    val barterTile = ui.compactGridTile(
+                        ItemId.RATION.iconAsset,
+                        L10n.t("Barter ($4↔$4)", "Tukar ($4↔$4)"),
+                        L10n.t("1 Tom→Rat", "1 Tom→Rans"),
+                        highlight = barterOk,
+                        enabled = barterOk
+                    ) { cb.onExchangeProduce() }
+                    addView(ui.twoColumnRow(bottleTile, barterTile, bottomMarginDp = 0))
                 })
             }
 
             1 -> {
                 root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
-                    addView(ui.smallText(if (staffed) L10n.t("Sell from Pack (Counter Open) — tap item to sell 1 or all", "Jual dari Tas (Kasir Buka) — pilih item lalu jual 1 / semua") else L10n.t("Sell via Drop Box (24/7) — tap item to sell 1 or all", "Jual lewat Kotak Drop (24 Jam) — pilih item lalu jual 1 / semua"), ui.recovery))
+                    addView(ui.smallText(if (staffed) L10n.t("Sell from Pack (Counter 100%) — tap item to sell 1 or all", "Jual dari Tas (Kasir 100%) — pilih item lalu jual 1 / semua") else L10n.t("Drop Box 24/7 (85% rate — visit 8 AM–6 PM for 100%!)", "Kotak Drop 24 Jam (85% — datang 08:00–18:00 untuk 100%!)"), if (staffed) ui.recovery else ui.amber))
                     // Exclude unlearned blueprints from quick Market Sell so players never accidentally sell one before learning!
                     val sellables = ItemId.entries.filter {
                         it.sellPrice != null && (state.pack[it] ?: 0) > 0 && !GameRules.isUnlearnedBlueprint(state, it)
@@ -1486,9 +1492,9 @@ object LocationScreenBuilder {
                             val chunk = sellables.subList(i, minOf(i + 3, sellables.size))
                             val tiles = chunk.map { item ->
                                 val qty = state.pack[item] ?: 0
-                                val p = item.sellPrice ?: 0
+                                val p1 = GameRules.effectiveMarketSellTotal(state, item, 1)
                                 val isSel = item == selectedSell
-                                ui.compactGridTile(item.iconAsset, "${L10n.itemShortTag(item)} ×$qty", "$$p/ea", highlight = isSel) {
+                                ui.compactGridTile(item.iconAsset, "${L10n.itemShortTag(item)} ×$qty", "$$p1/ea", highlight = isSel) {
                                     cb.onUpdateAreaUi(areaUi.copy(selectedSellItem = item))
                                 }
                             }
@@ -1498,13 +1504,15 @@ object LocationScreenBuilder {
 
                         // Compact Sell 1 / Sell All action bar for selected item (prevents accidental stack dump!)
                         val selQty = state.pack[selectedSell] ?: 0
-                        val selPrice = selectedSell.sellPrice ?: 0
-                        if (selQty > 0 && selPrice > 0) {
+                        val sell1Total = GameRules.effectiveMarketSellTotal(state, selectedSell, 1)
+                        val sellAllTotal = GameRules.effectiveMarketSellTotal(state, selectedSell, selQty)
+                        if (selQty > 0 && sell1Total > 0) {
                             addView(ui.subCard(ui.deepSlot, ui.amber, paddingH = 8, paddingV = 6, bottomMarginDp = 0).apply {
+                                val rateTag = if (staffed) "100%" else "85%"
                                 addView(
                                     ui.iconTextRow(
                                         selectedSell.iconAsset,
-                                        "${L10n.itemName(selectedSell)} (×$selQty · $$selPrice/ea)",
+                                        "${L10n.itemName(selectedSell)} (×$selQty · $$sell1Total/ea · $rateTag)",
                                         ui.amber,
                                         bold = true,
                                         iconSizeDp = 20,
@@ -1512,12 +1520,12 @@ object LocationScreenBuilder {
                                     )
                                 )
                                 val sellOneBtn = ui.primaryButton(
-                                    L10n.t("Sell 1 (+$$selPrice)", "Jual 1 (+$$selPrice)"),
+                                    L10n.t("Sell 1 (+$$sell1Total)", "Jual 1 (+$$sell1Total)"),
                                     compact = true
                                 ) { cb.onSellMarket(selectedSell, 1) }
                                 if (selQty > 1) {
                                     val sellAllBtn = ui.secondaryButton(
-                                        L10n.t("Sell All ×$selQty (+$${selPrice * selQty})", "Jual Semua ×$selQty (+$${selPrice * selQty})"),
+                                        L10n.t("Sell All ×$selQty (+$$sellAllTotal)", "Jual Semua ×$selQty (+$$sellAllTotal)"),
                                         compact = true
                                     ) { cb.onSellMarket(selectedSell, selQty) }
                                     addView(ui.twoColumnRow(sellOneBtn, sellAllBtn, bottomMarginDp = 0))
@@ -1534,17 +1542,18 @@ object LocationScreenBuilder {
                 root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
                     // 1. Daily Contract Job (always fresh!)
                     val job = GameRules.dailyJobForDay(state.worldSeed, state.day)
+                    val jobPay = GameRules.effectiveDailyJobReward(state, job)
                     val doneToday = state.dailyJobCompletedDay == state.day
                     val have = state.pack[job.item] ?: 0
                     val jobTitle = if (L10n.isId()) job.titleId else job.titleEn
                     addView(ui.subCard(ui.deepSlot, if (!doneToday && have >= job.qty) ui.recovery else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 5).apply {
-                        addView(ui.iconTextRow(job.item.iconAsset, "${L10n.t("Daily Job", "Kontrak Harian")}: $jobTitle ($${job.cashReward})", ui.amber, bold = true))
+                        addView(ui.iconTextRow(job.item.iconAsset, "${L10n.t("Daily Job", "Kontrak Harian")}: $jobTitle ($$jobPay)", ui.amber, bold = true))
                         if (doneToday) {
                             addView(ui.smallText(L10n.t("Completed today! New contract tomorrow.", "Selesai hari ini! Kontrak baru besok."), ui.recovery))
                         } else {
                             addView(
                                 ui.primaryButton(
-                                    L10n.t("Deliver ${job.qty}× ${L10n.itemShortTag(job.item)} ($have/${job.qty}) → +$${job.cashReward}", "Serahkan ${job.qty}× ${L10n.itemShortTag(job.item)} ($have/${job.qty}) → +$${job.cashReward}"),
+                                    L10n.t("Deliver ${job.qty}× ${L10n.itemShortTag(job.item)} ($have/${job.qty}) → +$$jobPay", "Serahkan ${job.qty}× ${L10n.itemShortTag(job.item)} ($have/${job.qty}) → +$$jobPay"),
                                     enabled = have >= job.qty,
                                     compact = true
                                 ) { cb.onCompleteDailyJob() }
@@ -1558,7 +1567,7 @@ object LocationScreenBuilder {
                         addView(
                             ui.twoColumnRow(
                                 ui.secondaryButton(L10n.t("Accept Run", "Terima Run"), enabled = state.marketRunAcceptedDay != state.day, compact = true) { cb.onAcceptMarketRun() },
-                                ui.primaryButton("3 ${L10n.itemShortTag(ItemId.LUMBER)} ($lum/3) → $8", enabled = lum >= 3, compact = true) { cb.onDeliverMarketRun() },
+                                ui.primaryButton("3 ${L10n.itemShortTag(ItemId.LUMBER)} ($lum/3) → $12", enabled = lum >= 3, compact = true) { cb.onDeliverMarketRun() },
                                 bottomMarginDp = 5
                             )
                         )
@@ -1568,7 +1577,7 @@ object LocationScreenBuilder {
                     if (!GameRules.isBridgeOpen(state)) {
                         val unlocked = GameRules.isPumpRepaired(state) && state.harvestCount >= 1
                         addView(ui.smallText(
-                            if (unlocked) "Footbridge: L ${state.footbridgeLumber}/12 · S ${state.footbridgeStone}/8 · Sc ${state.footbridgeScrap}/6 · $${state.footbridgeCash}/$35"
+                            if (unlocked) "Footbridge: L ${state.footbridgeLumber}/16 · S ${state.footbridgeStone}/10 · Sc ${state.footbridgeScrap}/8 · $${state.footbridgeCash}/$45"
                             else L10n.t("Footbridge unlocks after Pump Repair & 1st Crop Harvest.", "Jembatan terbuka setelah Pompa & Panen Pertama."),
                             ui.paper
                         ))
@@ -1590,7 +1599,7 @@ object LocationScreenBuilder {
                         val rewardLbl = when (choice) {
                             SupplyRewardChoice.GARAGE_SIGN -> L10n.t("Garage Sign", "Papan Garasi")
                             SupplyRewardChoice.RESIDENT_STORY -> L10n.t("Valley Story", "Kisah Lembah")
-                            SupplyRewardChoice.CASH_PAYOUT -> "$10"
+                            SupplyRewardChoice.CASH_PAYOUT -> "$18"
                         }
                         addView(
                             ui.primaryButton(
@@ -1852,14 +1861,15 @@ object LocationScreenBuilder {
                 )
                 val fishTile = ui.actionTile(
                     iconAsset = "runtime/ui/ic_fish_24.png",
-                    title = if (hasRod) L10n.t("Fish ($fishCount/4)", "Pancing ($fishCount/4)") else L10n.t("Need Rod", "Butuh Joran"),
+                    title = if (hasRod) L10n.t("Fish ($fishCount/6)", "Pancing ($fishCount/6)") else L10n.t("Need Rod", "Butuh Joran"),
                     subtitle = when {
+                        hasRod && GameRules.isFishingTired(state) -> L10n.t("20m · $fishCost⚡ · Tired", "20m · $fishCost⚡ · Lelah")
                         hasRod -> L10n.t("20m · $fishCost⚡ · Catfish/Perch", "20m · $fishCost⚡ · Lele/Perch")
                         rodInStash -> L10n.t("In Stash! Pack first", "Di Gudang! Bawa dulu")
                         else -> L10n.t("Need Rod in Pack", "Butuh Joran di Tas")
                     },
-                    highlight = hasRod && fishCount < 4,
-                    enabled = !hasRod || (fishCount < 4 && state.stamina >= fishCost),
+                    highlight = hasRod && fishCount < 6,
+                    enabled = !hasRod || (fishCount < 6 && state.stamina >= fishCost),
                     onClick = cb.onFishAtWater
                 )
                 addView(ui.twoColumnRow(salvTile, fishTile, bottomMarginDp = if (!GameRules.hasTool(state, ItemId.LANTERN) && GameRules.hasToolInStash(state, ItemId.LANTERN)) 4 else 0))
@@ -1870,12 +1880,32 @@ object LocationScreenBuilder {
         } else {
             root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 4).apply {
                 if (GameRules.isDamPowered(state)) {
-                    addView(ui.iconTextRow("runtime/ui/ic_check_24.png", L10n.t("Old Hydro Dam Powered!", "Listrik Bendungan Hidup!"), ui.recovery, bold = true))
-                    addView(ui.smallText(L10n.t("All valley lights are on and Garage builds are 5 min faster permanently.", "Lampu lembah menyala dan bangun garasi permanen lebih cepat 5 menit."), ui.paper))
+                    addView(ui.iconTextRow("runtime/ui/ic_check_24.png", L10n.t("Valley Powered · Endgame Projects", "Listrik Hidup · Proyek Akhir"), ui.recovery, bold = true))
+                    val endgameList = listOf(FacilityId.VALLEY_CLINIC, FacilityId.RADIO_TOWER, FacilityId.MERCER_PICKUP)
+                    for (proj in endgameList) {
+                        val done = proj in state.facilities
+                        val cashReq = GameRules.effectiveBuildCashCost(state, proj.cashCost)
+                        val canDo = GameRules.canCompleteEndgameProject(state, proj)
+                        addView(ui.subCard(ui.deepSlot, if (done) ui.recovery else if (canDo) ui.amber else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 4).apply {
+                            addView(ui.iconTextRow(proj.propAsset, "${L10n.facilityName(proj)}${if (done) " ✓" else ""}", if (done) ui.recovery else ui.amber, bold = true))
+                            addView(ui.smallText(L10n.facilityEffect(proj), ui.paper))
+                            if (!done) {
+                                val matSummary = proj.materials.entries.joinToString(" · ") { (it, req) ->
+                                    "${L10n.itemShortTag(it)} ${GameRules.totalOwnedStock(state, it)}/$req"
+                                } + " · $${state.cash}/$$cashReq"
+                                addView(ui.smallText(matSummary, if (canDo) ui.recovery else ui.disabledText))
+                                addView(ui.primaryButton(
+                                    L10n.t("Restore Project (Stash+Pack · $$cashReq)", "Bangun Proyek (Gudang+Tas · $$cashReq)"),
+                                    enabled = canDo,
+                                    compact = true
+                                ) { cb.onCompleteEndgameProject(proj) })
+                            }
+                        })
+                    }
                 } else {
                     addView(ui.iconTextRow(ItemId.TURBINE_FUSE.iconAsset, L10n.t("Restore Old Hydro Dam Power", "Nyalakan Listrik Bendungan"), ui.amber, bold = true))
                     addView(ui.smallText(
-                        "Fuse ${state.damFuse}/1 · Copper ${state.damCopper}/6 · Battery ${state.damBattery}/4 · Scrap ${state.damScrap}/8 · $${state.damCash}/$40",
+                        "Fuse ${state.damFuse}/1 · Copper ${state.damCopper}/10 · Battery ${state.damBattery}/6 · Iron Bar ${state.damIronBar}/6 · Scrap ${state.damScrap}/12 · $${state.damCash}/$85",
                         ui.paper,
                         bold = true
                     ))
@@ -1897,7 +1927,8 @@ object LocationScreenBuilder {
         val cost = GameRules.fishStaminaCost(state)
         root.addView(ui.panel(paddingH = 9, paddingV = 8, bottomMarginDp = 4).apply {
             val primeBadge = if (prime) L10n.t(" · ★ Catfish Prime!", " · ★ Jam Aktif Lele!") else ""
-            addView(ui.iconTextRow("runtime/ui/ic_fish_24.png", L10n.t("River Pier ($count/4 today)$primeBadge", "Dermaga Sungai ($count/4 hari ini)$primeBadge"), ui.amber, bold = true))
+            val tiredBadge = if (GameRules.isFishingTired(state) && count < 6) L10n.t(" · Tired (+2⚡)", " · Lelah (+2⚡)") else ""
+            addView(ui.iconTextRow("runtime/ui/ic_fish_24.png", L10n.t("River Pier ($count/6 today)$primeBadge$tiredBadge", "Dermaga Sungai ($count/6 hari ini)$primeBadge$tiredBadge"), ui.amber, bold = true))
             if (!hasRod) {
                 addView(
                     ui.smallText(
@@ -1913,11 +1944,11 @@ object LocationScreenBuilder {
                     ) { cb.onFishAtWater() }
                 )
             } else {
-                addView(ui.smallText(L10n.t("1 cast = 1 fish (Bluegill, Catfish, Rare Yellow Perch). Rain/Dusk boosts Catfish; Dam & PERFECT boost Perch!", "1 lempar = 1 ikan (Bluegill, Lele, Perch Langka). Hujan/Sore naikkan Lele; Bendungan & PERFECT naikkan Perch!"), ui.recovery))
+                addView(ui.smallText(L10n.t("1 cast = 1 fish (Bluegill, Catfish, Rare Yellow Perch). Casts 5–6 tire the waters (+2⚡). Rain/Dusk boosts Catfish!", "1 lempar = 1 ikan (Bluegill, Lele, Perch Langka). Lemparan 5–6 lebih lelah (+2⚡). Hujan/Sore naikkan Lele!"), ui.recovery))
                 addView(
                     ui.primaryButton(
                         L10n.t("Cast Line · 20m / $cost⚡", "Lempar Kail · 20m / $cost⚡"),
-                        enabled = count < 4 && state.stamina >= cost,
+                        enabled = count < 6 && state.stamina >= cost,
                         compact = true
                     ) { cb.onFishAtWater() }
                 )
@@ -2120,7 +2151,8 @@ object LocationScreenBuilder {
             if (!useJune && mech < 2) return false
             if (useJune && !GameRules.canUseJuneCartService(state)) return false
         }
-        val cashCost = if (fac == FacilityId.FIELD_CART) GameRules.fieldCartCashCost(state, useJune) else fac.cashCost
+        val rawCashCost = if (fac == FacilityId.FIELD_CART) GameRules.fieldCartCashCost(state, useJune) else fac.cashCost
+        val cashCost = GameRules.effectiveBuildCashCost(state, rawCashCost)
         if (state.cash < cashCost) return false
         return fac.materials.all { (item, req) -> GameRules.stashStockOf(state, item) >= req }
     }

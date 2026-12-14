@@ -10,13 +10,17 @@ object GameEngine {
             "Cuaca: ${L10n.weatherName(state.weather)}."
         )
         val valleyNote = if (valleyEv != null) " ${valleyEv.title} (${L10n.shortLocName(valleyEv.location)}): ${valleyEv.announcement}" else ""
+        val forecastNote = if (GameRules.hasRadioTower(state)) {
+            val tmr = GameRules.weatherForDay(state.worldSeed, state.day + 1)
+            L10n.t(" Tomorrow's Forecast: ${L10n.weatherName(tmr)}.", " Ramalan Besok: ${L10n.weatherName(tmr)}.")
+        } else ""
         val radioMsg = when (ev) {
-            EventId.LOW_WATER -> "Radio report: ${ev.announcement} Head to Lowwater Rail Yard before noon. $weatherNote$valleyNote"
-            EventId.QUARRY_CALL -> "Radio report: ${ev.announcement} $weatherNote$valleyNote"
-            EventId.MARKET_RUN -> "Radio report: ${ev.announcement} $weatherNote$valleyNote"
+            EventId.LOW_WATER -> "Radio report: ${ev.announcement} Head to Lowwater Rail Yard before noon. $weatherNote$forecastNote$valleyNote"
+            EventId.QUARRY_CALL -> "Radio report: ${ev.announcement} $weatherNote$forecastNote$valleyNote"
+            EventId.MARKET_RUN -> "Radio report: ${ev.announcement} $weatherNote$forecastNote$valleyNote"
             else -> {
                 val nextEvent = nextScheduledEventSummary(state)
-                "Radio static clears: All county roads are passable. $weatherNote $nextEvent$valleyNote"
+                "Radio static clears: All county roads are passable. $weatherNote$forecastNote $nextEvent$valleyNote"
             }
         }
         val next = state.copy(
@@ -169,8 +173,13 @@ object GameEngine {
         }
 
         val hasSolar = FacilityId.SOLAR_LAMP in state.facilities
-        val hpGain = if (hasSolar) 30 else 20
-        val restedCnt = if (hasSolar) 3 else 2
+        val hasClinic = GameRules.hasClinicAnnex(state)
+        val hpGain = when {
+            hasClinic -> 45
+            hasSolar -> 30
+            else -> 20
+        }
+        val restedCnt = (if (hasSolar) 3 else 2) + (if (hasClinic) 1 else 0)
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
             health = (state.health + hpGain).coerceAtMost(GameState.MAX_HEALTH),
@@ -774,6 +783,9 @@ object GameEngine {
         if (facility == FacilityId.HYDRO_DAM) {
             return completeHydroDam(state)
         }
+        if (facility.isEndgameProject) {
+            return completeEndgameProject(state, facility)
+        }
         if (state.location != LocationId.GARAGE) {
             return fail(state, "Build garage facilities while at Mercer Garage. No time passed.")
         }
@@ -803,12 +815,13 @@ object GameEngine {
             }
         }
 
-        // Check cash
-        val cashCost = if (facility == FacilityId.FIELD_CART) {
+        // Check cash (Mechanics Rank 5 grants -15% build cash discount!)
+        val baseCashCost = if (facility == FacilityId.FIELD_CART) {
             GameRules.fieldCartCashCost(state, useJuneService)
         } else {
             facility.cashCost
         }
+        val cashCost = GameRules.effectiveBuildCashCost(state, baseCashCost)
         if (state.cash < cashCost) {
             return fail(
                 state,
@@ -895,8 +908,9 @@ object GameEngine {
         }
         val spec = GameRules.nextUpgradeSpec(state, facility)
             ?: return fail(state, L10n.t("${facility.displayName} is already at MAX Lv.${facility.maxLevel}.", "${L10n.facilityName(facility)} sudah mencapai MAX Lv.${facility.maxLevel}."))
-        if (state.cash < spec.cashCost) {
-            return fail(state, L10n.t("Needs $${spec.cashCost} (you have $${state.cash}).", "Butuh $${spec.cashCost} (uangmu $${state.cash})."))
+        val cashCost = GameRules.effectiveBuildCashCost(state, spec.cashCost)
+        if (state.cash < cashCost) {
+            return fail(state, L10n.t("Needs $$cashCost (you have $${state.cash}).", "Butuh $$cashCost (uangmu $${state.cash})."))
         }
         for ((mat, req) in spec.materials) {
             val owned = GameRules.totalOwnedStock(state, mat)
@@ -924,17 +938,17 @@ object GameEngine {
         val duration = GameRules.upgradeDurationMinutes(state, spec.minutes)
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
-            cash = state.cash - spec.cashCost,
+            cash = state.cash - cashCost,
             stash = newStash,
             pack = newPack,
             facilityLevels = state.facilityLevels + (facility to spec.targetLevel)
         )
         next = advanceTime(next, duration)
-        val (afterXp, xpGained, leveledUp) = awardXpOnce(next, "upgrade_${facility.id}_lv${spec.targetLevel}", 25)
+        val (afterXp, xpGained, leveledUp) = awardXpOnce(next, "upgrade_${facility.id}_lv${spec.targetLevel}", 30)
         next = afterXp
         val msg = L10n.t(
-            "Upgraded ${facility.displayName} to Lv.${spec.targetLevel} ($duration min, $${spec.cashCost})! ${spec.summaryEn}",
-            "Upgrade ${L10n.facilityName(facility)} ke Lv.${spec.targetLevel} ($duration mnt, $${spec.cashCost})! ${spec.summaryId}"
+            "Upgraded ${facility.displayName} to Lv.${spec.targetLevel} ($duration min, $$cashCost)! ${spec.summaryEn}",
+            "Upgrade ${L10n.facilityName(facility)} ke Lv.${spec.targetLevel} ($duration mnt, $$cashCost)! ${spec.summaryId}"
         )
         next = next.copy(journalEntries = prependJournal(next, msg))
         return ActionOutcome(
@@ -1131,31 +1145,38 @@ object GameEngine {
             pack = newPack
         )
 
-        // Bonus geological/industrial side-drops (never block primary material!)
+        // Bonus geological/industrial side-drops strictly matching each Quarry node ("sesuai tempatnya")!
         val sideRoll = GameRules.deterministicRollPercent(
             state.worldSeed,
             state.day * 719L + next.lastActionId * 41L + material.rngOrdinal * 7L
         )
+        val towerBonus = if (GameRules.hasRadioTower(state)) 15 else 0
         var sideDrop: Pair<ItemId, Int>? = null
         when (material) {
             ItemId.SCRAP -> {
-                val sheetOdds = 12 + if (mg.grade == MinigameGrade.PERFECT) 10 else 0
+                val sheetOdds = 15 + (if (mg.grade == MinigameGrade.PERFECT) 10 else 0) + towerBonus
+                val bottleOdds = sheetOdds + 12
                 if (sideRoll < sheetOdds && GameRules.canFitInPack(next, ItemId.SHEET_METAL, 1)) {
                     sideDrop = ItemId.SHEET_METAL to 1
+                } else if (sideRoll < bottleOdds && GameRules.canFitInPack(next, ItemId.EMPTY_GLASS_BOTTLE, 1)) {
+                    sideDrop = ItemId.EMPTY_GLASS_BOTTLE to 1
                 }
             }
             ItemId.STONE -> {
-                val sheetOdds = 8 + if (mg.grade == MinigameGrade.PERFECT) 7 else 0
-                val sandOdds = sheetOdds + 35 + if (mg.grade == MinigameGrade.PERFECT) 15 else 0
-                if (sideRoll < sheetOdds && GameRules.canFitInPack(next, ItemId.SHEET_METAL, 1)) {
-                    sideDrop = ItemId.SHEET_METAL to 1
+                val oreOdds = 18 + if (mg.grade == MinigameGrade.PERFECT) 10 else 0
+                val sandOdds = oreOdds + 15
+                if (sideRoll < oreOdds && GameRules.canFitInPack(next, ItemId.IRON_ORE, 1)) {
+                    sideDrop = ItemId.IRON_ORE to 1
                 } else if (sideRoll < sandOdds && GameRules.canFitInPack(next, ItemId.RIVER_SAND, 1)) {
                     sideDrop = ItemId.RIVER_SAND to 1
                 }
             }
             ItemId.IRON_ORE -> {
-                val sandOdds = 18 + if (mg.grade == MinigameGrade.PERFECT) 12 else 0
-                if (sideRoll < sandOdds && GameRules.canFitInPack(next, ItemId.RIVER_SAND, 1)) {
+                val stoneOdds = 20 + if (mg.grade == MinigameGrade.PERFECT) 10 else 0
+                val sandOdds = stoneOdds + 12
+                if (sideRoll < stoneOdds && GameRules.canFitInPack(next, ItemId.STONE, 1)) {
+                    sideDrop = ItemId.STONE to 1
+                } else if (sideRoll < sandOdds && GameRules.canFitInPack(next, ItemId.RIVER_SAND, 1)) {
                     sideDrop = ItemId.RIVER_SAND to 1
                 }
             }
@@ -1725,8 +1746,9 @@ object GameEngine {
         }
         val newPack = state.pack.toMutableMap()
         removeFromMap(newPack, item, qty)
-        val total = price * qty
-        val channel = if (GameRules.isMarketStaffed(state)) L10n.t("sold at counter", "kasir buka") else L10n.t("dropped in buyback box", "kotak drop 24 jam")
+        val staffed = GameRules.isMarketStaffed(state)
+        val total = GameRules.effectiveMarketSellTotal(state, item, qty)
+        val channel = if (staffed) L10n.t("sold at counter", "kasir buka 100%") else L10n.t("drop box 85%", "kotak drop 85%")
         val next = state.copy(
             lastActionId = state.lastActionId + 1,
             pack = newPack,
@@ -1750,8 +1772,10 @@ object GameEngine {
         if (!GameRules.isMarketStaffed(state)) {
             return fail(state, "${GameRules.marketChalkboardText(state)} ${L10n.t("Purchases wait for a staffed shift. No time passed.", "Pembelian menunggu kasir buka.")}")
         }
-        val price = item.buyPrice
-            ?: return fail(state, L10n.t("${item.displayName} is not sold here. No time passed.", "${L10n.itemName(item)} tidak dijual di sini."))
+        if (item.buyPrice == null) {
+            return fail(state, L10n.t("${item.displayName} is not sold here. No time passed.", "${L10n.itemName(item)} tidak dijual di sini."))
+        }
+        val price = GameRules.effectiveMarketBuyPrice(state, item)
         val total = price * qty
         if (state.cash < total) {
             return fail(state, L10n.t("Needs $$total (you have $${state.cash}). Sell goods first. No time passed.", "Butuh $$total (uangmu $${state.cash}). Jual barang dulu."))
@@ -1820,7 +1844,7 @@ object GameEngine {
             return fail(state, "${GameRules.marketChalkboardText(state)} ${L10n.t("First Aid Kits wait for a staffed shift.", "Pembelian Kotak P3K menunggu kasir buka.")}")
         }
         val freeAvailable = "mae.free_aid_available" in state.flags
-        val cost = if (freeAvailable) 0 else (ItemId.FIRST_AID_KIT.buyPrice ?: 14)
+        val cost = if (freeAvailable) 0 else GameRules.effectiveMarketBuyPrice(state, ItemId.FIRST_AID_KIT)
         if (state.cash < cost) {
             return fail(
                 state,
@@ -1870,10 +1894,10 @@ object GameEngine {
             return fail(state, "The County Footbridge is already open. No time passed.")
         }
 
-        val remL = (12 - state.footbridgeLumber).coerceAtLeast(0)
-        val remSt = (8 - state.footbridgeStone).coerceAtLeast(0)
-        val remSc = (6 - state.footbridgeScrap).coerceAtLeast(0)
-        val remCash = (35 - state.footbridgeCash).coerceAtLeast(0)
+        val remL = (16 - state.footbridgeLumber).coerceAtLeast(0)
+        val remSt = (10 - state.footbridgeStone).coerceAtLeast(0)
+        val remSc = (8 - state.footbridgeScrap).coerceAtLeast(0)
+        val remCash = (45 - state.footbridgeCash).coerceAtLeast(0)
 
         val addL = minOf(remL, state.pack[ItemId.LUMBER] ?: 0)
         val addSt = minOf(remSt, state.pack[ItemId.STONE] ?: 0)
@@ -1984,13 +2008,13 @@ object GameEngine {
         }
         val uniqueRemaining = !state.supplyOrder.claimedGarageSign || !state.supplyOrder.claimedResidentStory
         if (choice == SupplyRewardChoice.CASH_PAYOUT && uniqueRemaining) {
-            return fail(state, "Claim the unique Garage Sign and Resident Story rewards before choosing the $10 payout. No time passed.")
+            return fail(state, "Claim the unique Garage Sign and Resident Story rewards before choosing the $18 payout. No time passed.")
         }
         if (choice == SupplyRewardChoice.GARAGE_SIGN && state.supplyOrder.claimedGarageSign) {
-            return fail(state, "You already claimed the Garage Sign. Choose Resident Story or $10 payout. No time passed.")
+            return fail(state, "You already claimed the Garage Sign. Choose Resident Story or $18 payout. No time passed.")
         }
         if (choice == SupplyRewardChoice.RESIDENT_STORY && state.supplyOrder.claimedResidentStory) {
-            return fail(state, "You already claimed the Resident Story. Choose Garage Sign or $10 payout. No time passed.")
+            return fail(state, "You already claimed the Resident Story. Choose Garage Sign or $18 payout. No time passed.")
         }
 
         val newPack = state.pack.toMutableMap()
@@ -2011,8 +2035,8 @@ object GameEngine {
                 "Story unlocked — June, Eli, and Mae recount the night the reservoir trestle washed out six years ago."
             }
             SupplyRewardChoice.CASH_PAYOUT -> {
-                newCash += 10
-                "Received $10 supply order payout."
+                newCash += 18
+                "Received $18 supply order payout."
             }
         }
 
@@ -2050,7 +2074,7 @@ object GameEngine {
             id = "eli_market_run_day_${state.day}",
             npcId = NpcId.ELI,
             title = "Market Run",
-            terms = "Deliver 3 Lumber to Bell's Market by 4:00 PM for $8.",
+            terms = "Deliver 3 Lumber to Bell's Market by 4:00 PM for $12.",
             deadlineDay = state.day,
             deadlineMinute = EventId.MARKET_RUN.closeMinute,
             destination = LocationId.MARKET
@@ -2059,13 +2083,13 @@ object GameEngine {
             lastActionId = state.lastActionId + 1,
             marketRunAcceptedDay = state.day,
             activePromises = upsertPromise(state.activePromises, promise),
-            journalEntries = prependJournal(state, "Accepted Market Run: deliver 3 Lumber to Bell's Market by 4:00 PM for $8.")
+            journalEntries = prependJournal(state, "Accepted Market Run: deliver 3 Lumber to Bell's Market by 4:00 PM for $12.")
         )
         val hint = if (HintId.FIRST_PROMISE !in next.dismissedHints) HintId.FIRST_PROMISE else null
         return ActionOutcome(
             state = next,
             success = true,
-            message = "Accepted Market Run. Deliver 3 Lumber here before 4:00 PM for $8.",
+            message = "Accepted Market Run. Deliver 3 Lumber here before 4:00 PM for $12.",
             sfxCue = SfxCue.UI_CONFIRM,
             hint = hint
         )
@@ -2088,7 +2112,7 @@ object GameEngine {
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
             pack = newPack,
-            cash = state.cash + 8,
+            cash = state.cash + 12,
             marketRunAcceptedDay = null,
             completedEventKeys = state.completedEventKeys + "${EventId.MARKET_RUN.id}_${state.day}"
         )
@@ -2106,7 +2130,7 @@ object GameEngine {
             next to ""
         }
         next = afterBp
-        val msg = "Delivered 3 Lumber for Market Run! Paid $8.$bpNote"
+        val msg = "Delivered 3 Lumber for Market Run! Paid $12.$bpNote"
         next = next.copy(journalEntries = prependJournal(next, msg))
         return ActionOutcome(
             state = next,
@@ -2507,10 +2531,10 @@ object GameEngine {
                 )
             }
 
-            "silas.buy.copper" -> buyFromSilas(state, ItemId.COPPER_WIRE, 6)
-            "silas.buy.battery" -> buyFromSilas(state, ItemId.BATTERY_CELL, 8)
-            "silas.buy.fuse" -> buyFromSilas(state, ItemId.TURBINE_FUSE, 18)
-            "silas.buy.bp_raincoat" -> buyFromSilas(state, ItemId.BP_RAINCOAT, 18)
+            "silas.buy.copper" -> buyFromSilas(state, ItemId.COPPER_WIRE, 9)
+            "silas.buy.battery" -> buyFromSilas(state, ItemId.BATTERY_CELL, 12)
+            "silas.buy.fuse" -> buyFromSilas(state, ItemId.TURBINE_FUSE, 25)
+            "silas.buy.bp_raincoat" -> buyFromSilas(state, ItemId.BP_RAINCOAT, 20)
 
             else -> ActionOutcome(state = state, success = true, message = "", sfxCue = SfxCue.UI_CONFIRM)
         }
@@ -2691,11 +2715,13 @@ object GameEngine {
             }
             if (rem > 0) removeFromMap(newPack, ing, rem)
         }
-        val bonusOdds = when (smelterLv) {
-            2 -> 25
-            3 -> 40
+        val mechRank = state.skills[SkillId.MECHANICS] ?: 1
+        val baseBonusOdds = when (smelterLv) {
+            2 -> 15
+            3 -> 25
             else -> 0
         }
+        val bonusOdds = baseBonusOdds + if (mechRank >= 4) 10 else 0
         val bonusQty = if (bonusOdds > 0) {
             val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 617L + state.lastActionId * 43L + recipe.rngOrdinal)
             if (roll < bonusOdds) 1 else 0
@@ -2718,7 +2744,14 @@ object GameEngine {
         } else {
             return fail(state, L10n.t("Both Pack and Stash are full. Make room first.", "Tas dan Gudang penuh. Kosongkan ruang dulu."))
         }
-        val mins = if (smelterLv >= 2) ((recipe.minutes * 7) / 10).coerceAtLeast(6) else recipe.minutes
+        var mins = when (smelterLv) {
+            2 -> ((recipe.minutes * 8) / 10).coerceAtLeast(6)
+            3 -> ((recipe.minutes * 7) / 10).coerceAtLeast(6)
+            else -> recipe.minutes
+        }
+        if (GameRules.isDamPowered(state)) {
+            mins = ((mins * 75) / 100).coerceAtLeast(5)
+        }
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
             pack = newPack,
@@ -2796,16 +2829,11 @@ object GameEngine {
         } else {
             return fail(state, L10n.t("Both Pack and Stash are full. Free space first.", "Tas dan Gudang penuh. Kosongkan ruang dulu."))
         }
-        // First Aid Kit recipe uses a Clean Water Bottle -> return Empty Glass Bottle if space allows!
-        if (recipe == WorkbenchGearRecipe.FIRST_AID_KIT) {
-            val afterOut = state.copy(pack = newPack, stash = newStash)
-            if (GameRules.canFitInPack(afterOut, ItemId.EMPTY_GLASS_BOTTLE, 1)) {
-                addToMap(newPack, ItemId.EMPTY_GLASS_BOTTLE, 1)
-            } else if (GameRules.stashLimit(afterOut) - GameRules.stashOrdinaryCount(afterOut) >= 1) {
-                addToMap(newStash, ItemId.EMPTY_GLASS_BOTTLE, 1)
-            }
+        val mechRank = state.skills[SkillId.MECHANICS] ?: 1
+        var mins = if (benchLv >= 3) ((recipe.minutes * 7) / 10).coerceAtLeast(10) else recipe.minutes
+        if (mechRank >= 4) {
+            mins = ((mins * 8) / 10).coerceAtLeast(8)
         }
-        val mins = if (benchLv >= 3) ((recipe.minutes * 7) / 10).coerceAtLeast(10) else recipe.minutes
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
             cash = state.cash - recipe.cashCost,
@@ -3074,13 +3102,16 @@ object GameEngine {
             }
         }
         // Rare Golden Chanterelle drop — ONLY grows in damp Pine Ridge Woods forage!
-        // Clear: 10% (15% PERFECT) · Rain/Fog/Storm: 35% (55% PERFECT) · Always 1x (precious rare find!)
+        // Clear: 10% (15% PERFECT) · Rain/Fog/Storm: 35% (55% PERFECT) + Insight 4 (+10%) + Radio Tower (+15%)
         val wetForest = state.weather == WeatherType.RAIN || state.weather == WeatherType.FOG || GameRules.isStormSurgeActive(state)
-        val chantOdds = if (wetForest) {
+        val baseChant = if (wetForest) {
             if (mg.grade == MinigameGrade.PERFECT) 55 else 35
         } else {
             if (mg.grade == MinigameGrade.PERFECT) 15 else 10
         }
+        val chantOdds = (baseChant +
+            (if ((state.skills[SkillId.INSIGHT] ?: 1) >= 4) 10 else 0) +
+            (if (GameRules.hasRadioTower(state)) 15 else 0)).coerceAtMost(95)
         val chantRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 641L + countToday * 37L + 17L)
         if (chantRoll < chantOdds) {
             found[ItemId.CHANTERELLE] = 1
@@ -3114,11 +3145,10 @@ object GameEngine {
         if (GameRules.isStormSurgeActive(state)) {
             next = next.copy(completedEventKeys = next.completedEventKeys + "${EventId.STORM_SURGE.id}_${state.day}")
         }
+        // Pine Ridge Woods forage exclusively drops forest-themed BP_SNARE_TRAP (Fishing Rod BP belongs at Rail Yard / Silas / Market!)
         val (afterBp, bpNote) = if (GameRules.needsBlueprintDrop(next, ItemId.BP_SNARE_TRAP)) {
             val baseChance = (if (GameRules.isStormSurgeActive(state)) 25 else 12) + mg.bonusBpChancePct
             tryRollBlueprintDrop(next, ItemId.BP_SNARE_TRAP, baseChance.coerceAtMost(95), next.day * 673L + countToday * 41L + 9L)
-        } else if (GameRules.needsBlueprintDrop(next, ItemId.BP_FISHING_ROD)) {
-            tryRollBlueprintDrop(next, ItemId.BP_FISHING_ROD, (15 + mg.bonusBpChancePct).coerceAtMost(95), next.day * 677L + countToday * 43L + 11L)
         } else {
             next to ""
         }
@@ -3184,7 +3214,10 @@ object GameEngine {
         if (!state.snareReady) {
             return fail(state, L10n.t("No snare catch ready yet. Wait until the next dawn.", "Belum ada tangkapan jerat. Tunggu sampai fajar besok."))
         }
-        val loot = linkedMapOf(ItemId.RATION to 1, ItemId.BERRIES to 2)
+        // Authentic Pine Ridge Woods wildlife snare catch (70% Deer -> Venison+Leather, 30% Young Boar -> Boar+Leather; NEVER Canned Ration!)
+        val snareRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 743L + state.snareSetDay * 29L + 7L)
+        val meatCatch = if (snareRoll < 70) ItemId.RAW_VENISON else ItemId.RAW_BOAR_MEAT
+        val loot = linkedMapOf(meatCatch to 1, ItemId.RAW_LEATHER to 1)
         val newPack = state.pack.toMutableMap()
         val newStash = state.stash.toMutableMap()
         val added = linkedMapOf<ItemId, Int>()
@@ -3346,8 +3379,8 @@ object GameEngine {
             return fail(state, GameRules.missingGearReason(state, ItemId.FISHING_ROD))
         }
         val countToday = if (state.fishedDay == state.day) state.fishCountToday else 0
-        if (countToday >= 4) {
-            return fail(state, L10n.t("The water has gone quiet (4 casts today). Fish again tomorrow.", "Air sudah tenang (4× mancing hari ini). Coba lagi besok."))
+        if (countToday >= 6) {
+            return fail(state, L10n.t("The water has gone quiet (6 casts today). Fish again tomorrow.", "Air sudah tenang (6× mancing hari ini). Coba lagi besok."))
         }
         val cost = GameRules.fishStaminaCost(state)
         if (state.stamina < cost) {
@@ -3388,18 +3421,19 @@ object GameEngine {
         found[caughtFish] = 1
 
         // Modest riverbed dredge side-chance (at most 1 extra salvage item, never floods pack!)
+        val towerBonus = if (GameRules.hasRadioTower(equippedState)) 15 else 0
         if (equippedState.location == LocationId.DAM) {
-            val damSheetOdds = if (isPerfect) 12 else 6
+            val damSheetOdds = (if (isPerfect) 12 else 6) + towerBonus
             val copperOdds = if (GameRules.isDamSurgeActive(equippedState) || isPerfect) 18 else 12
-            val sandOdds = 12
+            val sandOdds = 10
             when {
                 dredgeRoll < damSheetOdds -> found[ItemId.SHEET_METAL] = 1
                 dredgeRoll < damSheetOdds + copperOdds -> found[ItemId.COPPER_WIRE] = 1
                 dredgeRoll < damSheetOdds + copperOdds + sandOdds -> found[ItemId.RIVER_SAND] = 1
             }
         } else {
-            val sandOdds = if (GameRules.isLowWaterOpen(equippedState)) 28 else 18
-            val scrapOdds = if (GameRules.isLowWaterOpen(equippedState) || isPerfect) 15 else 10
+            val sandOdds = if (GameRules.isLowWaterOpen(equippedState)) 35 else 25
+            val scrapOdds = if (GameRules.isLowWaterOpen(equippedState) || isPerfect) 14 else 10
             when {
                 dredgeRoll < sandOdds -> found[ItemId.RIVER_SAND] = 1
                 dredgeRoll < sandOdds + scrapOdds -> found[ItemId.SCRAP] = 1
@@ -3485,9 +3519,12 @@ object GameEngine {
                 found[ItemId.SCRAP] = 2 + lanternBonus
             }
         }
-        // Rare Sheet Metal salvage inside Old Hydro Dam turbine bays (18% base + 10% Lantern + 12% PERFECT)
+        // Rare Sheet Metal salvage inside Old Hydro Dam turbine bays (18% base + 10% Lantern + 12% PERFECT + 15% Radio Tower)
         val damSheetRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 967L + countToday * 47L + 3L)
-        val damSheetOdds = 18 + (if (GameRules.hasTool(state, ItemId.LANTERN)) 10 else 0) + (if (mg.grade == MinigameGrade.PERFECT) 12 else 0)
+        val damSheetOdds = (18 +
+            (if (GameRules.hasTool(state, ItemId.LANTERN)) 10 else 0) +
+            (if (mg.grade == MinigameGrade.PERFECT) 12 else 0) +
+            (if (GameRules.hasRadioTower(state)) 15 else 0)).coerceAtMost(95)
         if (damSheetRoll < damSheetOdds) {
             found[ItemId.SHEET_METAL] = 1
         }
@@ -3559,14 +3596,16 @@ object GameEngine {
             return fail(state, L10n.t("Old Hydro Dam is already powered!", "Listrik Bendungan Tua sudah menyala!"))
         }
         val remFuse = (1 - state.damFuse).coerceAtLeast(0)
-        val remCopper = (6 - state.damCopper).coerceAtLeast(0)
-        val remBattery = (4 - state.damBattery).coerceAtLeast(0)
-        val remScrap = (8 - state.damScrap).coerceAtLeast(0)
-        val remCash = (40 - state.damCash).coerceAtLeast(0)
+        val remCopper = (10 - state.damCopper).coerceAtLeast(0)
+        val remBattery = (6 - state.damBattery).coerceAtLeast(0)
+        val remIron = (6 - state.damIronBar).coerceAtLeast(0)
+        val remScrap = (12 - state.damScrap).coerceAtLeast(0)
+        val remCash = (85 - state.damCash).coerceAtLeast(0)
 
         val addFuse = minOf(remFuse, state.pack[ItemId.TURBINE_FUSE] ?: 0)
         val addCopper = minOf(remCopper, state.pack[ItemId.COPPER_WIRE] ?: 0)
         val addBattery = minOf(remBattery, state.pack[ItemId.BATTERY_CELL] ?: 0)
+        val addIron = minOf(remIron, state.pack[ItemId.IRON_BAR] ?: 0)
         val addScrap = minOf(remScrap, state.pack[ItemId.SCRAP] ?: 0)
         val remScrapAfter = (remScrap - addScrap).coerceAtLeast(0)
         val availSheet = state.pack[ItemId.SHEET_METAL] ?: 0
@@ -3574,12 +3613,12 @@ object GameEngine {
         val sheetScrapCredit = minOf(remScrapAfter, addSheet * 2)
         val addCash = minOf(remCash, state.cash)
 
-        if (addFuse == 0 && addCopper == 0 && addBattery == 0 && addScrap == 0 && addSheet == 0 && addCash == 0) {
+        if (addFuse == 0 && addCopper == 0 && addBattery == 0 && addIron == 0 && addScrap == 0 && addSheet == 0 && addCash == 0) {
             return fail(
                 state,
                 L10n.t(
-                    "Bring needed parts in pack/wallet (remaining: $remFuse Fuse, $remCopper Copper, $remBattery Battery, $remScrap Scrap/Sheet, $$remCash).",
-                    "Bawa material yang dibutuhkan (sisa: $remFuse Sekring, $remCopper Kabel, $remBattery Baterai, $remScrap Besi/Pelat, $$remCash)."
+                    "Bring needed parts in pack/wallet (remaining: $remFuse Fuse, $remCopper Copper, $remBattery Battery, $remIron Iron Bar, $remScrap Scrap/Sheet, $$remCash).",
+                    "Bawa material yang dibutuhkan (sisa: $remFuse Sekring, $remCopper Kabel, $remBattery Baterai, $remIron Besi Bar, $remScrap Besi/Pelat, $$remCash)."
                 )
             )
         }
@@ -3587,6 +3626,7 @@ object GameEngine {
         if (addFuse > 0) removeFromMap(newPack, ItemId.TURBINE_FUSE, addFuse)
         if (addCopper > 0) removeFromMap(newPack, ItemId.COPPER_WIRE, addCopper)
         if (addBattery > 0) removeFromMap(newPack, ItemId.BATTERY_CELL, addBattery)
+        if (addIron > 0) removeFromMap(newPack, ItemId.IRON_BAR, addIron)
         if (addScrap > 0) removeFromMap(newPack, ItemId.SCRAP, addScrap)
         if (addSheet > 0) removeFromMap(newPack, ItemId.SHEET_METAL, addSheet)
 
@@ -3597,6 +3637,7 @@ object GameEngine {
             damFuse = state.damFuse + addFuse,
             damCopper = state.damCopper + addCopper,
             damBattery = state.damBattery + addBattery,
+            damIronBar = state.damIronBar + addIron,
             damScrap = state.damScrap + addScrap + sheetScrapCredit,
             damCash = state.damCash + addCash
         )
@@ -3604,6 +3645,7 @@ object GameEngine {
             if (addFuse > 0) add("$addFuse ${L10n.itemName(ItemId.TURBINE_FUSE)}")
             if (addCopper > 0) add("$addCopper ${L10n.itemName(ItemId.COPPER_WIRE)}")
             if (addBattery > 0) add("$addBattery ${L10n.itemName(ItemId.BATTERY_CELL)}")
+            if (addIron > 0) add("$addIron ${L10n.itemName(ItemId.IRON_BAR)}")
             if (addScrap > 0) add("$addScrap ${L10n.itemName(ItemId.SCRAP)}")
             if (addSheet > 0) add("$addSheet ${L10n.itemName(ItemId.SHEET_METAL)} (+$sheetScrapCredit)")
             if (addCash > 0) add("$$addCash")
@@ -3628,8 +3670,8 @@ object GameEngine {
             return fail(
                 state,
                 L10n.t(
-                    "Still needs ${rem["fuse"]} Fuse, ${rem["copper"]} Copper, ${rem["battery"]} Battery, ${rem["scrap"]} Scrap, $${rem["cash"]}.",
-                    "Masih butuh ${rem["fuse"]} Sekring, ${rem["copper"]} Kabel, ${rem["battery"]} Baterai, ${rem["scrap"]} Besi, $${rem["cash"]}."
+                    "Still needs ${rem["fuse"]} Fuse, ${rem["copper"]} Copper, ${rem["battery"]} Battery, ${rem["iron"]} Iron Bar, ${rem["scrap"]} Scrap, $${rem["cash"]}.",
+                    "Masih butuh ${rem["fuse"]} Sekring, ${rem["copper"]} Kabel, ${rem["battery"]} Baterai, ${rem["iron"]} Besi Bar, ${rem["scrap"]} Besi, $${rem["cash"]}."
                 )
             )
         }
@@ -3639,11 +3681,11 @@ object GameEngine {
             flags = state.flags + "hydro_dam_powered" + "chapter2_complete"
         )
         next = advanceTime(next, FacilityId.HYDRO_DAM.baseMinutes)
-        val (afterXp, xp, lvl) = awardXpOnce(next, "build_hydro_dam", 50)
+        val (afterXp, xp, lvl) = awardXpOnce(next, "build_hydro_dam", 60)
         next = afterXp
         val msg = L10n.t(
-            "Hydro Power Restored! Old Dam lights blaze across Lowwater County — Garage builds are permanently 5 min faster!",
-            "Listrik Bendungan Menyala! Lampu lembah hidup kembali & semua bangun garasi permanen lebih cepat 5 menit!"
+            "Hydro Power Restored! Smelter runs 25% faster, builds save 5m, and 3 County Restoration Endgame Projects are now open!",
+            "Listrik Bendungan Menyala! Smelter lebih cepat 25%, bangun garasi hemat 5m, & 3 Proyek Restorasi Endgame kini terbuka!"
         )
         next = next.copy(journalEntries = prependJournal(next, msg))
         return ActionOutcome(
@@ -3652,6 +3694,82 @@ object GameEngine {
             message = msg,
             sfxCue = SfxCue.BUILD_COMPLETE,
             subtitleCue = "Construction complete.",
+            xpGained = xp,
+            leveledUp = lvl
+        )
+    }
+
+    fun completeEndgameProject(state: GameState, project: FacilityId): ActionOutcome {
+        if (!project.isEndgameProject) {
+            return fail(state, L10n.t("${project.displayName} is not a post-Dam restoration project.", "${L10n.facilityName(project)} bukan proyek restorasi akhir."))
+        }
+        if (!GameRules.isDamPowered(state)) {
+            return fail(state, L10n.t("Restore Old Hydro Dam Power first to unlock County Restoration Projects.", "Nyalakan Listrik Bendungan Tua dulu untuk membuka Proyek Restorasi Lembah."))
+        }
+        if (project in state.facilities) {
+            return fail(state, L10n.t("${project.displayName} is already restored!", "${L10n.facilityName(project)} sudah selesai direstorasi!"))
+        }
+        val cashCost = GameRules.effectiveBuildCashCost(state, project.cashCost)
+        if (state.cash < cashCost) {
+            return fail(state, L10n.t("Needs $$cashCost (you have $${state.cash}).", "Butuh $$cashCost (uangmu $${state.cash})."))
+        }
+        for ((mat, req) in project.materials) {
+            val owned = GameRules.totalOwnedStock(state, mat)
+            if (owned < req) {
+                return fail(
+                    state,
+                    L10n.t(
+                        "Needs $req ${mat.displayName} across Stash & Pack (have $owned).",
+                        "Butuh $req ${L10n.itemName(mat)} di Gudang/Tas (punya $owned)."
+                    )
+                )
+            }
+        }
+        val newStash = state.stash.toMutableMap()
+        val newPack = state.pack.toMutableMap()
+        val newQuestStash = state.questStash.toMutableSet()
+        for ((mat, req) in project.materials) {
+            var rem = req
+            if (mat == ItemId.PUMP_BEARING && ItemId.PUMP_BEARING in newQuestStash) {
+                newQuestStash.remove(ItemId.PUMP_BEARING)
+                rem -= 1
+            }
+            if (rem > 0) {
+                val fromStash = minOf(newStash[mat] ?: 0, rem)
+                if (fromStash > 0) {
+                    removeFromMap(newStash, mat, fromStash)
+                    rem -= fromStash
+                }
+            }
+            if (rem > 0) removeFromMap(newPack, mat, rem)
+        }
+        val duration = GameRules.upgradeDurationMinutes(state, project.baseMinutes)
+        val updatedFacilities = state.facilities + project
+        val allEndgameDone = FacilityId.entries.filter { it.isEndgameProject }.all { it in updatedFacilities }
+        var next = state.copy(
+            lastActionId = state.lastActionId + 1,
+            cash = state.cash - cashCost,
+            stash = newStash,
+            pack = newPack,
+            questStash = newQuestStash,
+            facilities = updatedFacilities,
+            facilityLevels = state.facilityLevels + (project to 1),
+            flags = if (allEndgameDone) state.flags + "valley_restoration_complete" else state.flags
+        )
+        next = advanceTime(next, duration)
+        val (afterXp, xp, lvl) = awardXpOnce(next, "endgame_${project.id}", 75)
+        next = afterXp
+        val msg = L10n.t(
+            "Restored ${project.displayName} ($duration min, $$cashCost)! ${project.effectSummary}",
+            "Merestorasi ${L10n.facilityName(project)} ($duration mnt, $$cashCost)! ${L10n.facilityEffect(project)}"
+        )
+        next = next.copy(journalEntries = prependJournal(next, msg))
+        return ActionOutcome(
+            state = next,
+            success = true,
+            message = msg,
+            sfxCue = SfxCue.BUILD_COMPLETE,
+            subtitleCue = L10n.t("County Project Complete!", "Proyek Lembah Selesai!"),
             xpGained = xp,
             leveledUp = lvl
         )
@@ -3675,16 +3793,17 @@ object GameEngine {
                 )
             )
         }
+        val rewardCash = GameRules.effectiveDailyJobReward(state, job)
         val newPack = state.pack.toMutableMap()
         removeFromMap(newPack, job.item, job.qty)
         var next = state.copy(
             lastActionId = state.lastActionId + 1,
             pack = newPack,
-            cash = state.cash + job.cashReward,
+            cash = state.cash + rewardCash,
             dailyJobCompletedDay = state.day,
             dailyJobsCompletedCount = state.dailyJobsCompletedCount + 1
         )
-        val (afterXp, xp, lvl) = awardXpOnce(next, "daily_job_day_${state.day}", 15)
+        val (afterXp, xp, lvl) = awardXpOnce(next, "daily_job_day_${state.day}", 20)
         next = afterXp
         val (afterBp, bpNote) = if (next.dailyJobsCompletedCount >= 2 && GameRules.needsBlueprintDrop(next, ItemId.BP_FISHING_ROD)) {
             grantBlueprintItem(next, ItemId.BP_FISHING_ROD)
@@ -3693,8 +3812,8 @@ object GameEngine {
         }
         next = afterBp
         val msg = L10n.t(
-            "Completed Daily Job (${job.qty}× ${job.item.displayName})! Paid $${job.cashReward}.$bpNote",
-            "Kontrak Harian selesai (${job.qty}× ${L10n.itemName(job.item)})! Dapat $${job.cashReward}.$bpNote"
+            "Completed Daily Job (${job.qty}× ${job.item.displayName})! Paid $$rewardCash.$bpNote",
+            "Kontrak Harian selesai (${job.qty}× ${L10n.itemName(job.item)})! Dapat $$rewardCash.$bpNote"
         )
         next = next.copy(journalEntries = prependJournal(next, msg))
         return ActionOutcome(
@@ -4165,9 +4284,9 @@ object GameEngine {
         val rolledItems = baseItems.toMutableMap()
         val rolledCash = baseCash + mg.bonusCash.coerceAtLeast(0)
 
-        // Bonus Sheet Metal (12% / 22% PERFECT) or Low-Water River Sand (20%) inside Rail Yard crates
+        // Bonus Sheet Metal (8% / 18% PERFECT + 15% Radio Tower) or Low-Water River Sand (20%) inside Rail Yard crates
         val crateBonusRoll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 1049L + spotIndex * 73L + 5L)
-        val crateSheetOdds = 12 + if (mg.grade == MinigameGrade.PERFECT) 10 else 0
+        val crateSheetOdds = 8 + (if (mg.grade == MinigameGrade.PERFECT) 10 else 0) + (if (GameRules.hasRadioTower(state)) 15 else 0)
         if (crateBonusRoll < crateSheetOdds) {
             rolledItems[ItemId.SHEET_METAL] = (rolledItems[ItemId.SHEET_METAL] ?: 0) + 1
         } else if (GameRules.isLowWaterOpen(state) && crateBonusRoll < crateSheetOdds + 20) {
@@ -4244,9 +4363,24 @@ object GameEngine {
         val newDay = startDay + daysAdded
         val newMin = totalMin % GameClock.MINUTES_PER_DAY
 
-        val hungerLoss = if (drainHunger) (deltaMinutes / 20).coerceAtMost(25) else 0
-        val rawWaterLoss = if (drainHunger) ((deltaMinutes + 7) / 15).coerceAtMost(25) else 0
-        val waterLoss = if (state.weather == WeatherType.RAIN) (rawWaterLoss * 65) / 100 else rawWaterLoss
+        // Exact accumulated-remainder metabolism (fixes short-action integer truncation exploit!)
+        // 1% Hunger per 18 active minutes; 1% Water per 14 active minutes (20 min during Rain).
+        var hungerLoss = 0
+        var newHungerRem = state.hungerRemainderMin
+        var waterLoss = 0
+        var newWaterRem = state.waterRemainderMin
+        if (drainHunger) {
+            val totalH = state.hungerRemainderMin + deltaMinutes
+            val rawH = totalH / 18
+            hungerLoss = rawH.coerceAtMost(25)
+            newHungerRem = if (rawH >= 25) 0 else totalH % 18
+
+            val waterDivisor = if (state.weather == WeatherType.RAIN) 20 else 14
+            val totalW = state.waterRemainderMin + deltaMinutes
+            val rawW = totalW / waterDivisor
+            waterLoss = rawW.coerceAtMost(25)
+            newWaterRem = if (rawW >= 25) 0 else totalW % waterDivisor
+        }
         val newWater = (state.water - waterLoss).coerceAtLeast(0)
         val dehydrateDmg = if (drainHunger && deltaMinutes >= 15 && newWater == 0 && state.health > 5) 2 else 0
         var cur = state.copy(
@@ -4254,6 +4388,8 @@ object GameEngine {
             minuteOfDay = newMin,
             hunger = (state.hunger - hungerLoss).coerceAtLeast(0),
             water = newWater,
+            hungerRemainderMin = newHungerRem,
+            waterRemainderMin = newWaterRem,
             health = (state.health - dehydrateDmg).coerceAtLeast(if (state.health > 0) 1 else 0)
         )
 
@@ -4404,7 +4540,7 @@ object GameEngine {
             return Triple(state, 0, false)
         }
         val newXp = state.xp + amount
-        val targetLevel = (1 + newXp / GameState.XP_PER_LEVEL).coerceAtMost(GameState.MAX_LEVEL)
+        val targetLevel = GameRules.levelForXp(newXp)
         val gainedLevels = (targetLevel - state.level).coerceAtLeast(0)
         val next = state.copy(
             xp = newXp,

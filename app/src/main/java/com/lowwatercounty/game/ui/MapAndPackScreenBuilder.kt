@@ -877,9 +877,11 @@ object MapAndPackScreenBuilder {
                     actions.add(ui.secondaryButton(L10n.t("Unload Stack (×$qty)", "Simpan Semua (×$qty)"), compact = true) { cb.onUnloadItem(item, qty) })
                 }
             } else if (state.location == LocationId.MARKET && item.sellPrice != null && !GameRules.isUnlearnedBlueprint(state, item)) {
-                actions.add(ui.primaryButton(L10n.t("Sell 1 (+$${item.sellPrice})", "Jual 1 (+$${item.sellPrice})"), compact = true) { cb.onSellFromPack(item, 1) })
+                val p1 = GameRules.effectiveMarketSellTotal(state, item, 1)
+                val pAll = GameRules.effectiveMarketSellTotal(state, item, qty)
+                actions.add(ui.primaryButton(L10n.t("Sell 1 (+$$p1)", "Jual 1 (+$$p1)"), compact = true) { cb.onSellFromPack(item, 1) })
                 if (qty > 1) {
-                    actions.add(ui.secondaryButton(L10n.t("Sell Stack (+$${item.sellPrice * qty})", "Jual ×$qty (+$${item.sellPrice * qty})"), compact = true) { cb.onSellFromPack(item, qty) })
+                    actions.add(ui.secondaryButton(L10n.t("Sell Stack (+$$pAll)", "Jual ×$qty (+$$pAll)"), compact = true) { cb.onSellFromPack(item, qty) })
                 }
             } else {
                 actions.add(ui.secondaryButton(L10n.t("Drop 1", "Buang 1"), compact = true) {

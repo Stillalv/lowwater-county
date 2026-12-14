@@ -278,7 +278,8 @@ enum class FacilityId(
     val baseMinutes: Int,
     val effectSummary: String,
     val propAsset: String,
-    val maxLevel: Int = 1
+    val maxLevel: Int = 1,
+    val isEndgameProject: Boolean = false
 ) {
     GARDEN_BED(
         id = "garden_bed",
@@ -315,7 +316,7 @@ enum class FacilityId(
         materials = mapOf(ItemId.LUMBER to 4, ItemId.STONE to 2),
         cashCost = 12,
         baseMinutes = 30,
-        effectSummary = "Expands Mercer Garage Stash capacity (Lv.1: 80 → Lv.2: 120 → Lv.3: 180).",
+        effectSummary = "Expands Mercer Garage Stash capacity (Lv.1: 80 → Lv.2: 130 → Lv.3: 200).",
         propAsset = "runtime/facilities/prop_stash_shelves_64x48.png",
         maxLevel = 3
     ),
@@ -325,7 +326,7 @@ enum class FacilityId(
         materials = mapOf(ItemId.SCRAP to 4, ItemId.LUMBER to 2),
         cashCost = 15,
         baseMinutes = 45,
-        effectSummary = "Adds 6 lb carry weight and 4 backpack slots permanently.",
+        effectSummary = "Adds 8 lb carry weight and 4 backpack slots permanently.",
         propAsset = "runtime/facilities/prop_field_cart_64x48.png"
     ),
     CAMP_STOVE(
@@ -369,8 +370,8 @@ enum class FacilityId(
     COUNTY_FOOTBRIDGE(
         id = "county_footbridge",
         displayName = "County Footbridge",
-        materials = mapOf(ItemId.LUMBER to 12, ItemId.STONE to 8, ItemId.SCRAP to 6),
-        cashCost = 35,
+        materials = mapOf(ItemId.LUMBER to 16, ItemId.STONE to 10, ItemId.SCRAP to 8),
+        cashCost = 45,
         baseMinutes = 120,
         effectSummary = "Opens the 15-minute Market to Rail Yard shortcut permanently.",
         propAsset = "runtime/facilities/prop_footbridge_64x48.png"
@@ -380,14 +381,61 @@ enum class FacilityId(
         displayName = "Hydro Dam Power",
         materials = mapOf(
             ItemId.TURBINE_FUSE to 1,
-            ItemId.COPPER_WIRE to 6,
-            ItemId.BATTERY_CELL to 4,
-            ItemId.SCRAP to 8
+            ItemId.COPPER_WIRE to 10,
+            ItemId.BATTERY_CELL to 6,
+            ItemId.IRON_BAR to 6,
+            ItemId.SCRAP to 12
         ),
-        cashCost = 40,
+        cashCost = 85,
         baseMinutes = 120,
-        effectSummary = "Restores valley electricity, lights Old Hydro Dam, and cuts Garage build times.",
+        effectSummary = "Restores valley electricity, cuts build & Smelter times (-25%), and unlocks 3 County Restoration Projects!",
         propAsset = "runtime/scenes/scene_old_dam_powered_320x240.png"
+    ),
+    VALLEY_CLINIC(
+        id = "valley_clinic",
+        displayName = "Valley Clinic Annex",
+        materials = mapOf(
+            ItemId.CLEAR_GLASS to 10,
+            ItemId.IRON_BAR to 6,
+            ItemId.BANDAGE to 6,
+            ItemId.LUMBER to 8
+        ),
+        cashCost = 140,
+        baseMinutes = 90,
+        effectSummary = "Post-Dam Project: -20% Market medical prices & sleeping restores +45 HP (+1 extra Rested charge).",
+        propAsset = "runtime/items/item_first_aid_kit_32.png",
+        isEndgameProject = true
+    ),
+    RADIO_TOWER(
+        id = "radio_tower",
+        displayName = "Pine Ridge Radio Tower",
+        materials = mapOf(
+            ItemId.IRON_BAR to 8,
+            ItemId.COPPER_WIRE to 8,
+            ItemId.BATTERY_CELL to 6,
+            ItemId.SHEET_METAL to 4
+        ),
+        cashCost = 180,
+        baseMinutes = 90,
+        effectSummary = "Post-Dam Project: Radio forecasts tomorrow's weather & boosts rare valley drops (+15% Perch/Chanterelle/Sheet Metal).",
+        propAsset = "runtime/ui/ic_radio_24.png",
+        isEndgameProject = true
+    ),
+    MERCER_PICKUP(
+        id = "mercer_pickup",
+        displayName = "Mercer Pickup Truck",
+        materials = mapOf(
+            ItemId.IRON_BAR to 14,
+            ItemId.SHEET_METAL to 8,
+            ItemId.RAW_LEATHER to 6,
+            ItemId.BATTERY_CELL to 4,
+            ItemId.PUMP_BEARING to 1
+        ),
+        cashCost = 260,
+        baseMinutes = 120,
+        effectSummary = "Post-Dam Finale: -40% travel time & -1⚡ travel stamina across all 6 valley locations permanently!",
+        propAsset = "runtime/items/item_iron_cargo_cart_32.png",
+        isEndgameProject = true
     );
 
     companion object {
@@ -850,6 +898,8 @@ data class GameState(
     val stamina: Int = MAX_STAMINA,
     val hunger: Int = MAX_HUNGER,
     val water: Int = MAX_WATER,
+    val hungerRemainderMin: Int = 0,
+    val waterRemainderMin: Int = 0,
     val weather: WeatherType = WeatherType.CLEAR,
     val cash: Int = 25,
     val xp: Int = 0,
@@ -887,6 +937,7 @@ data class GameState(
     val damFuse: Int = 0,
     val damCopper: Int = 0,
     val damBattery: Int = 0,
+    val damIronBar: Int = 0,
     val damScrap: Int = 0,
     val damCash: Int = 0,
     // Chapter 2: Woods snare, Rain Barrel, daily caps & Silas questline
@@ -953,9 +1004,10 @@ data class GameState(
         const val MAX_WATER = 100
         const val BASE_STASH_CAPACITY = 40
         const val SHELVES_BONUS_CAPACITY = 40
-        const val MAX_LEVEL = 6
+        const val MAX_LEVEL = 12
         const val XP_PER_LEVEL = 100
-        const val MAX_SKILL_RANK = 3
+        const val MAX_SKILL_RANK = 5
+        val LEVEL_XP_THRESHOLDS = intArrayOf(0, 100, 240, 420, 640, 900, 1200, 1550, 1950, 2400, 2900, 3450)
         const val MIN_TRUST = -2
         const val MAX_TRUST = 2
     }

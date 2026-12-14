@@ -154,11 +154,11 @@
       "type": "COOK",
       "rngOrdinal": 7,
       "outputItem": "bandage",
-      "outputQty": 1,
+      "outputQty": 2,
       "ingredients": [
         {
           "itemId": "herbs",
-          "qty": 2
+          "qty": 1
         },
         {
           "itemId": "scrap",
@@ -295,7 +295,7 @@
       "type": "SMELT",
       "rngOrdinal": 1,
       "outputItem": "clear_glass",
-      "outputQty": 1,
+      "outputQty": 2,
       "ingredients": [
         {
           "itemId": "river_sand",
@@ -315,7 +315,7 @@
       "type": "SMELT",
       "rngOrdinal": 2,
       "outputItem": "empty_glass_bottle",
-      "outputQty": 2,
+      "outputQty": 3,
       "ingredients": [
         {
           "itemId": "clear_glass",
@@ -335,7 +335,7 @@
       "ingredients": [
         {
           "itemId": "scrap",
-          "qty": 3
+          "qty": 4
         },
         {
           "itemId": "lumber",
@@ -380,7 +380,7 @@
       "ingredients": [
         {
           "itemId": "raw_leather",
-          "qty": 3
+          "qty": 4
         },
         {
           "itemId": "iron_bar",
@@ -388,10 +388,10 @@
         },
         {
           "itemId": "lumber",
-          "qty": 1
+          "qty": 2
         }
       ],
-      "cashCost": 12,
+      "cashCost": 16,
       "minutes": 25,
       "requiredFacilityLevel": 2
     },
@@ -405,7 +405,7 @@
       "ingredients": [
         {
           "itemId": "lumber",
-          "qty": 4
+          "qty": 6
         },
         {
           "itemId": "iron_bar",
@@ -413,10 +413,10 @@
         },
         {
           "itemId": "scrap",
-          "qty": 2
+          "qty": 3
         }
       ],
-      "cashCost": 14,
+      "cashCost": 18,
       "minutes": 30,
       "requiredFacilityLevel": 2
     },
@@ -433,7 +433,7 @@
           "qty": 2
         },
         {
-          "itemId": "clean_water_bottle",
+          "itemId": "herbs",
           "qty": 1
         },
         {
@@ -441,7 +441,7 @@
           "qty": 1
         }
       ],
-      "cashCost": 4,
+      "cashCost": 0,
       "minutes": 15,
       "requiredFacilityLevel": 2
     },
@@ -455,18 +455,22 @@
       "ingredients": [
         {
           "itemId": "raw_leather",
-          "qty": 4
+          "qty": 6
         },
         {
           "itemId": "iron_bar",
-          "qty": 3
+          "qty": 4
+        },
+        {
+          "itemId": "sheet_metal",
+          "qty": 2
         },
         {
           "itemId": "copper_wire",
           "qty": 2
         }
       ],
-      "cashCost": 22,
+      "cashCost": 30,
       "minutes": 35,
       "requiredFacilityLevel": 3
     },
@@ -480,18 +484,22 @@
       "ingredients": [
         {
           "itemId": "iron_bar",
-          "qty": 4
+          "qty": 5
+        },
+        {
+          "itemId": "sheet_metal",
+          "qty": 2
         },
         {
           "itemId": "lumber",
-          "qty": 3
+          "qty": 4
         },
         {
           "itemId": "pump_bearing",
           "qty": 1
         }
       ],
-      "cashCost": 24,
+      "cashCost": 32,
       "minutes": 40,
       "requiredFacilityLevel": 3
     },
@@ -505,7 +513,7 @@
       "ingredients": [
         {
           "itemId": "raw_leather",
-          "qty": 4
+          "qty": 5
         },
         {
           "itemId": "iron_bar",
@@ -516,7 +524,7 @@
           "qty": 2
         }
       ],
-      "cashCost": 16,
+      "cashCost": 20,
       "minutes": 30,
       "requiredFacilityLevel": 3
     },
@@ -580,6 +588,10 @@
         {
           "itemId": "herbs",
           "qty": 2
+        },
+        {
+          "itemId": "raw_leather",
+          "qty": 1
         }
       ],
       "cashCost": 10,
@@ -631,6 +643,10 @@
         },
         {
           "itemId": "battery_cell",
+          "qty": 1
+        },
+        {
+          "itemId": "clear_glass",
           "qty": 1
         }
       ],

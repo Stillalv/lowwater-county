@@ -245,7 +245,7 @@ object ObjectiveTracker {
                     bridgeOpen -> L10n.t("Open! Shortcut active", "Terbuka! Jalan pintas aktif")
                     !bridgeUnlocked -> L10n.t("Needs Pump Repair & 1st Harvest", "Butuh Pompa & Panen Pertama")
                     GameRules.isFootbridgeReadyToBuild(state) -> L10n.t("Ready! Complete at Bell's Market", "Lengkap! Selesaikan di Bell's Market")
-                    else -> "L:${state.footbridgeLumber}/12 S:${state.footbridgeStone}/8 Sc:${state.footbridgeScrap}/6 $${state.footbridgeCash}/$35"
+                    else -> "L:${state.footbridgeLumber}/16 S:${state.footbridgeStone}/10 Sc:${state.footbridgeScrap}/8 $${state.footbridgeCash}/$45"
                 },
                 locationHint = LocationId.MARKET,
                 status = when {
@@ -304,7 +304,7 @@ object ObjectiveTracker {
             ObjectiveStep(
                 id = "turbine_fuse",
                 title = L10n.t("Find the Heavy Fuse", "Cari Sekring Turbin"),
-                summary = L10n.t("Salvage Old Hydro Dam turbine bay (or buy spare from Silas for $18).", "Salvage ruang turbin Bendungan Tua (atau beli dari Silas $18)."),
+                summary = L10n.t("Salvage Old Hydro Dam turbine bay (or buy spare from Silas for $25).", "Salvage ruang turbin Bendungan Tua (atau beli dari Silas $25)."),
                 progressText = if (hasFuse) L10n.t("Obtained", "Sudah didapat") else L10n.t("Salvage at Old Hydro Dam", "Salvage di Bendungan Tua"),
                 locationHint = LocationId.DAM,
                 status = if (hasFuse) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
@@ -315,17 +315,38 @@ object ObjectiveTracker {
             ObjectiveStep(
                 id = "hydro_dam",
                 title = L10n.t("Restore Old Hydro Dam Power", "Nyalakan Listrik Bendungan"),
-                summary = L10n.t("Contribute Heavy Fuse, Copper Wire, Batteries, Scrap & $40 at Old Hydro Dam to power the valley!", "Setor Sekring, Kabel Tembaga, Baterai, Besi & $40 di Bendungan Tua untuk menyalakan listrik lembah!"),
+                summary = L10n.t("Contribute Heavy Fuse, Copper, Batteries, Iron Bars, Scrap & $85 at Old Hydro Dam to power the valley!", "Setor Sekring, Tembaga, Baterai, Besi Bar, Rongsok & $85 di Bendungan Tua untuk menyalakan listrik lembah!"),
                 progressText = when {
                     damPowered -> L10n.t("Valley Powered!", "Listrik Lembah Menyala!")
                     GameRules.isDamReadyToRestore(state) -> L10n.t("All parts ready! Flip breaker at Old Dam!", "Siap! Nyalakan turbin di Bendungan Tua!")
-                    else -> "Fuse ${state.damFuse}/1 · Cu ${state.damCopper}/6 · Bat ${state.damBattery}/4 · Sc ${state.damScrap}/8 · $${state.damCash}/$40"
+                    else -> "Fuse ${state.damFuse}/1 · Cu ${state.damCopper}/10 · Bat ${state.damBattery}/6 · Bar ${state.damIronBar}/6 · Sc ${state.damScrap}/12 · $${state.damCash}/$85"
                 },
                 locationHint = LocationId.DAM,
                 status = if (damPowered) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
                 chapter = 2
             )
         )
+        // === CHAPTER 3 / POST-DAM ENDGAME COUNTY RESTORATION PROJECTS ===
+        if (damPowered) {
+            for (proj in listOf(FacilityId.VALLEY_CLINIC, FacilityId.RADIO_TOWER, FacilityId.MERCER_PICKUP)) {
+                val done = proj in state.facilities
+                val cashReq = GameRules.effectiveBuildCashCost(state, proj.cashCost)
+                val matSummary = proj.materials.entries.joinToString(" · ") { (it, req) ->
+                    "${L10n.itemShortTag(it)} ${minOf(GameRules.totalOwnedStock(state, it), req)}/$req"
+                } + " · $${minOf(state.cash, cashReq)}/$$cashReq"
+                steps.add(
+                    ObjectiveStep(
+                        id = proj.id,
+                        title = L10n.facilityName(proj),
+                        summary = L10n.facilityEffect(proj),
+                        progressText = if (done) L10n.t("Restored!", "Selesai Direstorasi!") else matSummary,
+                        locationHint = LocationId.DAM,
+                        status = if (done) ObjectiveStatus.COMPLETED else ObjectiveStatus.ACTIVE,
+                        chapter = 3
+                    )
+                )
+            }
+        }
         if (!smelterBuilt) {
             val sandOwned = GameRules.totalOwnedStock(state, ItemId.RIVER_SAND)
             steps.add(
@@ -346,8 +367,8 @@ object ObjectiveTracker {
                 ObjectiveStep(
                     id = "field_cart",
                     title = L10n.t("Craft & Equip Hand Cart", "Craft & Pasang Gerobak Kayu"),
-                    summary = L10n.t("Craft Wooden Hand Cart at Workbench Lv.2 & equip in Ride slot (+8 lb & +4 slots).", "Craft Gerobak Kayu di Meja Lv.2 & pasang di slot Ride (+8 lb & +4 kotak)."),
-                    progressText = "${L10n.itemShortTag(ItemId.LUMBER)} ${minOf(lumOwned, 4)}/4 · ${L10n.itemShortTag(ItemId.IRON_BAR)} ${minOf(ironOwned, 2)}/2 · ${L10n.itemShortTag(ItemId.SCRAP)} ${minOf(scrOwned, 2)}/2 · $${minOf(state.cash, 14)}/$14",
+                    summary = L10n.t("Craft Wooden Hand Cart at Workbench Lv.2 & equip in Ride slot (+12 lb & +4 slots).", "Craft Gerobak Kayu di Meja Lv.2 & pasang di slot Ride (+12 lb & +4 kotak)."),
+                    progressText = "${L10n.itemShortTag(ItemId.LUMBER)} ${minOf(lumOwned, 6)}/6 · ${L10n.itemShortTag(ItemId.IRON_BAR)} ${minOf(ironOwned, 2)}/2 · ${L10n.itemShortTag(ItemId.SCRAP)} ${minOf(scrOwned, 3)}/3 · $${minOf(state.cash, 18)}/$18",
                     locationHint = LocationId.GARAGE,
                     status = if (GameRules.facilityLevel(state, FacilityId.WORKBENCH) >= 2) ObjectiveStatus.ACTIVE else ObjectiveStatus.LOCKED,
                     chapter = 1

@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "contentVersion": "3.0.0-catalog.1",
+  "contentVersion": "3.1.0",
   "baselineCommit": "b516743691ee9bbc15ffa674864c325a98e07a72",
   "files": {
     "items": "items.json",

@@ -8,55 +8,57 @@ class InventoryAndObjectivesTest {
     @Test
     fun packSlotLimitsScaleWithStrengthAndCartWithoutStackingCarts() {
         val base = GameState()
-        assertEquals(8, GameRules.packSlotLimit(base))
+        assertEquals(10, GameRules.packSlotLimit(base))
 
         val str2 = base.copy(skills = base.skills + (SkillId.STRENGTH to 2))
-        assertEquals(10, GameRules.packSlotLimit(str2))
+        assertEquals(12, GameRules.packSlotLimit(str2))
 
         val str3 = base.copy(skills = base.skills + (SkillId.STRENGTH to 3))
-        assertEquals(12, GameRules.packSlotLimit(str3))
+        assertEquals(14, GameRules.packSlotLimit(str3))
+
+        val str5 = base.copy(skills = base.skills + (SkillId.STRENGTH to 5))
+        assertEquals(18, GameRules.packSlotLimit(str5))
 
         val withLoanCart = str3.copy(cartLoanActiveDay = 1, minuteOfDay = 10 * 60)
-        assertEquals(16, GameRules.packSlotLimit(withLoanCart))
+        assertEquals(18, GameRules.packSlotLimit(withLoanCart))
 
         // Personal cart + loaned cart must NOT stack beyond +4 slots
         val withBothCarts = withLoanCart.copy(facilities = setOf(FacilityId.FIELD_CART))
-        assertEquals(16, GameRules.packSlotLimit(withBothCarts))
+        assertEquals(18, GameRules.packSlotLimit(withBothCarts))
     }
 
     @Test
     fun gridSlotsSplitStacksPadEmptyBoxesAndMarkQuestProtection() {
         val state = GameState(
             pack = mapOf(
-                ItemId.LUMBER to 7,       // maxStack 5 -> 2 slots (5 + 2)
-                ItemId.PUMP_BEARING to 1, // maxStack 1 -> 1 slot (quest protected)
+                ItemId.LUMBER to 9,       // maxStack 8 -> 2 slots (8 + 1)
+                ItemId.PUMP_BEARING to 1, // maxStack 2 -> 1 slot (quest protected)
                 ItemId.SEED_PACKET to 3   // maxStack 10 -> 1 slot
             )
         )
         assertEquals(4, GameRules.packSlotsUsed(state))
         val slots = GameRules.buildPackGridSlots(state)
-        assertEquals(8, slots.size)
+        assertEquals(10, slots.size)
 
         // Default order: Quest -> Supply -> Produce -> Material
         assertEquals(ItemId.PUMP_BEARING, slots[0].item)
         assertEquals(1, slots[0].quantity)
         assertTrue(slots[0].isQuestProtected)
-        assertTrue(slots[0].isFullStack)
 
         assertEquals(ItemId.SEED_PACKET, slots[1].item)
         assertEquals(3, slots[1].quantity)
         assertFalse(slots[1].isFullStack)
 
         assertEquals(ItemId.LUMBER, slots[2].item)
-        assertEquals(5, slots[2].quantity)
+        assertEquals(8, slots[2].quantity)
         assertTrue(slots[2].isFullStack)
 
         assertEquals(ItemId.LUMBER, slots[3].item)
-        assertEquals(2, slots[3].quantity)
+        assertEquals(1, slots[3].quantity)
         assertFalse(slots[3].isFullStack)
 
-        // Remaining 4 boxes are empty slots
-        for (i in 4..7) {
+        // Remaining 6 boxes are empty slots
+        for (i in 4..9) {
             assertTrue(slots[i].isEmpty)
             assertNull(slots[i].item)
         }
@@ -64,54 +66,54 @@ class InventoryAndObjectivesTest {
 
     @Test
     fun slotLimitBlocksNewStackEvenWhenWeightAllowsButPermitsToppingUpExistingStack() {
-        // 7 Pump Bearings (7 slots, 14 lb) + 1 Seed Packet (1 slot, 0.5 lb) = 8/8 slots, 14.5 / 16 lb
+        // 9 Iron Axes (9 slots, 36 halfLb = 18 lb) + 1 Seed Packet (1 slot, 1 halfLb = 0.5 lb) = 10/10 slots, 18.5 / 20 lb
         val state = GameState(
             pack = mapOf(
-                ItemId.PUMP_BEARING to 7,
+                ItemId.IRON_AXE to 9,
                 ItemId.SEED_PACKET to 1
             )
         )
-        assertEquals(8, GameRules.packSlotsUsed(state))
-        assertEquals(8, GameRules.packSlotLimit(state))
-        assertEquals(29, GameRules.packWeightHalfLb(state)) // 14.5 lb
-        assertEquals(32, GameRules.packLimitHalfLb(state))  // 16 lb
+        assertEquals(10, GameRules.packSlotsUsed(state))
+        assertEquals(10, GameRules.packSlotLimit(state))
+        assertEquals(37, GameRules.packWeightHalfLb(state)) // 18.5 lb
+        assertEquals(40, GameRules.packLimitHalfLb(state))  // 20 lb
 
-        // Adding 1 Scrap (1 lb -> 15.5 lb <= 16 lb) needs a 9th slot -> MUST FAIL by slots!
+        // Adding 1 Scrap (1 lb -> 19.5 lb <= 20 lb) needs an 11th slot -> MUST FAIL by slots!
         assertFalse(GameRules.canFitInPack(state, ItemId.SCRAP, 1))
         assertEquals(0, GameRules.maxQuantityFitInPack(state, ItemId.SCRAP, 5))
         val reason = GameRules.packFitFailureReason(state, ItemId.SCRAP, 1)
         assertNotNull(reason)
         assertTrue(reason!!.contains("slot", ignoreCase = true))
 
-        // Adding 3 Seed Packets tops up the existing partial Seed stack (1+3=4 <= 10, still 8/8 slots, weight 16.0 lb <= 16 lb) -> MUST SUCCEED!
+        // Adding 3 Seed Packets tops up the existing partial Seed stack (1+3=4 <= 10, still 10/10 slots, weight 20.0 lb <= 20 lb) -> MUST SUCCEED!
         assertTrue(GameRules.canFitInPack(state, ItemId.SEED_PACKET, 3))
         assertEquals(3, GameRules.maxQuantityFitInPack(state, ItemId.SEED_PACKET, 10))
-        // Adding 4 Seed Packets exceeds weight (16.5 lb > 16 lb)
+        // Adding 4 Seed Packets exceeds weight (20.5 lb > 20 lb)
         assertFalse(GameRules.canFitInPack(state, ItemId.SEED_PACKET, 4))
     }
 
     @Test
     fun overCapacityPackDisplaysAllOccupiedSlotsWithoutDroppingItems() {
-        // Simulate carrying 9 Pump Bearings (9 slots) after loaned cart expired (limit back to 8)
+        // Simulate carrying 11 Snare Traps (11 slots) after loaned cart expired (limit back to 10)
         val state = GameState(
-            pack = mapOf(ItemId.PUMP_BEARING to 9)
+            pack = mapOf(ItemId.SNARE_TRAP to 11)
         )
         assertTrue(GameRules.isPackOverCapacity(state))
         val slots = GameRules.buildPackGridSlots(state)
-        assertEquals(9, slots.size)
-        assertTrue(slots.all { it.item == ItemId.PUMP_BEARING && it.quantity == 1 })
+        assertEquals(11, slots.size)
+        assertTrue(slots.all { it.item == ItemId.SNARE_TRAP && it.quantity == 1 })
         assertEquals(0, GameRules.maxQuantityFitInPack(state, ItemId.SEED_PACKET, 5))
     }
 
     @Test
     fun takeAllLootPrioritizesPumpBearingAndLeavesOverflowSafely() {
-        // Pack has 14 lb used (7 Lumber = 28 halfLb) out of 16 lb (32 halfLb) -> only 2 lb (4 halfLb) free!
+        // Pack has 18 lb used (12 Lumber = 36 halfLb) out of 20 lb (40 halfLb) -> only 2 lb (4 halfLb) free!
         val state = GameState(
             location = LocationId.RAIL_YARD,
-            pack = mapOf(ItemId.LUMBER to 7),
+            pack = mapOf(ItemId.LUMBER to 12),
             boxcarRemainingItems = linkedMapOf(
-                ItemId.SCRAP to 2,        // 2 lb total
-                ItemId.PUMP_BEARING to 1  // 2 lb — MUST be prioritized over Scrap!
+                ItemId.SCRAP to 2,        // 2 lb (4 halfLb) total
+                ItemId.PUMP_BEARING to 1  // 1.5 lb (3 halfLb) — MUST be prioritized over Scrap!
             )
         )
         val res = GameEngine.takeAllLootFromSpot(state, fromBoxcar = true, spotIndex = 0)
@@ -188,41 +190,41 @@ class InventoryAndObjectivesTest {
 
     @Test
     fun exchangeProduceForRationEnforcesBackpackSlotLimitCorrectly() {
-        // 7 Pump Bearings (7 slots, 14 lb) + 2 Produce (1 slot, 2 lb) = 8/8 slots, 16/16 lb
+        // 9 Snare Traps (9 slots, 9 lb) + 2 Produce (1 slot, 2 lb) = 10/10 slots, 11/20 lb
         val fullWith2Produce = GameState(
             location = LocationId.MARKET,
             minuteOfDay = 10 * 60, // Mae staffs Market
-            pack = mapOf(ItemId.PUMP_BEARING to 7, ItemId.PRODUCE to 2)
+            pack = mapOf(ItemId.SNARE_TRAP to 9, ItemId.PRODUCE to 2)
         )
-        assertEquals(8, GameRules.packSlotsUsed(fullWith2Produce))
+        assertEquals(10, GameRules.packSlotsUsed(fullWith2Produce))
         assertFalse(GameRules.canExchangeProduceForRation(fullWith2Produce))
         val blocked = GameEngine.exchangeProduceForRation(fullWith2Produce)
         assertFalse(blocked.success)
         assertTrue(blocked.message.contains("slot", ignoreCase = true))
         assertEquals(fullWith2Produce.pack, blocked.state.pack)
 
-        // With only 1 Produce (replaces slot 1-for-1 -> still 8/8 slots, same 1 lb weight) -> MUST SUCCEED!
+        // With only 1 Produce (replaces slot 1-for-1 -> still 10/10 slots, same 1 lb weight) -> MUST SUCCEED!
         val fullWith1Produce = fullWith2Produce.copy(
-            pack = mapOf(ItemId.PUMP_BEARING to 7, ItemId.PRODUCE to 1)
+            pack = mapOf(ItemId.SNARE_TRAP to 9, ItemId.PRODUCE to 1)
         )
         assertTrue(GameRules.canExchangeProduceForRation(fullWith1Produce))
         val swapped = GameEngine.exchangeProduceForRation(fullWith1Produce)
         assertTrue(swapped.success)
         assertNull(swapped.state.pack[ItemId.PRODUCE])
         assertEquals(1, swapped.state.pack[ItemId.RATION])
-        assertEquals(8, GameRules.packSlotsUsed(swapped.state))
+        assertEquals(10, GameRules.packSlotsUsed(swapped.state))
 
-        // With 2 Produce + existing partial Ration stack (6 bearings + 2 produce + 1 ration = 8/8 slots) -> MUST SUCCEED!
+        // With 2 Produce + existing partial Ration stack (8 snares + 2 produce + 1 ration = 10/10 slots) -> MUST SUCCEED!
         val fullWithExistingRation = fullWith2Produce.copy(
-            pack = mapOf(ItemId.PUMP_BEARING to 6, ItemId.PRODUCE to 2, ItemId.RATION to 1)
+            pack = mapOf(ItemId.SNARE_TRAP to 8, ItemId.PRODUCE to 2, ItemId.RATION to 1)
         )
-        assertEquals(8, GameRules.packSlotsUsed(fullWithExistingRation))
+        assertEquals(10, GameRules.packSlotsUsed(fullWithExistingRation))
         assertTrue(GameRules.canExchangeProduceForRation(fullWithExistingRation))
         val stacked = GameEngine.exchangeProduceForRation(fullWithExistingRation)
         assertTrue(stacked.success)
         assertEquals(1, stacked.state.pack[ItemId.PRODUCE])
         assertEquals(2, stacked.state.pack[ItemId.RATION])
-        assertEquals(8, GameRules.packSlotsUsed(stacked.state))
+        assertEquals(10, GameRules.packSlotsUsed(stacked.state))
     }
 
     @Test
@@ -321,7 +323,9 @@ class InventoryAndObjectivesTest {
                 ItemId.PRODUCE to 3,
                 ItemId.HERBS to 6,
                 ItemId.COPPER_WIRE to 4,
-                ItemId.BATTERY_CELL to 4
+                ItemId.BATTERY_CELL to 4,
+                ItemId.RAW_LEATHER to 2,
+                ItemId.CLEAR_GLASS to 2
             ),
             pack = mapOf(ItemId.BERRIES to 2, ItemId.BANDAGE to 1)
         )
@@ -330,7 +334,7 @@ class InventoryAndObjectivesTest {
         assertTrue(GameRules.isHungry(state))
         assertEquals(ItemId.BERRIES, GameRules.bestEdibleItem(state))
         state = GameEngine.eatItem(state, ItemId.BERRIES).also { assertTrue(it.success) }.state
-        assertEquals(43, state.hunger)
+        assertEquals(40, state.hunger)
         assertTrue(GameRules.hasBandageAccessible(state))
         state = GameEngine.useBandage(state).also { assertTrue(it.success) }.state
         assertEquals(90, state.health)
@@ -420,12 +424,13 @@ class InventoryAndObjectivesTest {
         // 8. Chapter 2 Finale: Restore Hydro Power at Old Hydro Dam
         state = state.copy(
             location = LocationId.DAM,
-            cash = 50,
+            cash = 85,
             pack = mapOf(
                 ItemId.TURBINE_FUSE to 1,
-                ItemId.COPPER_WIRE to 6,
-                ItemId.BATTERY_CELL to 4,
-                ItemId.SCRAP to 8
+                ItemId.COPPER_WIRE to 10,
+                ItemId.BATTERY_CELL to 6,
+                ItemId.IRON_BAR to 6,
+                ItemId.SCRAP to 12
             )
         )
         state = GameEngine.contributeToHydroDam(state).also { assertTrue(it.success) }.state
@@ -590,7 +595,7 @@ class InventoryAndObjectivesTest {
 
         // 1. Real weights & sell prices on all 5 physical gear tools
         assertEquals(3, ItemId.FISHING_ROD.weightHalfLb) // 1.5 lb
-        assertEquals(5, ItemId.IRON_AXE.weightHalfLb)    // 2.5 lb
+        assertEquals(4, ItemId.IRON_AXE.weightHalfLb)    // 2.0 lb
         assertEquals(2, ItemId.RAINCOAT.weightHalfLb)    // 1.0 lb
         assertEquals(2, ItemId.SNARE_TRAP.weightHalfLb)  // 1.0 lb
         assertEquals(3, ItemId.LANTERN.weightHalfLb)     // 1.5 lb
@@ -649,8 +654,8 @@ class InventoryAndObjectivesTest {
 
         // 6. Legacy save migration moves craftedTools cleanly into physical Pack/Stash without loss!
         val legacySave = GameState(
-            pack = mapOf(ItemId.LUMBER to 6), // 12 lb used out of 16 lb (4 lb free!)
-            craftedTools = setOf(ItemId.FISHING_ROD, ItemId.IRON_AXE, ItemId.LANTERN) // 1.5 + 2.5 + 1.5 = 5.5 lb -> 2 fit in Pack, 1 overflows safely to Stash!
+            pack = mapOf(ItemId.LUMBER to 12), // 18 lb used out of 20 lb (2 lb = 4 halfLb free!)
+            craftedTools = setOf(ItemId.FISHING_ROD, ItemId.IRON_AXE, ItemId.LANTERN) // 1.5 + 2.0 + 1.5 = 5.0 lb -> 1 fits in Pack, 2 overflow safely to Stash!
         )
         val migrated = com.lowwatercounty.game.data.SaveRepository.migrateLegacyGearToPhysicalItems(legacySave)
         assertTrue(migrated.craftedTools.isEmpty())
@@ -757,26 +762,29 @@ class InventoryAndObjectivesTest {
         val ate = GameEngine.eatItem(hungryState, ItemId.CHANTERELLE)
         assertTrue(ate.success)
         assertEquals(76, ate.state.health)
-        assertEquals(34, ate.state.stamina)
+        assertEquals(28, ate.state.stamina)
         assertEquals(58, ate.state.hunger)
         assertTrue(GameRules.isWellFed(ate.state))
 
-        // 4. Quarry Slate/Scrap mining yields River Sand & rare Sheet Metal side-drops
+        // 4. Quarry geological/industrial split: Slate yields River Sand & Iron Ore (NEVER Sheet Metal!), Scrap yields rare Sheet Metal!
         var sawQuarrySand = false
+        var sawQuarryIron = false
         var sawQuarrySheet = false
-        for (day in 1..20) {
+        for (day in 1..25) {
             val qStone = GameState(worldSeed = 55L, day = day, location = LocationId.QUARRY)
             val rStone = GameEngine.mineAtQuarry(qStone, ItemId.STONE, MinigameResult(grade = MinigameGrade.PERFECT))
             assertTrue(rStone.success)
+            assertNull("Quarry Slate (natural rock) must NEVER drop industrial Sheet Metal", rStone.state.pack[ItemId.SHEET_METAL])
             if ((rStone.state.pack[ItemId.RIVER_SAND] ?: 0) > 0) sawQuarrySand = true
-            if ((rStone.state.pack[ItemId.SHEET_METAL] ?: 0) > 0) sawQuarrySheet = true
+            if ((rStone.state.pack[ItemId.IRON_ORE] ?: 0) > 0) sawQuarryIron = true
             val qScrap = GameState(worldSeed = 55L, day = day, location = LocationId.QUARRY)
             val rScrap = GameEngine.mineAtQuarry(qScrap, ItemId.SCRAP, MinigameResult(grade = MinigameGrade.PERFECT))
             assertTrue(rScrap.success)
             if ((rScrap.state.pack[ItemId.SHEET_METAL] ?: 0) > 0) sawQuarrySheet = true
         }
         assertTrue("Expected River Sand side-drop from Quarry Slate", sawQuarrySand)
-        assertTrue("Expected rare Sheet Metal side-drop from Quarry", sawQuarrySheet)
+        assertTrue("Expected Iron Ore vein side-drop from Quarry Slate", sawQuarryIron)
+        assertTrue("Expected rare Sheet Metal side-drop from Quarry Scrap", sawQuarrySheet)
 
         // 5. Sheet Metal counts as 2x Scrap at Hydro Dam & Footbridge; River Sand counts as masonry Stone at Footbridge
         val bridgeState = GameState(
@@ -904,7 +912,7 @@ class InventoryAndObjectivesTest {
 
         var garage = GameState(
             location = LocationId.GARAGE,
-            cash = 500,
+            cash = 1200,
             facilities = setOf(FacilityId.SMELTER, FacilityId.WORKBENCH, FacilityId.CAMP_STOVE, FacilityId.GARDEN_BED, FacilityId.STASH_SHELVES),
             facilityLevels = mapOf(
                 FacilityId.SMELTER to 1,
@@ -915,12 +923,14 @@ class InventoryAndObjectivesTest {
             ),
             stash = mapOf(
                 ItemId.IRON_ORE to 4,
-                ItemId.RIVER_SAND to 4,
-                ItemId.LUMBER to 50,
-                ItemId.STONE to 20,
-                ItemId.SCRAP to 20,
-                ItemId.COPPER_WIRE to 20,
-                ItemId.RAW_LEATHER to 20,
+                ItemId.RIVER_SAND to 12,
+                ItemId.LUMBER to 60,
+                ItemId.STONE to 30,
+                ItemId.SCRAP to 30,
+                ItemId.COPPER_WIRE to 30,
+                ItemId.BATTERY_CELL to 10,
+                ItemId.SHEET_METAL to 20,
+                ItemId.RAW_LEATHER to 25,
                 ItemId.HERBS to 10,
                 ItemId.PUMP_BEARING to 1,
                 ItemId.BLUEGILL to 2,
@@ -934,23 +944,23 @@ class InventoryAndObjectivesTest {
                 ItemId.BANDAGE to 2
             )
         )
-        // Smelt Iron Bar & Clear Glass -> 2 Empty Bottles
+        // Smelt Iron Bar & Clear Glass (×2) -> Empty Bottles (×3)
         garage = GameEngine.smeltRecipe(garage, SmeltRecipeId.IRON_BAR).also { assertTrue(it.success) }.state
         garage = GameEngine.smeltRecipe(garage, SmeltRecipeId.CLEAR_GLASS).also { assertTrue(it.success) }.state
         assertTrue(GameRules.totalOwnedStock(garage, ItemId.IRON_BAR) >= 1)
-        assertTrue(GameRules.totalOwnedStock(garage, ItemId.CLEAR_GLASS) >= 1)
+        assertTrue(GameRules.totalOwnedStock(garage, ItemId.CLEAR_GLASS) >= 2)
         garage = GameEngine.smeltRecipe(garage, SmeltRecipeId.GLASS_BOTTLES).also { assertTrue(it.success) }.state
-        assertTrue(GameRules.totalOwnedStock(garage, ItemId.EMPTY_GLASS_BOTTLE) >= 2)
+        assertTrue(GameRules.totalOwnedStock(garage, ItemId.EMPTY_GLASS_BOTTLE) >= 3)
         // Scrap recycling requires Smelter Lv.3
         assertFalse(GameEngine.smeltRecipe(garage, SmeltRecipeId.RECYCLE_SCRAP_IRON).success)
 
-        // Upgrade Stash Shelves Lv.1 (80) -> Lv.2 (120) -> Lv.3 (180), Smelter -> Lv.3, Garden -> Lv.3, Stove -> Lv.3, Bench -> Lv.3
-        garage = garage.copy(stash = garage.stash + (ItemId.IRON_BAR to 40) + (ItemId.CLEAR_GLASS to 20))
+        // Upgrade Stash Shelves Lv.1 (80) -> Lv.2 (130) -> Lv.3 (200), Smelter -> Lv.3, Garden -> Lv.3, Stove -> Lv.3, Bench -> Lv.3
+        garage = garage.copy(stash = garage.stash + (ItemId.IRON_BAR to 60) + (ItemId.CLEAR_GLASS to 30))
         assertEquals(80, GameRules.stashLimit(garage))
         garage = GameEngine.upgradeFacility(garage, FacilityId.STASH_SHELVES).also { assertTrue(it.success) }.state
-        assertEquals(120, GameRules.stashLimit(garage))
+        assertEquals(130, GameRules.stashLimit(garage))
         garage = GameEngine.upgradeFacility(garage, FacilityId.STASH_SHELVES).also { assertTrue(it.success) }.state
-        assertEquals(180, GameRules.stashLimit(garage))
+        assertEquals(200, GameRules.stashLimit(garage))
         assertFalse(GameEngine.upgradeFacility(garage, FacilityId.STASH_SHELVES).success) // Already MAX
 
         garage = GameEngine.upgradeFacility(garage, FacilityId.SMELTER).also { assertTrue(it.success) }.state
@@ -975,24 +985,24 @@ class InventoryAndObjectivesTest {
         assertEquals(baseCapW, GameRules.packLimitHalfLb(garage))
         assertEquals(baseCapS, GameRules.packSlotLimit(garage))
 
-        // Equipping Wooden Hand Cart in Ride slot grants +8 lb (16 half-lb) & +4 slots!
+        // Equipping Wooden Hand Cart in Ride slot grants +12 lb (24 half-lb) & +4 slots!
         val cartFromStash = (garage.pack[ItemId.WOODEN_HAND_CART] ?: 0) == 0
         garage = GameEngine.equipItem(garage, ItemId.WOODEN_HAND_CART, fromStash = cartFromStash).also { assertTrue(it.success) }.state
         assertEquals(ItemId.WOODEN_HAND_CART, garage.equippedRide)
-        assertEquals(baseCapW + 16, GameRules.packLimitHalfLb(garage))
+        assertEquals(baseCapW + 24, GameRules.packLimitHalfLb(garage))
         assertEquals(baseCapS + 4, GameRules.packSlotLimit(garage))
 
         // Over-capacity guard blocks unequipping Ride cart when Pack weight exceeds limit without cart!
-        val heavyState = garage.copy(pack = mapOf(ItemId.STONE to 7)) // 7 * 6 = 42 half-lb > 32 half-lb base!
+        val heavyState = garage.copy(pack = mapOf(ItemId.STONE to 11)) // 11 * 4 = 44 half-lb > 40 half-lb base!
         assertFalse("Must refuse unequipping Ride cart when Pack exceeds base capacity", GameEngine.unequipSlot(heavyState, EquipSlot.RIDE).success)
 
-        // Upgrade Backpack to Expedition Pack -> 16 base slots & 30 lb (60 half-lb) base!
+        // Upgrade Backpack to Expedition Pack -> 18 base slots & 38 lb (76 half-lb) base!
         garage = GameEngine.craftWorkbenchGear(garage, WorkbenchGearRecipe.EXPEDITION_PACK).also { assertTrue(it.success) }.state
         val bpFromStash = (garage.pack[ItemId.EXPEDITION_PACK] ?: 0) == 0
         garage = GameEngine.equipItem(garage, ItemId.EXPEDITION_PACK, fromStash = bpFromStash).also { assertTrue(it.success) }.state
         assertEquals(ItemId.EXPEDITION_PACK, garage.equippedBackpack)
-        assertEquals(60 + 16, GameRules.packLimitHalfLb(garage))
-        assertEquals(16 + 4, GameRules.packSlotLimit(garage))
+        assertEquals(76 + 24, GameRules.packLimitHalfLb(garage))
+        assertEquals(18 + 4, GameRules.packSlotLimit(garage))
 
         // 4. All 6 new Fish & Meat dishes cook cleanly across Stove Lv.1 -> Lv.3
         garage = GameEngine.cookRecipe(garage, CookRecipeId.GRILLED_BLUEGILL).also { assertTrue(it.success) }.state
@@ -1065,12 +1075,12 @@ class InventoryAndObjectivesTest {
 
         val healed = GameEngine.useMedicalItem(kitFree.state, ItemId.FIRST_AID_KIT)
         assertTrue(healed.success)
-        assertEquals(95, healed.state.health)
-        assertEquals(45, healed.state.stamina)
+        assertEquals(100, healed.state.health)
+        assertEquals(40, healed.state.stamina)
         assertFalse(healed.state.bruised)
         assertFalse(GameRules.isSoaked(healed.state))
 
-        // 7. Codec round-trip preserves every new v3.0.0 field cleanly!
+        // 7. Codec round-trip preserves every new v3.0.0/v3.1.0 field cleanly!
         val encoded = GameStateCodec.encode(garage)
         val decoded = GameStateCodec.decode(encoded)
         assertEquals(garage.water, decoded.water)
@@ -1079,5 +1089,193 @@ class InventoryAndObjectivesTest {
         assertEquals(garage.equippedRide, decoded.equippedRide)
         assertEquals(garage.equippedHand, decoded.equippedHand)
         assertEquals(garage.equippedBody, decoded.equippedBody)
+    }
+
+    @Test
+    fun v310ExactMetabolismDropBoxLocationDropsFishingFatigueLevel12AndPostDamEndgame() {
+        L10n.lang = AppLang.EN
+
+        // 1. Exact remainder metabolism: 6 × 15 min == 1 × 90 min (ZERO rounding exploit!)
+        val startMetab = GameState(day = 1, minuteOfDay = 8 * 60, weather = WeatherType.CLEAR, hunger = 100, water = 100)
+        var stepped = startMetab
+        repeat(6) {
+            stepped = GameEngine.advanceTime(stepped, 15)
+        }
+        val single90 = GameEngine.advanceTime(startMetab, 90)
+        assertEquals("6×15m hunger must match 1×90m exactly", single90.hunger, stepped.hunger)
+        assertEquals("6×15m water must match 1×90m exactly", single90.water, stepped.water)
+        assertEquals("90m / 18m = 5 hunger loss", 95, single90.hunger)
+        assertEquals("90m / 14m = 6 water loss on Clear day", 94, single90.water)
+        assertEquals(single90.hungerRemainderMin, stepped.hungerRemainderMin)
+        assertEquals(single90.waterRemainderMin, stepped.waterRemainderMin)
+
+        // Rain slows dehydration to 1 per 20 min (90m -> 4 water loss)
+        val rain90 = GameEngine.advanceTime(startMetab.copy(weather = WeatherType.RAIN), 90)
+        assertEquals(96, rain90.water)
+
+        // 2. Bell's Market Staffed (100%) vs After-Hours Drop Box (85%!)
+        val staffedMarket = GameState(
+            location = LocationId.MARKET,
+            minuteOfDay = 10 * 60, // Mae staffed
+            cash = 0,
+            pack = mapOf(ItemId.YELLOW_PERCH to 2) // base $22
+        )
+        assertTrue(GameRules.isMarketStaffed(staffedMarket))
+        val soldCounter = GameEngine.sellToMarket(staffedMarket, ItemId.YELLOW_PERCH, 2)
+        assertTrue(soldCounter.success)
+        assertEquals(22, soldCounter.state.cash)
+
+        val dropBoxMarket = staffedMarket.copy(minuteOfDay = 20 * 60) // After 6 PM -> Drop Box 85%
+        assertFalse(GameRules.isMarketStaffed(dropBoxMarket))
+        assertEquals(18, GameRules.effectiveMarketSellTotal(dropBoxMarket, ItemId.YELLOW_PERCH, 2)) // floor(22 * 0.85) = 18
+        val soldDropBox = GameEngine.sellToMarket(dropBoxMarket, ItemId.YELLOW_PERCH, 2)
+        assertTrue(soldDropBox.success)
+        assertEquals(18, soldDropBox.state.cash)
+
+        // 3. Location-accurate drops: Wire Snare catches wild game (Venison/Boar + Leather), NEVER Canned Ration!
+        var sawVenison = false
+        var sawBoar = false
+        for (day in 1..20) {
+            val snareReady = GameState(
+                worldSeed = 77L,
+                day = day,
+                location = LocationId.WOODS,
+                snareSetDay = day - 1,
+                snareReady = true
+            )
+            val checked = GameEngine.checkWoodsSnare(snareReady)
+            assertTrue(checked.success)
+            assertNull("Wire Snare must NEVER drop factory Canned Rations", checked.state.pack[ItemId.RATION])
+            assertNull("Wire Snare must NEVER drop mushrooms", checked.state.pack[ItemId.CHANTERELLE])
+            assertEquals("Wire Snare must return to Pack", 1, checked.state.pack[ItemId.SNARE_TRAP])
+            assertTrue("Wire Snare must yield Raw Leather", (checked.state.pack[ItemId.RAW_LEATHER] ?: 0) >= 1)
+            if ((checked.state.pack[ItemId.RAW_VENISON] ?: 0) > 0) sawVenison = true
+            if ((checked.state.pack[ItemId.RAW_BOAR_MEAT] ?: 0) > 0) sawBoar = true
+        }
+        assertTrue("Expected Raw Venison from Wire Snare", sawVenison)
+        assertTrue("Expected Raw Boar Meat from Wire Snare", sawBoar)
+
+        // Woods Forage never drops BP_FISHING_ROD (exclusively from Silas quest!)
+        for (day in 1..20) {
+            val forage = GameEngine.forageWoods(GameState(worldSeed = 13L, day = day, location = LocationId.WOODS))
+            assertTrue(forage.success)
+            assertNull("Woods Forage must not drop BP_FISHING_ROD", forage.state.pack[ItemId.BP_FISHING_ROD])
+        }
+
+        // 4. Fishing 6/day soft diminishing returns: casts 1-4 cost 5⚡, casts 5-6 cost 7⚡, cast 7 blocked!
+        var fishState = GameState(
+            location = LocationId.DAM,
+            stamina = 60,
+            equippedHand = ItemId.FISHING_ROD
+        )
+        assertEquals(5, GameRules.fishStaminaCost(fishState))
+        repeat(4) {
+            fishState = GameEngine.fishAtWater(fishState.copy(stamina = 60)).also { assertTrue(it.success) }.state
+        }
+        assertEquals(4, fishState.fishedToday)
+        assertEquals(7, GameRules.fishStaminaCost(fishState)) // Tired water +2⚡!
+        val freshPerchOdds = GameRules.fishingSpeciesOdds(fishState.copy(fishedToday = 0), isPerfect = false).third
+        val tiredPerchOdds = GameRules.fishingSpeciesOdds(fishState, isPerfect = false).third
+        assertTrue("Tired water (casts 5-6) should lower Perch odds ($tiredPerchOdds < $freshPerchOdds)", tiredPerchOdds < freshPerchOdds)
+        repeat(2) {
+            fishState = GameEngine.fishAtWater(fishState.copy(stamina = 60)).also { assertTrue(it.success) }.state
+        }
+        assertEquals(6, fishState.fishedToday)
+        assertFalse("7th cast in a single day must be blocked", GameEngine.fishAtWater(fishState.copy(stamina = 60)).success)
+
+        // 5. Level 12 & Skill Rank 5 perks: Mechanics 5 (-15% build cash) & Insight 5 (+15% Daily Job payout)
+        assertEquals(12, GameState.MAX_LEVEL)
+        assertEquals(5, GameState.MAX_SKILL_RANK)
+        assertEquals(1, GameRules.levelForXp(0))
+        assertEquals(2, GameRules.levelForXp(100))
+        assertEquals(12, GameRules.levelForXp(2600))
+        val masterSkills = GameState(
+            location = LocationId.MARKET,
+            skills = mapOf(SkillId.STRENGTH to 5, SkillId.MECHANICS to 5, SkillId.INSIGHT to 5)
+        )
+        assertEquals(92, GameRules.pushBackSuccessPercent(masterSkills))
+        assertEquals(17, GameRules.effectiveBuildCashCost(masterSkills, 20)) // -15% off $20 = $17
+        val dayJob = GameRules.dailyJobForDay(42L, 1)
+        val masterJobPayout = GameRules.effectiveDailyJobReward(masterSkills, dayJob)
+        assertTrue("Insight 5 must boost Daily Job payout ($masterJobPayout > ${dayJob.cashReward})", masterJobPayout > dayJob.cashReward)
+
+        // Supply Order cash payout now beats raw sell ($18 > $12 for 6 lumber/scrap/stone)!
+        val supplyState = GameState(
+            location = LocationId.MARKET,
+            minuteOfDay = 10 * 60,
+            cash = 0,
+            pack = mapOf(ItemId.LUMBER to 6),
+            flags = setOf("supply.reward.cp", "supply.reward.trust")
+        )
+        val supplyPaid = GameEngine.deliverSupplyOrder(supplyState, ItemId.LUMBER)
+        assertTrue(supplyPaid.success)
+        assertEquals(18, supplyPaid.state.cash)
+
+        // 6. All 3 Post-Dam County Restoration Projects!
+        val preDam = GameState(location = LocationId.DAM, cash = 1000)
+        assertFalse("Post-Dam project must fail before Hydro Dam is powered", GameEngine.completeEndgameProject(preDam, FacilityId.VALLEY_CLINIC).success)
+
+        var endgame = GameState(
+            location = LocationId.DAM,
+            day = 40,
+            minuteOfDay = 9 * 60,
+            cash = 1000,
+            facilities = setOf(FacilityId.HYDRO_DAM, FacilityId.SOLAR_LAMP),
+            stash = mapOf(
+                ItemId.CLEAR_GLASS to 12,
+                ItemId.IRON_BAR to 30,
+                ItemId.BANDAGE to 8,
+                ItemId.LUMBER to 12,
+                ItemId.COPPER_WIRE to 10,
+                ItemId.BATTERY_CELL to 12,
+                ItemId.SHEET_METAL to 14,
+                ItemId.RAW_LEATHER to 8,
+                ItemId.PUMP_BEARING to 1
+            )
+        )
+
+        // Project A: Valley Clinic Annex -> -20% Market medical prices & +45 HP / +1 extra Rested on sleep!
+        val clinicRes = GameEngine.completeEndgameProject(endgame, FacilityId.VALLEY_CLINIC)
+        assertTrue("Valley Clinic failed: ${clinicRes.message}", clinicRes.success)
+        endgame = clinicRes.state
+        assertTrue(GameRules.hasClinicAnnex(endgame))
+        assertEquals(7, GameRules.effectiveMarketBuyPrice(endgame, ItemId.BANDAGE))       // $8 * 0.80 = 6.4 -> ceil = $7
+        assertEquals(20, GameRules.effectiveMarketBuyPrice(endgame, ItemId.FIRST_AID_KIT)) // $24 * 0.80 = 19.2 -> ceil = $20
+        val slept = GameEngine.sleepAtHome(endgame.copy(location = LocationId.GARAGE, health = 40))
+        assertTrue(slept.success)
+        assertEquals("Solar Lamp + Clinic sleep restores +45 HP (40 -> 85)", 85, slept.state.health)
+        assertEquals("Solar Lamp (3) + Clinic (+1) grants 4 Rested charges", 4, slept.state.restedCharges)
+
+        // Project B: Pine Ridge Radio Tower -> Tomorrow weather forecast on Radio & +15% rare drop boost!
+        val basePerchDam = GameRules.fishingSpeciesOdds(endgame.copy(location = LocationId.DAM), isPerfect = false).third
+        val towerRes = GameEngine.completeEndgameProject(endgame, FacilityId.RADIO_TOWER)
+        assertTrue("Radio Tower failed: ${towerRes.message}", towerRes.success)
+        endgame = towerRes.state
+        assertTrue(GameRules.hasRadioTower(endgame))
+        val boostedPerchDam = GameRules.fishingSpeciesOdds(endgame.copy(location = LocationId.DAM), isPerfect = false).third
+        assertTrue("Radio Tower must boost rare Perch odds ($boostedPerchDam > $basePerchDam)", boostedPerchDam > basePerchDam)
+        val forecast = GameEngine.listenToRadio(endgame.copy(location = LocationId.GARAGE))
+        assertTrue(forecast.success)
+        assertTrue("Radio Tower must add tomorrow forecast to Radio", forecast.message.contains("Tomorrow", ignoreCase = true))
+
+        // Project C: Mercer Pickup Truck -> -40% travel time & -1⚡ travel stamina across all routes!
+        val beforeTruck = GameRules.walkPlan(endgame.copy(location = LocationId.GARAGE), LocationId.RAIL_YARD)
+        val pickupRes = GameEngine.completeEndgameProject(endgame, FacilityId.MERCER_PICKUP)
+        assertTrue("Mercer Pickup failed: ${pickupRes.message}", pickupRes.success)
+        endgame = pickupRes.state
+        assertTrue(GameRules.hasMercerPickup(endgame))
+        assertTrue("valley_restoration_complete" in endgame.flags)
+        val afterTruck = GameRules.walkPlan(endgame.copy(location = LocationId.GARAGE), LocationId.RAIL_YARD)
+        assertTrue("Pickup Truck must cut travel time by ~40% (${afterTruck.totalMinutes} < ${beforeTruck.totalMinutes})", afterTruck.totalMinutes < beforeTruck.totalMinutes)
+        assertTrue("Pickup Truck must cut travel stamina (${afterTruck.totalStamina} < ${beforeTruck.totalStamina})", afterTruck.totalStamina < beforeTruck.totalStamina)
+
+        // Codec persistence check for all v3.1.0 fields!
+        val rt = GameStateCodec.decode(GameStateCodec.encode(endgame.copy(hungerRemainderMin = 11, waterRemainderMin = 7, damIronBar = 4)))
+        assertEquals(11, rt.hungerRemainderMin)
+        assertEquals(7, rt.waterRemainderMin)
+        assertEquals(4, rt.damIronBar)
+        assertTrue(FacilityId.VALLEY_CLINIC in rt.facilities)
+        assertTrue(FacilityId.RADIO_TOWER in rt.facilities)
+        assertTrue(FacilityId.MERCER_PICKUP in rt.facilities)
     }
 }

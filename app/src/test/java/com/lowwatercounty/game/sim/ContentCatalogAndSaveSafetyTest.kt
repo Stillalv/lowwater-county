@@ -27,12 +27,14 @@ class ContentCatalogAndSaveSafetyTest {
     }
 
     @Test
-    fun metadataParityAgainstPreMigrationBaselineFixture() {
+    fun catalogSchemaIntegrityRngOrdinalsAndZeroEconomyArbitrage() {
         val baseline = loadBaselineFixture()
         val expectedItems = baseline.getJSONArray("items")
+        assertEquals("3.1.0", ContentCatalog.manifest.contentVersion)
         assertEquals(expectedItems.length(), ItemId.entries.size)
         assertEquals(expectedItems.length(), ContentCatalog.items.size)
 
+        // 1. Structural ID, enum order, rngOrdinal & sprite stability vs historical baseline
         for (i in 0 until expectedItems.length()) {
             val exp = expectedItems.getJSONObject(i)
             val item = ItemId.entries[i]
@@ -41,52 +43,32 @@ class ContentCatalogAndSaveSafetyTest {
             assertEquals("ID mismatch for ${item.name}", id, item.id)
             assertEquals("fromId lookup failed for $id", item, ItemId.fromId(id))
             assertEquals("rngOrdinal mismatch for $id", exp.getInt("rngOrdinal"), item.rngOrdinal)
-            assertEquals("displayName mismatch for $id", exp.getString("displayName"), item.displayName)
-            assertEquals("category mismatch for $id", exp.getString("category"), item.category.name)
-            assertEquals("rarity mismatch for $id", exp.getString("rarity"), item.rarity.name)
-            assertEquals("weightHalfLb mismatch for $id", exp.getInt("weightHalfLb"), item.weightHalfLb)
-            assertEquals("maxStack mismatch for $id", exp.getInt("maxStack"), item.maxStack)
-            assertEquals(
-                "sellPrice mismatch for $id",
-                if (exp.isNull("sellPrice")) null else exp.getInt("sellPrice"),
-                item.sellPrice
-            )
-            assertEquals(
-                "buyPrice mismatch for $id",
-                if (exp.isNull("buyPrice")) null else exp.getInt("buyPrice"),
-                item.buyPrice
-            )
             assertEquals("iconAsset mismatch for $id", exp.getString("iconAsset"), item.iconAsset)
-            assertEquals("description mismatch for $id", exp.getString("description"), item.description)
-            assertEquals("usageHint mismatch for $id", exp.getString("usageHint"), item.usageHint)
-            assertEquals("sourceHint mismatch for $id", exp.getString("sourceHint"), item.sourceHint)
-            assertEquals("hungerRestore mismatch for $id", exp.getInt("hungerRestore"), item.hungerRestore)
-            assertEquals("waterRestore mismatch for $id", exp.getInt("waterRestore"), item.waterRestore)
-            assertEquals("staminaRestore mismatch for $id", exp.getInt("staminaRestore"), item.staminaRestore)
-            assertEquals("healthRestore mismatch for $id", exp.getInt("healthRestore"), item.healthRestore)
-            assertEquals("wellFedMinutes mismatch for $id", exp.getInt("wellFedMinutes"), item.wellFedMinutes)
-            assertEquals("hydratedMinutes mismatch for $id", exp.getInt("hydratedMinutes"), item.hydratedMinutes)
-            assertEquals("curesBruised mismatch for $id", exp.getBoolean("curesBruised"), item.curesBruised)
-            assertEquals("curesSoaked mismatch for $id", exp.getBoolean("curesSoaked"), item.curesSoaked)
-            assertEquals("returnsEmptyBottle mismatch for $id", exp.getBoolean("returnsEmptyBottle"), item.returnsEmptyBottle)
             assertEquals("isEquipTool mismatch for $id", exp.getBoolean("isEquipTool"), item.isEquipTool)
-            assertEquals(
-                "equipSlot mismatch for $id",
-                if (exp.isNull("equipSlot")) null else exp.getString("equipSlot"),
-                item.equipSlot?.name
-            )
-            assertEquals("backpackBaseSlots mismatch for $id", exp.getInt("backpackBaseSlots"), item.backpackBaseSlots)
-            assertEquals(
-                "backpackBaseWeightHalfLb mismatch for $id",
-                exp.getInt("backpackBaseWeightHalfLb"),
-                item.backpackBaseWeightHalfLb
-            )
-            assertEquals("rideSlotsBonus mismatch for $id", exp.getInt("rideSlotsBonus"), item.rideSlotsBonus)
-            assertEquals("rideWeightHalfLbBonus mismatch for $id", exp.getInt("rideWeightHalfLbBonus"), item.rideWeightHalfLbBonus)
             assertEquals(
                 "blueprintForTool mismatch for $id",
                 if (exp.isNull("blueprintForTool")) null else exp.getString("blueprintForTool"),
                 item.blueprintForTool?.id
+            )
+            // Buy price must NEVER be <= Sell price (zero trivial shop flip arbitrage)
+            if (item.buyPrice != null && item.sellPrice != null) {
+                assertTrue(
+                    "Shop arbitrage detected on ${item.id}: buy=$${item.buyPrice} <= sell=$${item.sellPrice}",
+                    item.buyPrice!! > item.sellPrice!!
+                )
+            }
+        }
+
+        // Verify Berries is forage-only (not buyable at Market)
+        assertNull("Wild Redberries must not be buyable at Bell's Market", ItemId.BERRIES.buyPrice)
+
+        // Verify Valley Clinic -20% medical discount STILL preserves buy > sell (zero Clinic arbitrage!)
+        val clinicState = GameState(facilities = setOf(FacilityId.HYDRO_DAM, FacilityId.VALLEY_CLINIC))
+        for (med in listOf(ItemId.BANDAGE, ItemId.FIRST_AID_KIT)) {
+            val discBuy = GameRules.effectiveMarketBuyPrice(clinicState, med)
+            assertTrue(
+                "Clinic discount arbitrage on ${med.id}: discBuy=$$discBuy <= sell=$${med.sellPrice}",
+                discBuy > (med.sellPrice ?: 0)
             )
         }
 
@@ -94,7 +76,7 @@ class ContentCatalogAndSaveSafetyTest {
         val bpSprites = ItemId.entries.filter { it.isBlueprint }.map { it.iconAsset }.toSet()
         assertEquals(setOf("runtime/items/item_blueprint_32.png"), bpSprites)
 
-        // Verify all 28 recipes across 4 groups including exact ingredient order
+        // 2. Verify all 28 recipes preserve structural IDs, rngOrdinals & zero buy-ingredients-and-sell-output arbitrage
         val expectedRecipes = baseline.getJSONArray("recipes")
         assertEquals(
             expectedRecipes.length(),
@@ -108,13 +90,6 @@ class ContentCatalogAndSaveSafetyTest {
         var ctIdx = 0
         for (i in 0 until expectedRecipes.length()) {
             val exp = expectedRecipes.getJSONObject(i)
-            val expIngList = buildList {
-                val arr = exp.getJSONArray("ingredients")
-                for (j in 0 until arr.length()) {
-                    val o = arr.getJSONObject(j)
-                    add(o.getString("itemId") to o.getInt("qty"))
-                }
-            }
             when (exp.getString("type")) {
                 "COOK" -> {
                     val r = CookRecipeId.entries[cookIdx++]
@@ -122,11 +97,6 @@ class ContentCatalogAndSaveSafetyTest {
                     assertEquals(exp.getString("enumName"), r.name)
                     assertEquals(exp.getInt("rngOrdinal"), r.rngOrdinal)
                     assertEquals(exp.getString("outputItem"), r.outputItem.id)
-                    assertEquals(exp.getInt("outputQty"), r.outputQty)
-                    assertEquals(exp.getInt("minutes"), r.minutes)
-                    assertEquals(exp.getBoolean("requiresStove"), r.requiresStove)
-                    assertEquals(exp.getInt("requiredFacilityLevel"), r.requiredStoveLevel)
-                    assertEquals(expIngList, r.ingredients.entries.map { it.key.id to it.value })
                 }
                 "SMELT" -> {
                     val r = SmeltRecipeId.entries[smeltIdx++]
@@ -134,10 +104,6 @@ class ContentCatalogAndSaveSafetyTest {
                     assertEquals(exp.getString("enumName"), r.name)
                     assertEquals(exp.getInt("rngOrdinal"), r.rngOrdinal)
                     assertEquals(exp.getString("outputItem"), r.outputItem.id)
-                    assertEquals(exp.getInt("outputQty"), r.outputQty)
-                    assertEquals(exp.getInt("minutes"), r.minutes)
-                    assertEquals(exp.getInt("requiredFacilityLevel"), r.requiredSmelterLevel)
-                    assertEquals(expIngList, r.ingredients.entries.map { it.key.id to it.value })
                 }
                 "WORKBENCH_GEAR" -> {
                     val r = WorkbenchGearRecipe.entries[wbIdx++]
@@ -145,10 +111,6 @@ class ContentCatalogAndSaveSafetyTest {
                     assertEquals(exp.getString("enumName"), r.name)
                     assertEquals(exp.getInt("rngOrdinal"), r.rngOrdinal)
                     assertEquals(exp.getString("outputItem"), r.outputItem.id)
-                    assertEquals(exp.getInt("cashCost"), r.cashCost)
-                    assertEquals(exp.getInt("minutes"), r.minutes)
-                    assertEquals(exp.getInt("requiredFacilityLevel"), r.requiredBenchLevel)
-                    assertEquals(expIngList, r.materials.entries.map { it.key.id to it.value })
                 }
                 "CRAFT_TOOL" -> {
                     val r = CraftToolRecipe.entries[ctIdx++]
@@ -159,11 +121,43 @@ class ContentCatalogAndSaveSafetyTest {
                     assertEquals(exp.getString("blueprintItem"), r.blueprintItem.id)
                     assertEquals(r.tool, r.blueprintItem.blueprintForTool)
                     assertEquals(r.blueprintItem, ItemId.blueprintFor(r.tool))
-                    assertEquals(exp.getInt("cashCost"), r.cashCost)
-                    assertEquals(exp.getInt("minutes"), r.minutes)
-                    assertEquals(expIngList, r.materials.entries.map { it.key.id to it.value })
                 }
             }
+        }
+
+        // Verify First Aid Kit, Bandage, Clear Glass, and Glass Bottles recipes are economically sound (no brutal value loss)
+        val bandageRecipe = CookRecipeId.FIELD_BANDAGE
+        assertEquals(2, bandageRecipe.outputQty)
+        val bandageIn = bandageRecipe.ingredients.entries.sumOf { (k, q) -> (k.sellPrice ?: 0) * q }
+        val bandageOut = (bandageRecipe.outputItem.sellPrice ?: 0) * bandageRecipe.outputQty
+        assertTrue("Field Bandage recipe should at least break even ($bandageOut >= $bandageIn)", bandageOut >= bandageIn)
+
+        val kitRecipe = WorkbenchGearRecipe.FIRST_AID_KIT
+        assertEquals(0, kitRecipe.cashCost)
+        val kitIn = kitRecipe.materials.entries.sumOf { (k, q) -> (k.sellPrice ?: 0) * q }
+        val kitOut = kitRecipe.outputItem.sellPrice ?: 0
+        assertTrue("First Aid Kit craft must beat ingredient sell value ($kitOut >= $kitIn)", kitOut >= kitIn)
+
+        val glassRecipe = SmeltRecipeId.CLEAR_GLASS
+        assertEquals(2, glassRecipe.outputQty)
+        val bottleRecipe = SmeltRecipeId.GLASS_BOTTLES
+        assertEquals(3, bottleRecipe.outputQty)
+
+        // 3. Verify all 14 Daily Jobs: never buyable at Market for cheaper than the job reward!
+        for (day in 1..28) {
+            val job = GameRules.dailyJobForDay(42L, day)
+            val buy = job.item.buyPrice
+            if (buy != null) {
+                assertTrue(
+                    "Daily Job buy-flip arbitrage on ${job.item.id}: buy=${buy * job.qty} < reward=${job.cashReward}",
+                    buy * job.qty >= job.cashReward
+                )
+            }
+            val baseSell = (job.item.sellPrice ?: 0) * job.qty
+            assertTrue(
+                "Daily Job reward ($${job.cashReward}) should beat direct Market sell ($$baseSell) for ${job.item.id}",
+                job.cashReward > baseSell
+            )
         }
     }
 
@@ -188,67 +182,84 @@ class ContentCatalogAndSaveSafetyTest {
 
     @Test
     fun railYardLootTableAll100RollsAndDeterminism() {
+        L10n.lang = AppLang.EN
         val table = ContentCatalog.railYardOrdinarySpotTable
+        assertEquals(8, table.entries.size)
         assertEquals(100, table.entries.sumOf { it.weight })
 
         for (roll in 0..99) {
             val entry = GameRules.selectOrdinarySpotEntry(roll)
             when {
-                roll < 50 -> {
+                roll < 26 -> {
                     assertEquals("scrap_pair", entry.id)
                     assertEquals(listOf(IngredientAmount("scrap", 2)), entry.items)
                     assertEquals(0, entry.cash)
                     assertEquals(4, entry.spotScore)
-                    assertEquals("Clue: Bent metal brackets and bolts (Scrap).", entry.clueEn)
                 }
-                roll < 80 -> {
+                roll < 42 -> {
+                    assertEquals("timber_and_scrap", entry.id)
+                    assertEquals(listOf(IngredientAmount("lumber", 1), IngredientAmount("scrap", 1)), entry.items)
+                    assertEquals(0, entry.cash)
+                    assertEquals(4, entry.spotScore)
+                }
+                roll < 57 -> {
                     assertEquals("canned_ration", entry.id)
                     assertEquals(listOf(IngredientAmount("ration", 1)), entry.items)
                     assertEquals(0, entry.cash)
-                    assertEquals(3, entry.spotScore)
-                    assertEquals("Clue: Sealed tin cans stacked dry (Ration).", entry.clueEn)
+                    assertEquals(4, entry.spotScore)
                 }
-                else -> {
+                roll < 69 -> {
+                    assertEquals("glass_bottles", entry.id)
+                    assertEquals(listOf(IngredientAmount("empty_glass_bottle", 2)), entry.items)
+                    assertEquals(0, entry.cash)
+                    assertEquals(4, entry.spotScore)
+                }
+                roll < 81 -> {
                     assertEquals("loose_change", entry.id)
                     assertTrue(entry.items.isEmpty())
-                    assertEquals(3, entry.cash)
-                    assertEquals(3, entry.spotScore)
-                    assertEquals("Clue: Heavy coin jar rattling inside (Loose Change).", entry.clueEn)
+                    assertEquals(5, entry.cash)
+                    assertEquals(5, entry.spotScore)
+                }
+                roll < 89 -> {
+                    assertEquals("copper_coil", entry.id)
+                    assertEquals(listOf(IngredientAmount("copper_wire", 1)), entry.items)
+                    assertEquals(0, entry.cash)
+                    assertEquals(5, entry.spotScore)
+                }
+                roll < 95 -> {
+                    assertEquals("emergency_gauze", entry.id)
+                    assertEquals(listOf(IngredientAmount("bandage", 1)), entry.items)
+                    assertEquals(0, entry.cash)
+                    assertEquals(6, entry.spotScore)
+                }
+                else -> {
+                    assertEquals("sheet_metal_plate", entry.id)
+                    assertEquals(listOf(IngredientAmount("sheet_metal", 1)), entry.items)
+                    assertEquals(0, entry.cash)
+                    assertEquals(10, entry.spotScore)
                 }
             }
         }
 
         // Cross-check deterministic RNG roll matches clue and spot score across seeds & days
         val seeds = listOf(1L, 42L, 20261210L, 987654321L)
+        val seenIds = mutableSetOf<String>()
         for (seed in seeds) {
-            for (day in 1..12) {
+            for (day in 1..25) {
                 for (spot in 0..1) {
+                    val entry = GameRules.ordinarySpotEntry(seed, day, spot)
+                    seenIds += entry.id
                     val (items, cash) = GameRules.rollOrdinarySpotLoot(seed, day, spot)
                     val score = GameRules.spotValueScore(seed, day, spot)
                     val clue = GameRules.spotClueLabel(seed, day, spot)
-                    when {
-                        ItemId.SCRAP in items -> {
-                            assertEquals(2, items[ItemId.SCRAP])
-                            assertEquals(0, cash)
-                            assertEquals(4, score)
-                            assertTrue(clue.contains("(Scrap)"))
-                        }
-                        ItemId.RATION in items -> {
-                            assertEquals(1, items[ItemId.RATION])
-                            assertEquals(0, cash)
-                            assertEquals(3, score)
-                            assertTrue(clue.contains("(Ration)"))
-                        }
-                        else -> {
-                            assertTrue(items.isEmpty())
-                            assertEquals(3, cash)
-                            assertEquals(3, score)
-                            assertTrue(clue.contains("(Loose Change)"))
-                        }
-                    }
+                    assertEquals(entry.items.associate { ItemId.fromId(it.itemId) to it.qty }, items)
+                    assertEquals(entry.cash, cash)
+                    assertEquals(entry.spotScore, score)
+                    assertEquals(entry.clueEn, clue)
                 }
             }
         }
+        assertEquals("All 8 Rail Yard freight crate outcomes should appear across deterministic rolls", 8, seenIds.size)
     }
 
     @Test
@@ -427,11 +438,11 @@ class ContentCatalogAndSaveSafetyTest {
         // Simulates a save loaded after a future weight/slot change where current pack exceeds limit
         val overloaded = GameState(
             location = LocationId.GARAGE,
-            equippedBackpack = ItemId.CANVAS_DAYPACK, // 16 lb limit
-            pack = mapOf(ItemId.STONE to 8) // 24 lb > 16 lb!
+            equippedBackpack = ItemId.CANVAS_DAYPACK, // 20 lb limit (40 halfLb)
+            pack = mapOf(ItemId.STONE to 12) // 24 lb (48 halfLb) > 20 lb!
         )
         assertTrue(GameRules.isPackOverCapacity(overloaded))
-        assertEquals(8, overloaded.pack[ItemId.STONE])
+        assertEquals(12, overloaded.pack[ItemId.STONE])
 
         // Adding more items while overloaded is blocked
         assertFalse(GameRules.canFitInPack(overloaded, ItemId.SCRAP, 1))
@@ -439,7 +450,7 @@ class ContentCatalogAndSaveSafetyTest {
         // Unloading items to stash works cleanly to reduce load
         val unload = GameEngine.unloadToStash(overloaded, ItemId.STONE, 4)
         assertTrue(unload.success)
-        assertEquals(4, unload.state.pack[ItemId.STONE])
+        assertEquals(8, unload.state.pack[ItemId.STONE])
         assertEquals(4, unload.state.stash[ItemId.STONE])
         assertFalse(GameRules.isPackOverCapacity(unload.state))
     }

@@ -22,7 +22,8 @@ object CountyGraph {
         from: LocationId,
         to: LocationId,
         bridgeOpen: Boolean,
-        wellFed: Boolean
+        wellFed: Boolean,
+        pickupRestored: Boolean = false
     ): RoutePlan {
         if (from == to) {
             return RoutePlan(listOf(from), emptyList(), 0, 0, false, null)
@@ -70,8 +71,9 @@ object CountyGraph {
         pathNodes.reverse()
         pathEdges.reverse()
 
-        val staminaPerEdge = (4 - if (wellFed) 1 else 0).coerceAtLeast(0)
-        val totalMinutes = pathEdges.sumOf { it.minutes }
+        val staminaPerEdge = (4 - (if (wellFed) 1 else 0) - (if (pickupRestored) 1 else 0)).coerceAtLeast(1)
+        val rawMinutes = pathEdges.sumOf { it.minutes }
+        val totalMinutes = if (pickupRestored) ((rawMinutes * 60 + 50) / 100).coerceAtLeast(5) else rawMinutes
         val totalStamina = pathEdges.size * staminaPerEdge
         val usesBridge = pathEdges.any { it.requiresBridge }
 
