@@ -1208,6 +1208,7 @@ class InventoryAndObjectivesTest {
             minuteOfDay = 10 * 60,
             cash = 0,
             facilities = setOf(FacilityId.COUNTY_FOOTBRIDGE),
+            supplyOrder = SupplyOrderState(claimedGarageSign = true, claimedResidentStory = true),
             pack = mapOf(reqMat to 6)
         )
         val supplyPaid = GameEngine.completeSupplyOrder(supplyState, SupplyRewardChoice.CASH_PAYOUT)
