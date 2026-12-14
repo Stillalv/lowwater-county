@@ -171,48 +171,46 @@ enum class ItemId(val id: String) {
     HUNTING_BOW("hunting_bow"),
     LEATHER_HUNTER_VEST("leather_hunter_vest");
 
-    val definition: ItemDefinition get() = defsByOrdinal[ordinal]
-    val rngOrdinal: Int get() = definition.rngOrdinal
-    val displayName: String get() = definition.displayName
-    val category: ItemCategory get() = definition.category
-    val weightHalfLb: Int get() = definition.weightHalfLb
-    val maxStack: Int get() = definition.maxStack
-    val sellPrice: Int? get() = definition.sellPrice
-    val buyPrice: Int? get() = definition.buyPrice
-    val iconAsset: String get() = definition.iconAsset
-    val description: String get() = definition.description
-    val usageHint: String get() = definition.usageHint
-    val sourceHint: String get() = definition.sourceHint
-    val hungerRestore: Int get() = definition.hungerRestore
-    val waterRestore: Int get() = definition.waterRestore
-    val staminaRestore: Int get() = definition.staminaRestore
-    val healthRestore: Int get() = definition.healthRestore
-    val wellFedMinutes: Int get() = definition.wellFedMinutes
-    val hydratedMinutes: Int get() = definition.hydratedMinutes
-    val curesBruised: Boolean get() = definition.curesBruised
-    val curesSoaked: Boolean get() = definition.curesSoaked
-    val returnsEmptyBottle: Boolean get() = definition.returnsEmptyBottle
-    val isEquipTool: Boolean get() = definition.isEquipTool
-    val equipSlot: EquipSlot? get() = definition.equipSlot
-    val backpackBaseSlots: Int get() = definition.backpackBaseSlots
-    val backpackBaseWeightHalfLb: Int get() = definition.backpackBaseWeightHalfLb
-    val rideSlotsBonus: Int get() = definition.rideSlotsBonus
-    val rideWeightHalfLbBonus: Int get() = definition.rideWeightHalfLbBonus
+    val definition: ItemDefinition = GeneratedContentCatalog.itemsById.getValue(id)
+    val rngOrdinal: Int = definition.rngOrdinal
+    val displayName: String = definition.displayName
+    val category: ItemCategory = definition.category
+    val weightHalfLb: Int = definition.weightHalfLb
+    val maxStack: Int = definition.maxStack
+    val sellPrice: Int? = definition.sellPrice
+    val buyPrice: Int? = definition.buyPrice
+    val iconAsset: String = definition.iconAsset
+    val description: String = definition.description
+    val usageHint: String = definition.usageHint
+    val sourceHint: String = definition.sourceHint
+    val hungerRestore: Int = definition.hungerRestore
+    val waterRestore: Int = definition.waterRestore
+    val staminaRestore: Int = definition.staminaRestore
+    val healthRestore: Int = definition.healthRestore
+    val wellFedMinutes: Int = definition.wellFedMinutes
+    val hydratedMinutes: Int = definition.hydratedMinutes
+    val curesBruised: Boolean = definition.curesBruised
+    val curesSoaked: Boolean = definition.curesSoaked
+    val returnsEmptyBottle: Boolean = definition.returnsEmptyBottle
+    val isEquipTool: Boolean = definition.isEquipTool
+    val equipSlot: EquipSlot? = definition.equipSlot
+    val backpackBaseSlots: Int = definition.backpackBaseSlots
+    val backpackBaseWeightHalfLb: Int = definition.backpackBaseWeightHalfLb
+    val rideSlotsBonus: Int = definition.rideSlotsBonus
+    val rideWeightHalfLbBonus: Int = definition.rideWeightHalfLbBonus
     val blueprintForTool: ItemId? get() = blueprintTargetByOrdinal[ordinal]
-    val rarity: ItemRarity get() = definition.rarity
+    val rarity: ItemRarity = definition.rarity
 
-    val isEdible: Boolean get() = definition.isEdible
-    val isDrinkable: Boolean get() = definition.isDrinkable
-    val isMedical: Boolean get() = definition.isMedical
-    val isBlueprint: Boolean get() = definition.isBlueprint
+    val isEdible: Boolean = definition.isEdible
+    val isDrinkable: Boolean = definition.isDrinkable
+    val isMedical: Boolean = definition.isMedical
+    val isBlueprint: Boolean = definition.isBlueprint
 
     companion object {
-        private val defsByOrdinal: Array<ItemDefinition> =
-            Array(entries.size) { idx -> GeneratedContentCatalog.itemsById.getValue(entries[idx].id) }
         private val byId: Map<String, ItemId> = entries.associateBy { it.id }
         private val blueprintTargetByOrdinal: Array<ItemId?> =
             Array(entries.size) { idx ->
-                defsByOrdinal[idx].blueprintForToolId?.let { targetId ->
+                entries[idx].definition.blueprintForToolId?.let { targetId ->
                     byId[targetId] ?: throw IllegalStateException("Missing blueprint target ItemId '$targetId'")
                 }
             }

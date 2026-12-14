@@ -2,7 +2,7 @@ package com.lowwatercounty.game.sim
 
 /**
  * Immutable read-only metadata definitions populated at build time by [GeneratedContentCatalog]
- * from `app/src/main/content/*.json`. Never modified at runtime.
+ * from JSON files under `app/src/main/content/`. Never modified at runtime.
  */
 data class ItemDefinition(
     val id: String,
