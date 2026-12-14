@@ -30,7 +30,7 @@ class ContentCatalogAndSaveSafetyTest {
     fun catalogSchemaIntegrityRngOrdinalsAndZeroEconomyArbitrage() {
         val baseline = loadBaselineFixture()
         val expectedItems = baseline.getJSONArray("items")
-        assertEquals("3.1.0", ContentCatalog.manifest.contentVersion)
+        assertEquals("3.1.0", ContentCatalog.contentVersion)
         assertEquals(expectedItems.length(), ItemId.entries.size)
         assertEquals(expectedItems.length(), ContentCatalog.items.size)
 
@@ -247,7 +247,7 @@ class ContentCatalogAndSaveSafetyTest {
         for (seed in seeds) {
             for (day in 1..25) {
                 for (spot in 0..1) {
-                    val entry = GameRules.ordinarySpotEntry(seed, day, spot)
+                    val entry = GameRules.rollOrdinarySpotEntry(seed, day, spot)
                     seenIds += entry.id
                     val (items, cash) = GameRules.rollOrdinarySpotLoot(seed, day, spot)
                     val score = GameRules.spotValueScore(seed, day, spot)
