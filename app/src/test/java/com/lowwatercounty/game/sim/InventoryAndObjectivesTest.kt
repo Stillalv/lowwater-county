@@ -1127,10 +1127,10 @@ class InventoryAndObjectivesTest {
 
         val dropBoxMarket = staffedMarket.copy(minuteOfDay = 20 * 60) // After 6 PM -> Drop Box 85%
         assertFalse(GameRules.isMarketStaffed(dropBoxMarket))
-        assertEquals(18, GameRules.effectiveMarketSellTotal(dropBoxMarket, ItemId.YELLOW_PERCH, 2)) // floor(22 * 0.85) = 18
+        assertEquals(19, GameRules.effectiveMarketSellTotal(dropBoxMarket, ItemId.YELLOW_PERCH, 2)) // round(22 * 0.85) = 19
         val soldDropBox = GameEngine.sellToMarket(dropBoxMarket, ItemId.YELLOW_PERCH, 2)
         assertTrue(soldDropBox.success)
-        assertEquals(18, soldDropBox.state.cash)
+        assertEquals(19, soldDropBox.state.cash)
 
         // 3. Location-accurate drops: Wire Snare catches wild game (Venison/Boar + Leather), NEVER Canned Ration!
         var sawVenison = false
@@ -1188,7 +1188,8 @@ class InventoryAndObjectivesTest {
         assertEquals(5, GameState.MAX_SKILL_RANK)
         assertEquals(1, GameRules.levelForXp(0))
         assertEquals(2, GameRules.levelForXp(100))
-        assertEquals(12, GameRules.levelForXp(2600))
+        assertEquals(6, GameRules.levelForXp(900))
+        assertEquals(12, GameRules.levelForXp(3450))
         val masterSkills = GameState(
             location = LocationId.MARKET,
             skills = mapOf(SkillId.STRENGTH to 5, SkillId.MECHANICS to 5, SkillId.INSIGHT to 5)
