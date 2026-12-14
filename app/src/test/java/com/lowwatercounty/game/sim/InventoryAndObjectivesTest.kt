@@ -1172,15 +1172,15 @@ class InventoryAndObjectivesTest {
         repeat(4) {
             fishState = GameEngine.fishAtWater(fishState.copy(stamina = 60)).also { assertTrue(it.success) }.state
         }
-        assertEquals(4, fishState.fishedToday)
+        assertEquals(4, fishState.fishCountToday)
         assertEquals(7, GameRules.fishStaminaCost(fishState)) // Tired water +2⚡!
-        val freshPerchOdds = GameRules.fishingSpeciesOdds(fishState.copy(fishedToday = 0), isPerfect = false).third
+        val freshPerchOdds = GameRules.fishingSpeciesOdds(fishState.copy(fishCountToday = 0), isPerfect = false).third
         val tiredPerchOdds = GameRules.fishingSpeciesOdds(fishState, isPerfect = false).third
         assertTrue("Tired water (casts 5-6) should lower Perch odds ($tiredPerchOdds < $freshPerchOdds)", tiredPerchOdds < freshPerchOdds)
         repeat(2) {
             fishState = GameEngine.fishAtWater(fishState.copy(stamina = 60)).also { assertTrue(it.success) }.state
         }
-        assertEquals(6, fishState.fishedToday)
+        assertEquals(6, fishState.fishCountToday)
         assertFalse("7th cast in a single day must be blocked", GameEngine.fishAtWater(fishState.copy(stamina = 60)).success)
 
         // 5. Level 12 & Skill Rank 5 perks: Mechanics 5 (-15% build cash) & Insight 5 (+15% Daily Job payout)
@@ -1200,15 +1200,17 @@ class InventoryAndObjectivesTest {
         assertTrue("Insight 5 must boost Daily Job payout ($masterJobPayout > ${dayJob.cashReward})", masterJobPayout > dayJob.cashReward)
 
         // Supply Order cash payout now beats raw sell ($18 > $12 for 6 lumber/scrap/stone)!
+        val reqMat = GameRules.supplyOrderMaterial(1)
         val supplyState = GameState(
+            day = 1,
             location = LocationId.MARKET,
             minuteOfDay = 10 * 60,
             cash = 0,
-            pack = mapOf(ItemId.LUMBER to 6),
-            flags = setOf("supply.reward.cp", "supply.reward.trust")
+            facilities = setOf(FacilityId.COUNTY_FOOTBRIDGE),
+            pack = mapOf(reqMat to 6)
         )
-        val supplyPaid = GameEngine.deliverSupplyOrder(supplyState, ItemId.LUMBER)
-        assertTrue(supplyPaid.success)
+        val supplyPaid = GameEngine.completeSupplyOrder(supplyState, SupplyRewardChoice.CASH_PAYOUT)
+        assertTrue("Expected Supply Order cash payout to succeed: ${supplyPaid.message}", supplyPaid.success)
         assertEquals(18, supplyPaid.state.cash)
 
         // 6. All 3 Post-Dam County Restoration Projects!
