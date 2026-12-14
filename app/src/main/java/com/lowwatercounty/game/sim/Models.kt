@@ -215,7 +215,7 @@ enum class ItemId(val id: String) {
                 }
             }
         private val blueprintByTool: Map<ItemId, ItemId> = buildMap {
-            for (item in entries) {
+            for (item in ItemId.entries) {
                 blueprintTargetByOrdinal[item.ordinal]?.let { target -> put(target, item) }
             }
         }
