@@ -197,7 +197,7 @@ object GameStateCodec {
                 yardSpots[idx] = SearchSpotState(
                     spotIndex = idx,
                     searchedDay = s.optInt("searchedDay", 0),
-                    remainingItems = decodeItemMap(s.optJSONObject("remainingItems")),
+                    remainingItems = decodeItemMap(s.optJSONObject("remainingItems"), "yardSpots[$idx].remainingItems"),
                     cashFound = s.optInt("cashFound", 0),
                     clueRevealed = s.optBoolean("clueRevealed", false)
                 )
@@ -241,29 +241,21 @@ object GameStateCodec {
             level = obj.getInt("level"),
             cp = obj.getInt("cp"),
             skills = skills,
-            pack = decodeItemMap(obj.optJSONObject("pack")),
-            stash = decodeItemMap(obj.optJSONObject("stash")),
-            questStash = decodeStringSet(obj.optJSONArray("questStash")).map { ItemId.fromId(it) }.toSet(),
-            craftedTools = decodeStringSet(obj.optJSONArray("craftedTools")).map { ItemId.fromId(it) }.toSet(),
+            pack = decodeItemMap(obj.optJSONObject("pack"), "pack"),
+            stash = decodeItemMap(obj.optJSONObject("stash"), "stash"),
+            questStash = decodeItemSet(obj.optJSONArray("questStash"), "questStash"),
+            craftedTools = decodeItemSet(obj.optJSONArray("craftedTools"), "craftedTools"),
             unlockedBlueprints = (
-                decodeStringSet(obj.optJSONArray("unlockedBlueprints")).map { ItemId.fromId(it) } +
-                    decodeStringSet(obj.optJSONArray("craftedTools")).map { ItemId.fromId(it) }
+                decodeItemSet(obj.optJSONArray("unlockedBlueprints"), "unlockedBlueprints") +
+                    decodeItemSet(obj.optJSONArray("craftedTools"), "craftedTools")
                 ).toSet(),
-            blueprintPity = decodeItemMap(obj.optJSONObject("blueprintPity")),
+            blueprintPity = decodeItemMap(obj.optJSONObject("blueprintPity"), "blueprintPity"),
             facilities = decodeStringSet(obj.optJSONArray("facilities")).map { FacilityId.fromId(it) }.toSet(),
             facilityLevels = decodeFacilityLevels(obj.optJSONObject("facilityLevels")),
-            equippedBackpack = runCatching {
-                ItemId.fromId(obj.optString("equippedBackpack", ItemId.CANVAS_DAYPACK.id))
-            }.getOrDefault(ItemId.CANVAS_DAYPACK),
-            equippedRide = if (obj.has("equippedRide") && !obj.isNull("equippedRide")) {
-                runCatching { ItemId.fromId(obj.getString("equippedRide")) }.getOrNull()
-            } else null,
-            equippedHand = if (obj.has("equippedHand") && !obj.isNull("equippedHand")) {
-                runCatching { ItemId.fromId(obj.getString("equippedHand")) }.getOrNull()
-            } else null,
-            equippedBody = if (obj.has("equippedBody") && !obj.isNull("equippedBody")) {
-                runCatching { ItemId.fromId(obj.getString("equippedBody")) }.getOrNull()
-            } else null,
+            equippedBackpack = decodeOptionalItemField(obj, "equippedBackpack") ?: ItemId.CANVAS_DAYPACK,
+            equippedRide = decodeOptionalItemField(obj, "equippedRide"),
+            equippedHand = decodeOptionalItemField(obj, "equippedHand"),
+            equippedBody = decodeOptionalItemField(obj, "equippedBody"),
             garden = garden,
             harvestCount = obj.optInt("harvestCount", 0),
             footbridgeLumber = obj.optInt("footbridgeLumber", 0),
@@ -306,13 +298,13 @@ object GameStateCodec {
             worldSeed = obj.optLong("worldSeed", 20261210L),
             yardSpots = yardSpots,
             boxcarSearchedDay = obj.optInt("boxcarSearchedDay", 0),
-            boxcarRemainingItems = decodeItemMap(obj.optJSONObject("boxcarRemainingItems")),
+            boxcarRemainingItems = decodeItemMap(obj.optJSONObject("boxcarRemainingItems"), "boxcarRemainingItems"),
             contestedCheckedDay = obj.optInt("contestedCheckedDay", 0),
             bestSpotRevealedDay = obj.optInt("bestSpotRevealedDay", 0),
             bestSpotIndex = if (obj.has("bestSpotIndex") && !obj.isNull("bestSpotIndex")) obj.getInt("bestSpotIndex") else null,
             pendingConflict = pendingConflict,
             pendingShareDecision = obj.optBoolean("pendingShareDecision", false),
-            pendingShareItem = if (obj.has("pendingShareItem") && !obj.isNull("pendingShareItem")) ItemId.fromId(obj.getString("pendingShareItem")) else null,
+            pendingShareItem = decodeOptionalItemField(obj, "pendingShareItem"),
             journalEntries = decodeStringList(obj.optJSONArray("journalEntries")),
             supplyOrder = supplyOrder,
             completedEventKeys = decodeStringSet(obj.optJSONArray("completedEventKeys")),
@@ -326,6 +318,33 @@ object GameStateCodec {
         map.forEach { (item, qty) -> if (qty > 0) put(item.id, qty) }
     }
 
+    private fun decodeOptionalItemField(obj: JSONObject, fieldName: String): ItemId? {
+        if (!obj.has(fieldName) || obj.isNull(fieldName)) return null
+        val rawId = obj.getString(fieldName)
+        if (rawId.isBlank()) {
+            throw IllegalArgumentException("Blank item ID in save field '$fieldName'")
+        }
+        return try {
+            ItemId.fromId(rawId)
+        } catch (e: Exception) {
+            throw IllegalArgumentException("Unknown item ID '$rawId' in save field '$fieldName'", e)
+        }
+    }
+
+    private fun decodeItemSet(arr: JSONArray?, fieldName: String): Set<ItemId> {
+        if (arr == null) return emptySet()
+        val set = linkedSetOf<ItemId>()
+        for (i in 0 until arr.length()) {
+            val rawId = arr.getString(i)
+            try {
+                set.add(ItemId.fromId(rawId))
+            } catch (e: Exception) {
+                throw IllegalArgumentException("Unknown item ID '$rawId' in save field '$fieldName[$i]'", e)
+            }
+        }
+        return set
+    }
+
     private fun decodeFacilityLevels(obj: JSONObject?): Map<FacilityId, Int> {
         if (obj == null) return emptyMap()
         val result = linkedMapOf<FacilityId, Int>()
@@ -334,13 +353,18 @@ object GameStateCodec {
             val key = keys.next()
             val lv = obj.optInt(key, 0)
             if (lv > 0) {
-                runCatching { FacilityId.fromId(key) }.getOrNull()?.let { result[it] = lv }
+                val fac = try {
+                    FacilityId.fromId(key)
+                } catch (e: Exception) {
+                    throw IllegalArgumentException("Unknown facility ID '$key' in save field 'facilityLevels'", e)
+                }
+                result[fac] = lv
             }
         }
         return result
     }
 
-    private fun decodeItemMap(obj: JSONObject?): Map<ItemId, Int> {
+    private fun decodeItemMap(obj: JSONObject?, fieldName: String): Map<ItemId, Int> {
         if (obj == null) return emptyMap()
         val result = linkedMapOf<ItemId, Int>()
         val keys = obj.keys()
@@ -348,7 +372,12 @@ object GameStateCodec {
             val key = keys.next()
             val qty = obj.optInt(key, 0)
             if (qty > 0) {
-                result[ItemId.fromId(key)] = qty
+                val item = try {
+                    ItemId.fromId(key)
+                } catch (e: Exception) {
+                    throw IllegalArgumentException("Unknown item ID '$key' in save field '$fieldName'", e)
+                }
+                result[item] = qty
             }
         }
         return result

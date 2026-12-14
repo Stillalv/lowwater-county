@@ -1,0 +1,51 @@
+{
+  "formatVersion": 1,
+  "lootTables": [
+    {
+      "id": "rail_yard_ordinary_spot",
+      "description": "Deterministic ordinary crate table at Lowwater Rail Yard (weights sum to 100).",
+      "entries": [
+        {
+          "id": "scrap_pair",
+          "weight": 50,
+          "items": [
+            {
+              "itemId": "scrap",
+              "qty": 2
+            }
+          ],
+          "cash": 0,
+          "spotScore": 4,
+          "clueKey": "rail_crate_scrap",
+          "clueEn": "Clue: Bent metal brackets and bolts (Scrap).",
+          "clueId": "Petunjuk: Siku dan baut logam bengkok (Besi Rongsok)."
+        },
+        {
+          "id": "canned_ration",
+          "weight": 30,
+          "items": [
+            {
+              "itemId": "ration",
+              "qty": 1
+            }
+          ],
+          "cash": 0,
+          "spotScore": 3,
+          "clueKey": "rail_crate_ration",
+          "clueEn": "Clue: Sealed tin cans stacked dry (Ration).",
+          "clueId": "Petunjuk: Kaleng ransum bersegel tersusun kering (Ransum)."
+        },
+        {
+          "id": "loose_change",
+          "weight": 20,
+          "items": [],
+          "cash": 3,
+          "spotScore": 3,
+          "clueKey": "rail_crate_cash",
+          "clueEn": "Clue: Heavy coin jar rattling inside (Loose Change).",
+          "clueId": "Petunjuk: Stoples koin berat berdenting di dalam (Uang Receh)."
+        }
+      ]
+    }
+  ]
+}

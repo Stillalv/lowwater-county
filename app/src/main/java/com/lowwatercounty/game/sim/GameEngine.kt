@@ -1134,7 +1134,7 @@ object GameEngine {
         // Bonus geological/industrial side-drops (never block primary material!)
         val sideRoll = GameRules.deterministicRollPercent(
             state.worldSeed,
-            state.day * 719L + next.lastActionId * 41L + material.ordinal * 7L
+            state.day * 719L + next.lastActionId * 41L + material.rngOrdinal * 7L
         )
         var sideDrop: Pair<ItemId, Int>? = null
         when (material) {
@@ -1179,7 +1179,7 @@ object GameEngine {
             next,
             ItemId.BP_IRON_AXE,
             baseChancePct = (10 + mg.bonusBpChancePct).coerceAtMost(95),
-            salt = next.day * 709L + next.lastActionId * 37L + material.ordinal
+            salt = next.day * 709L + next.lastActionId * 37L + material.rngOrdinal
         )
         next = afterBp
         val rareHit = sideDrop?.first?.rarity == ItemRarity.RARE
@@ -2589,7 +2589,7 @@ object GameEngine {
 
         // Camp Stove Lv.2+: 20% deterministic chance for +1 extra serving!
         val stoveBonus = if (recipe.requiresStove && stoveLv >= 2) {
-            val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 557L + state.lastActionId * 31L + recipe.ordinal)
+            val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 557L + state.lastActionId * 31L + recipe.rngOrdinal)
             if (roll < 20) 1 else 0
         } else 0
         val totalOutput = recipe.outputQty + mg.bonusYield.coerceAtLeast(0) + stoveBonus
@@ -2697,7 +2697,7 @@ object GameEngine {
             else -> 0
         }
         val bonusQty = if (bonusOdds > 0) {
-            val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 617L + state.lastActionId * 43L + recipe.ordinal)
+            val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 617L + state.lastActionId * 43L + recipe.rngOrdinal)
             if (roll < bonusOdds) 1 else 0
         } else 0
         val totalOut = recipe.outputQty + bonusQty
@@ -3382,7 +3382,7 @@ object GameEngine {
         }
 
         // Realistic Single-Hook Fishing: 1 cast = ALWAYS exactly 1 fish!
-        val dredgeRoll = GameRules.deterministicRollPercent(equippedState.worldSeed, equippedState.day * 881L + countToday * 61L + equippedState.location.ordinal * 13L)
+        val dredgeRoll = GameRules.deterministicRollPercent(equippedState.worldSeed, equippedState.day * 881L + countToday * 61L + equippedState.location.rngOrdinal * 13L)
         val primeTime = GameRules.isCatfishPrimeTime(equippedState)
         val found = linkedMapOf<ItemId, Int>()
         found[caughtFish] = 1
@@ -4186,7 +4186,7 @@ object GameEngine {
         if (bpCandidate != null) {
             val (bpItem, baseChance) = bpCandidate
             val pity = nextPity[bpItem] ?: 0
-            val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 1031L + spotIndex * 67L + bpItem.ordinal)
+            val roll = GameRules.deterministicRollPercent(state.worldSeed, state.day * 1031L + spotIndex * 67L + bpItem.rngOrdinal)
             if (roll < (baseChance + pity * 6).coerceAtMost(100)) {
                 rolledItems[bpItem] = 1
                 nextPity = nextPity - bpItem

@@ -24,13 +24,24 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Run unit tests (Simulation + Updater Verifier)
+      - name: Validate and generate content catalog (clean + deterministic check)
+        run: |
+          gradle :app:validateContent :app:generateContent --stacktrace
+          GEN="app/build/generated/source/content/main/kotlin/com/lowwatercounty/game/sim/GeneratedContentCatalog.kt"
+          test -f "$GEN"
+          H1=$(sha256sum "$GEN" | awk '{print $1}')
+          gradle :app:generateContent --rerun-tasks --stacktrace
+          H2=$(sha256sum "$GEN" | awk '{print $1}')
+          echo "Generated catalog SHA-256: $H1 vs $H2"
+          test "$H1" = "$H2"
+
+      - name: Run unit tests (Simulation + Catalog Parity + Updater Verifier)
         run: gradle testDebugUnitTest --stacktrace
 
       - name: Build debug APK and run Android Lint
         run: gradle assembleDebug lintDebug --stacktrace
 
-      - name: Verify zero native libraries and APK size budget
+      - name: Verify zero native libraries, no duplicate catalog JSON in APK, and size budget
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
@@ -42,6 +53,10 @@ jobs:
           fi
           if unzip -l "$APK" | grep -q '\.so$'; then
             echo "Unexpected native .so library found in universal APK!"
+            exit 1
+          fi
+          if unzip -l "$APK" | grep -Eq '(items|recipes|loot_tables)\.json$'; then
+            echo "Raw content catalog JSON must not be double-packaged into APK!"
             exit 1
           fi
 

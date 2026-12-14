@@ -1,0 +1,642 @@
+{
+  "formatVersion": 1,
+  "recipes": [
+    {
+      "id": "cook_camp_stew",
+      "enumName": "CAMP_STEW",
+      "type": "COOK",
+      "rngOrdinal": 0,
+      "outputItem": "camp_stew",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "produce",
+          "qty": 1
+        },
+        {
+          "itemId": "fish",
+          "qty": 1
+        },
+        {
+          "itemId": "berries",
+          "qty": 1
+        }
+      ],
+      "minutes": 15,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_smoked_fish",
+      "enumName": "SMOKED_FISH",
+      "type": "COOK",
+      "rngOrdinal": 1,
+      "outputItem": "smoked_fish",
+      "outputQty": 2,
+      "ingredients": [
+        {
+          "itemId": "fish",
+          "qty": 1
+        },
+        {
+          "itemId": "lumber",
+          "qty": 1
+        }
+      ],
+      "minutes": 15,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_grilled_bluegill",
+      "enumName": "GRILLED_BLUEGILL",
+      "type": "COOK",
+      "rngOrdinal": 2,
+      "outputItem": "grilled_bluegill",
+      "outputQty": 2,
+      "ingredients": [
+        {
+          "itemId": "bluegill",
+          "qty": 2
+        },
+        {
+          "itemId": "lumber",
+          "qty": 1
+        }
+      ],
+      "minutes": 12,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_boiled_water",
+      "enumName": "BOILED_WATER",
+      "type": "COOK",
+      "rngOrdinal": 3,
+      "outputItem": "clean_water_bottle",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "empty_glass_bottle",
+          "qty": 1
+        }
+      ],
+      "minutes": 10,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_berry_juice",
+      "enumName": "WILD_BERRY_JUICE",
+      "type": "COOK",
+      "rngOrdinal": 4,
+      "outputItem": "wild_berry_juice",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "berries",
+          "qty": 2
+        },
+        {
+          "itemId": "clean_water_bottle",
+          "qty": 1
+        }
+      ],
+      "minutes": 10,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_roasted_venison",
+      "enumName": "ROASTED_VENISON",
+      "type": "COOK",
+      "rngOrdinal": 5,
+      "outputItem": "roasted_venison",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "raw_venison",
+          "qty": 1
+        },
+        {
+          "itemId": "lumber",
+          "qty": 1
+        }
+      ],
+      "minutes": 15,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_boar_jerky",
+      "enumName": "SMOKED_BOAR_JERKY",
+      "type": "COOK",
+      "rngOrdinal": 6,
+      "outputItem": "smoked_boar_jerky",
+      "outputQty": 2,
+      "ingredients": [
+        {
+          "itemId": "raw_boar_meat",
+          "qty": 1
+        },
+        {
+          "itemId": "lumber",
+          "qty": 1
+        }
+      ],
+      "minutes": 15,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "craft_bandage",
+      "enumName": "FIELD_BANDAGE",
+      "type": "COOK",
+      "rngOrdinal": 7,
+      "outputItem": "bandage",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "herbs",
+          "qty": 2
+        },
+        {
+          "itemId": "scrap",
+          "qty": 1
+        }
+      ],
+      "minutes": 10,
+      "requiresStove": false,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_golden_perch",
+      "enumName": "GOLDEN_PERCH_FILLET",
+      "type": "COOK",
+      "rngOrdinal": 8,
+      "outputItem": "golden_perch_fillet",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "yellow_perch",
+          "qty": 1
+        },
+        {
+          "itemId": "herbs",
+          "qty": 1
+        },
+        {
+          "itemId": "produce",
+          "qty": 1
+        }
+      ],
+      "minutes": 18,
+      "requiresStove": true,
+      "requiredFacilityLevel": 2
+    },
+    {
+      "id": "cook_boar_stew",
+      "enumName": "BOAR_HUNTER_STEW",
+      "type": "COOK",
+      "rngOrdinal": 9,
+      "outputItem": "boar_hunter_stew",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "raw_boar_meat",
+          "qty": 1
+        },
+        {
+          "itemId": "produce",
+          "qty": 1
+        },
+        {
+          "itemId": "clean_water_bottle",
+          "qty": 1
+        }
+      ],
+      "minutes": 20,
+      "requiresStove": true,
+      "requiredFacilityLevel": 2
+    },
+    {
+      "id": "cook_berry_tonic",
+      "enumName": "BERRY_HERBAL_TONIC",
+      "type": "COOK",
+      "rngOrdinal": 10,
+      "outputItem": "berry_herbal_tonic",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "berries",
+          "qty": 2
+        },
+        {
+          "itemId": "herbs",
+          "qty": 1
+        },
+        {
+          "itemId": "clean_water_bottle",
+          "qty": 1
+        }
+      ],
+      "minutes": 15,
+      "requiresStove": true,
+      "requiredFacilityLevel": 2
+    },
+    {
+      "id": "cook_chanterelle_skillet",
+      "enumName": "CHANTERELLE_VENISON_SKILLET",
+      "type": "COOK",
+      "rngOrdinal": 11,
+      "outputItem": "chanterelle_venison_skillet",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "raw_venison",
+          "qty": 1
+        },
+        {
+          "itemId": "chanterelle",
+          "qty": 1
+        },
+        {
+          "itemId": "herbs",
+          "qty": 1
+        }
+      ],
+      "minutes": 20,
+      "requiresStove": true,
+      "requiredFacilityLevel": 3
+    },
+    {
+      "id": "smelt_iron_bar",
+      "enumName": "IRON_BAR",
+      "type": "SMELT",
+      "rngOrdinal": 0,
+      "outputItem": "iron_bar",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "iron_ore",
+          "qty": 2
+        },
+        {
+          "itemId": "lumber",
+          "qty": 1
+        }
+      ],
+      "minutes": 20,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "smelt_clear_glass",
+      "enumName": "CLEAR_GLASS",
+      "type": "SMELT",
+      "rngOrdinal": 1,
+      "outputItem": "clear_glass",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "river_sand",
+          "qty": 2
+        },
+        {
+          "itemId": "lumber",
+          "qty": 1
+        }
+      ],
+      "minutes": 15,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "smelt_glass_bottles",
+      "enumName": "GLASS_BOTTLES",
+      "type": "SMELT",
+      "rngOrdinal": 2,
+      "outputItem": "empty_glass_bottle",
+      "outputQty": 2,
+      "ingredients": [
+        {
+          "itemId": "clear_glass",
+          "qty": 1
+        }
+      ],
+      "minutes": 10,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "smelt_recycle_scrap",
+      "enumName": "RECYCLE_SCRAP_IRON",
+      "type": "SMELT",
+      "rngOrdinal": 3,
+      "outputItem": "iron_bar",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "scrap",
+          "qty": 3
+        },
+        {
+          "itemId": "lumber",
+          "qty": 1
+        }
+      ],
+      "minutes": 20,
+      "requiredFacilityLevel": 3
+    },
+    {
+      "id": "wb_hunting_bow",
+      "enumName": "HUNTING_BOW",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 0,
+      "outputItem": "hunting_bow",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "lumber",
+          "qty": 2
+        },
+        {
+          "itemId": "scrap",
+          "qty": 2
+        },
+        {
+          "itemId": "herbs",
+          "qty": 1
+        }
+      ],
+      "cashCost": 6,
+      "minutes": 20,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "wb_leather_pack",
+      "enumName": "LEATHER_FIELD_PACK",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 1,
+      "outputItem": "leather_field_pack",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "raw_leather",
+          "qty": 3
+        },
+        {
+          "itemId": "iron_bar",
+          "qty": 2
+        },
+        {
+          "itemId": "lumber",
+          "qty": 1
+        }
+      ],
+      "cashCost": 12,
+      "minutes": 25,
+      "requiredFacilityLevel": 2
+    },
+    {
+      "id": "wb_wooden_cart",
+      "enumName": "WOODEN_HAND_CART",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 2,
+      "outputItem": "wooden_hand_cart",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "lumber",
+          "qty": 4
+        },
+        {
+          "itemId": "iron_bar",
+          "qty": 2
+        },
+        {
+          "itemId": "scrap",
+          "qty": 2
+        }
+      ],
+      "cashCost": 14,
+      "minutes": 30,
+      "requiredFacilityLevel": 2
+    },
+    {
+      "id": "wb_first_aid_kit",
+      "enumName": "FIRST_AID_KIT",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 3,
+      "outputItem": "first_aid_kit",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "bandage",
+          "qty": 2
+        },
+        {
+          "itemId": "clean_water_bottle",
+          "qty": 1
+        },
+        {
+          "itemId": "clear_glass",
+          "qty": 1
+        }
+      ],
+      "cashCost": 4,
+      "minutes": 15,
+      "requiredFacilityLevel": 2
+    },
+    {
+      "id": "wb_expedition_pack",
+      "enumName": "EXPEDITION_PACK",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 4,
+      "outputItem": "expedition_pack",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "raw_leather",
+          "qty": 4
+        },
+        {
+          "itemId": "iron_bar",
+          "qty": 3
+        },
+        {
+          "itemId": "copper_wire",
+          "qty": 2
+        }
+      ],
+      "cashCost": 22,
+      "minutes": 35,
+      "requiredFacilityLevel": 3
+    },
+    {
+      "id": "wb_iron_cart",
+      "enumName": "IRON_CARGO_CART",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 5,
+      "outputItem": "iron_cargo_cart",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "iron_bar",
+          "qty": 4
+        },
+        {
+          "itemId": "lumber",
+          "qty": 3
+        },
+        {
+          "itemId": "pump_bearing",
+          "qty": 1
+        }
+      ],
+      "cashCost": 24,
+      "minutes": 40,
+      "requiredFacilityLevel": 3
+    },
+    {
+      "id": "wb_hunter_vest",
+      "enumName": "LEATHER_HUNTER_VEST",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 6,
+      "outputItem": "leather_hunter_vest",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "raw_leather",
+          "qty": 4
+        },
+        {
+          "itemId": "iron_bar",
+          "qty": 2
+        },
+        {
+          "itemId": "herbs",
+          "qty": 2
+        }
+      ],
+      "cashCost": 16,
+      "minutes": 30,
+      "requiredFacilityLevel": 3
+    },
+    {
+      "id": "craft_fishing_rod",
+      "enumName": "FISHING_ROD",
+      "type": "CRAFT_TOOL",
+      "rngOrdinal": 0,
+      "outputItem": "fishing_rod",
+      "outputQty": 1,
+      "blueprintItem": "bp_fishing_rod",
+      "ingredients": [
+        {
+          "itemId": "lumber",
+          "qty": 2
+        },
+        {
+          "itemId": "scrap",
+          "qty": 2
+        }
+      ],
+      "cashCost": 5,
+      "minutes": 20,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "craft_snare_trap",
+      "enumName": "SNARE_TRAP",
+      "type": "CRAFT_TOOL",
+      "rngOrdinal": 1,
+      "outputItem": "snare_trap",
+      "outputQty": 1,
+      "blueprintItem": "bp_snare_trap",
+      "ingredients": [
+        {
+          "itemId": "scrap",
+          "qty": 2
+        },
+        {
+          "itemId": "lumber",
+          "qty": 1
+        }
+      ],
+      "cashCost": 4,
+      "minutes": 15,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "craft_raincoat",
+      "enumName": "RAINCOAT",
+      "type": "CRAFT_TOOL",
+      "rngOrdinal": 2,
+      "outputItem": "raincoat",
+      "outputQty": 1,
+      "blueprintItem": "bp_raincoat",
+      "ingredients": [
+        {
+          "itemId": "scrap",
+          "qty": 3
+        },
+        {
+          "itemId": "herbs",
+          "qty": 2
+        }
+      ],
+      "cashCost": 10,
+      "minutes": 25,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "craft_iron_axe",
+      "enumName": "IRON_AXE",
+      "type": "CRAFT_TOOL",
+      "rngOrdinal": 3,
+      "outputItem": "iron_axe",
+      "outputQty": 1,
+      "blueprintItem": "bp_iron_axe",
+      "ingredients": [
+        {
+          "itemId": "lumber",
+          "qty": 2
+        },
+        {
+          "itemId": "scrap",
+          "qty": 4
+        },
+        {
+          "itemId": "stone",
+          "qty": 2
+        }
+      ],
+      "cashCost": 10,
+      "minutes": 30,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "craft_lantern",
+      "enumName": "LANTERN",
+      "type": "CRAFT_TOOL",
+      "rngOrdinal": 4,
+      "outputItem": "lantern",
+      "outputQty": 1,
+      "blueprintItem": "bp_lantern",
+      "ingredients": [
+        {
+          "itemId": "scrap",
+          "qty": 2
+        },
+        {
+          "itemId": "copper_wire",
+          "qty": 1
+        },
+        {
+          "itemId": "battery_cell",
+          "qty": 1
+        }
+      ],
+      "cashCost": 8,
+      "minutes": 25,
+      "requiredFacilityLevel": 1
+    }
+  ]
+}

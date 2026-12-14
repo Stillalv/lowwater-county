@@ -752,6 +752,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun finishTutorial() {
+        if (migrationError != null) return
         sound.playSfx(SfxCue.UI_CONFIRM)
         if ("tutorial.guide_seen" !in gameState.flags) {
             gameState = GameEngine.markTutorialGuideSeen(gameState)
@@ -806,6 +807,7 @@ class MainActivity : AppCompatActivity() {
         tag: String,
         openLootIfAvailable: Pair<Boolean, Int>? = null
     ) {
+        if (migrationError != null) return
         var locChanged = false
         if (outcome.success) {
             val prevLoc = gameState.location

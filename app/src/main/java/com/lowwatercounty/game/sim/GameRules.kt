@@ -789,7 +789,7 @@ object GameRules {
 
     fun rollFishingSpecies(state: GameState, isPerfect: Boolean = false): ItemId {
         val countToday = if (state.fishedDay == state.day) state.fishCountToday else 0
-        val speciesRoll = deterministicRollPercent(state.worldSeed, state.day * 829L + countToday * 43L + state.location.ordinal * 7L)
+        val speciesRoll = deterministicRollPercent(state.worldSeed, state.day * 829L + countToday * 43L + state.location.rngOrdinal * 7L)
         val (blueOdds, catOdds, _) = fishingSpeciesOdds(state, isPerfect)
         return when {
             speciesRoll < blueOdds -> ItemId.BLUEGILL
@@ -995,36 +995,32 @@ object GameRules {
     }
 
     /**
-     * Predicts the deterministic ordinary yard spot loot for Insight Rank 2/3 clues
-     * and actual search rolls so clues always match actual rolls.
+     * Pure loot-table selection for Rail Yard ordinary spots, preserving exact
+     * deterministic RNG roll (worldSeed, day * 97 + spotIndex * 13 + 7) while sourcing
+     * weights, rewards, scores, and clue text from [ContentCatalog.railYardOrdinarySpotTable].
      */
-    fun rollOrdinarySpotLoot(worldSeed: Long, day: Int, spotIndex: Int): Pair<Map<ItemId, Int>, Int> {
+    fun selectOrdinarySpotEntry(roll0To99: Int): LootTableEntryDefinition =
+        ContentCatalog.railYardOrdinarySpotTable.selectEntry(roll0To99)
+
+    fun rollOrdinarySpotEntry(worldSeed: Long, day: Int, spotIndex: Int): LootTableEntryDefinition {
         val roll = deterministicRollPercent(worldSeed, day * 97L + spotIndex * 13L + 7L)
-        return when {
-            roll < 50 -> mapOf(ItemId.SCRAP to 2) to 0       // 50% for 2 scrap ($4 value)
-            roll < 80 -> mapOf(ItemId.RATION to 1) to 0      // 30% for 1 ration ($3 value, 15 stamina)
-            else -> emptyMap<ItemId, Int>() to 3             // 20% for $3 loose change
-        }
+        return selectOrdinarySpotEntry(roll)
     }
 
-    fun spotClueLabel(worldSeed: Long, day: Int, spotIndex: Int): String {
-        val (items, cash) = rollOrdinarySpotLoot(worldSeed, day, spotIndex)
-        return when {
-            cash > 0 -> "Clue: Heavy coin jar rattling inside (Loose Change)."
-            ItemId.RATION in items -> "Clue: Sealed tin cans stacked dry (Ration)."
-            else -> "Clue: Bent metal brackets and bolts (Scrap)."
+    fun rollOrdinarySpotLoot(worldSeed: Long, day: Int, spotIndex: Int): Pair<Map<ItemId, Int>, Int> {
+        val entry = rollOrdinarySpotEntry(worldSeed, day, spotIndex)
+        val items = LinkedHashMap<ItemId, Int>(entry.items.size)
+        for (award in entry.items) {
+            items[ItemId.fromId(award.itemId)] = award.qty
         }
+        return items to entry.cash
     }
 
-    fun spotValueScore(worldSeed: Long, day: Int, spotIndex: Int): Int {
-        val (items, cash) = rollOrdinarySpotLoot(worldSeed, day, spotIndex)
-        return when {
-            ItemId.SCRAP in items -> 4 // 2 scrap = $4 value
-            ItemId.RATION in items -> 3 // 1 ration = $3 value
-            cash > 0 -> 3
-            else -> 0
-        }
-    }
+    fun spotClueLabel(worldSeed: Long, day: Int, spotIndex: Int): String =
+        rollOrdinarySpotEntry(worldSeed, day, spotIndex).clueEn
+
+    fun spotValueScore(worldSeed: Long, day: Int, spotIndex: Int): Int =
+        rollOrdinarySpotEntry(worldSeed, day, spotIndex).spotScore
 
     fun damRemaining(state: GameState): Map<String, Int> = mapOf(
         "fuse" to (1 - state.damFuse).coerceAtLeast(0),

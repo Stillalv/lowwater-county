@@ -6,9 +6,36 @@ plugins {
 val appVersionCode = (project.findProperty("lowwater.versionCode") as String?)?.toIntOrNull() ?: 22
 val appVersionName = (project.findProperty("lowwater.versionName") as String?) ?: "3.0.0"
 
+val contentSourceDir = layout.projectDirectory.dir("src/main/content")
+val runtimeAssetsDir = layout.projectDirectory.dir("src/main/assets")
+val generatedContentOutputDir = layout.buildDirectory.dir("generated/source/content/main/kotlin")
+
+val validateContent = tasks.register<ValidateContentTask>("validateContent") {
+    group = "verification"
+    description = "Validates app/src/main/content/*.json strictly against schema, references, and assets."
+    contentDir.set(contentSourceDir)
+    assetsDir.set(runtimeAssetsDir)
+    stampFile.set(layout.buildDirectory.file("intermediates/content_validation/stamp.txt"))
+}
+
+val generateContent = tasks.register<GenerateContentTask>("generateContent") {
+    group = "build"
+    description = "Generates deterministic typed Kotlin catalog code from app/src/main/content/*.json."
+    dependsOn(validateContent)
+    contentDir.set(contentSourceDir)
+    assetsDir.set(runtimeAssetsDir)
+    outputDir.set(generatedContentOutputDir)
+}
+
 android {
     namespace = "com.lowwatercounty.game"
     compileSdk = 35
+
+    sourceSets {
+        getByName("main") {
+            java.srcDir(generateContent.flatMap { it.outputDir })
+        }
+    }
 
     defaultConfig {
         applicationId = "com.lowwatercounty.game"
@@ -120,4 +147,10 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.14.1")
+}
+
+tasks.configureEach {
+    if (name == "preBuild" || (name.startsWith("compile") && name.endsWith("Kotlin"))) {
+        dependsOn(generateContent)
+    }
 }
