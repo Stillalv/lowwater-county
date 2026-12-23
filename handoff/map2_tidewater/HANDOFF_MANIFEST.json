@@ -1,10 +1,11 @@
 {
   "wave": 2,
+  "revision": "v1 style parity",
   "regionId": "coast",
   "branch": "assets/map2-tidewater",
-  "baseCommit": "5048c74579fc87ecc30fd1faadb49ce3dee428e6",
+  "baseCommit": "e4429d1a3c6c7c092b6c69f80b82b1310085137e",
   "pathBase": "handoff/map2_tidewater/",
-  "runtimeBytes": 2742775,
+  "runtimeBytes": 1588852,
   "fileCount": 153,
   "inventoryScope": "All payloads and audit report. The manifest excludes itself to avoid a circular digest. Dimensions are null for non-images.",
   "dependencies": [
@@ -16,8 +17,8 @@
       "path": "AUDIT_REPORT.txt",
       "width": null,
       "height": null,
-      "bytes": 16205,
-      "sha256": "11323152261248444ca3b9610390b67d13fa5ef8c5d9eb393648123cb2d3f980"
+      "bytes": 21878,
+      "sha256": "b00c9d9e09c4044c20ada2382d1e63efc300d0cab5b37f9f8eb6bdb7dbe1cd87"
     },
     {
       "path": "data/map_coast.json",
@@ -44,15 +45,15 @@
       "path": "previews/preview_casino_sheet.png",
       "width": 858,
       "height": 990,
-      "bytes": 98750,
-      "sha256": "12c46d4899985f5e62ea84cc3ba24805dc2db33991540ff99c1ffb80fa2ef56b"
+      "bytes": 39814,
+      "sha256": "57259785acdaf0a45cded560801da2116dfaf3cf6e02e49d8727db400ab406b0"
     },
     {
       "path": "previews/preview_coastal_minigames.png",
       "width": 838,
       "height": 870,
-      "bytes": 147508,
-      "sha256": "0707650aa0b7e5209380ab8c71bc441b1c9f4d6074657501cce3b732534b8313"
+      "bytes": 54420,
+      "sha256": "c860189cbcf65787c38cb7387d207e1318cfeb932f41db9abdaec59cba6fcc94"
     },
     {
       "path": "previews/preview_facilities_grid.png",
@@ -65,15 +66,15 @@
       "path": "previews/preview_items_sheet.png",
       "width": 900,
       "height": 1056,
-      "bytes": 112496,
-      "sha256": "fd45433779e17ca3ce4499ea4721c41630e43a48caef00b0c1c417f975a265f4"
+      "bytes": 111050,
+      "sha256": "1fdde91f579be8976c5a741acdf8452dd621be9ce724ae25300589a20dffbdc4"
     },
     {
       "path": "previews/preview_map_with_pins.png",
       "width": 992,
       "height": 1052,
-      "bytes": 67870,
-      "sha256": "041f24c4b21789a726342e7d530081869297e44bd51de01324d6ab2c9845949c"
+      "bytes": 67861,
+      "sha256": "2dbe470ab69744fd45e7af6a8adfd07973b168d6ce9d866bf2e29c01a72035be"
     },
     {
       "path": "previews/preview_portraits_grid.png",
@@ -86,15 +87,15 @@
       "path": "previews/preview_rail_and_markers.png",
       "width": 928,
       "height": 830,
-      "bytes": 44828,
-      "sha256": "21113384dc9c04e52d19e24c9dae079a19d5059e49beee7c24cf652f22b0d283"
+      "bytes": 45070,
+      "sha256": "ce829d2da54e8c81527dcd02d548c8563c19a16ab3c758e635709e78f1e156dd"
     },
     {
       "path": "previews/preview_scenes_grid.png",
       "width": 680,
       "height": 1188,
-      "bytes": 1302163,
-      "sha256": "e55551f6a4201d92961841c290f618747d9b3f1ca8c651078fc2cf3c15c532da"
+      "bytes": 1186952,
+      "sha256": "a3998e5eb938c61a7a2762e35012605284cc66594166b935a886f9528e4774f8"
     },
     {
       "path": "runtime/audio/amb_barnacle_cove.ogg",
@@ -191,22 +192,22 @@
       "path": "runtime/events/marker_harbor_fair_32.png",
       "width": 32,
       "height": 32,
-      "bytes": 355,
-      "sha256": "4a343069b9ca6e6f25c354a81d832e3ed5ee504223bc901dc85f97759cd1d619"
+      "bytes": 340,
+      "sha256": "97db31dca787298e8382aa879970d10a33f780add1f7a1b92653a4cbb943c69a"
     },
     {
       "path": "runtime/events/marker_low_tide_32.png",
       "width": 32,
       "height": 32,
-      "bytes": 336,
-      "sha256": "3e7ca9b8d6a2b138b2c9d575e3b087d109b28cd95b580082e43a79980c7edb86"
+      "bytes": 335,
+      "sha256": "804748ec7b987a5586bad171c6e8701f50b84b8516bc00ec6234d520690ffa51"
     },
     {
       "path": "runtime/events/marker_poker_night_32.png",
       "width": 32,
       "height": 32,
-      "bytes": 291,
-      "sha256": "87c75afd9ed3ccf3c64559d0e660b863e9cf237811f0a83438cc8d281e7debbf"
+      "bytes": 346,
+      "sha256": "86cf51d5433a17f7a5ed6974720de2ba13c4399d145673f065317fa434022141"
     },
     {
       "path": "runtime/facilities/prop_harbor_smokehouse_64x48.png",
@@ -247,8 +248,11 @@
       "path": "runtime/items/item_clam_rake_32.png",
       "width": 32,
       "height": 32,
-      "bytes": 1331,
-      "sha256": "1a35b06144d1d8fddfb01f31519af2e74691a87c7d152ba05e8d1cf745c082b6"
+      "bytes": 1415,
+      "sha256": "c0a1a4dbc88376a29b8ff2c8bb51a76a8ea573ff1481dfc1ac375ed443411c8c",
+      "tones": 296,
+      "avgSatPct": 20.4155,
+      "avgLum": 109.9922
     },
     {
       "path": "runtime/items/item_coastal_oyster_32.png",
@@ -324,8 +328,11 @@
       "path": "runtime/items/item_lucky_token_32.png",
       "width": 32,
       "height": 32,
-      "bytes": 2054,
-      "sha256": "75e6966a86593c967ecfdc6a6fe50c7af033e59ecdfa6c2a908158c85daced94"
+      "bytes": 1598,
+      "sha256": "1e5e71b8cafa49f4894faa1017241a3ce22465203c6fd81cda44297374227ae1",
+      "tones": 419,
+      "avgSatPct": 41.8198,
+      "avgLum": 109.3728
     },
     {
       "path": "runtime/items/item_marine_brass_32.png",
@@ -401,8 +408,11 @@
       "path": "runtime/items/item_sea_pearl_32.png",
       "width": 32,
       "height": 32,
-      "bytes": 1711,
-      "sha256": "97760f454e2b2540e85c4154b789a75d39bbda30665cb7d58e584b38a845dd36"
+      "bytes": 1244,
+      "sha256": "bc15babf536fd6817e9dbaf9ae0745756a0417ff6159d013d6c78b2d3d9ed22b",
+      "tones": 298,
+      "avgSatPct": 25.9043,
+      "avgLum": 166.4221
     },
     {
       "path": "runtime/items/item_sea_salt_32.png",
@@ -415,8 +425,11 @@
       "path": "runtime/items/item_sea_urchin_32.png",
       "width": 32,
       "height": 32,
-      "bytes": 1823,
-      "sha256": "21975d2907f1c2a6e679328471dc6a6278a61ab418e72d139734114521108864"
+      "bytes": 1767,
+      "sha256": "99ba4e603e41defcf9acac1005139d9e65d88f248a33355911ab7c858cd0a97f",
+      "tones": 428,
+      "avgSatPct": 24.604,
+      "avgLum": 69.2703
     },
     {
       "path": "runtime/items/item_seafarer_pack_32.png",
@@ -465,49 +478,49 @@
       "width": 24,
       "height": 24,
       "bytes": 326,
-      "sha256": "f4bccff0bb852adf89dfd19049c27bf1876625dd9bf40caabac9364741036c73"
+      "sha256": "165b6711246c055d3344c18b96ac0200eab7b37d2dd06b6ae6748c8358128e71"
     },
     {
       "path": "runtime/map/pin_cape_beacon_24.png",
       "width": 24,
       "height": 24,
       "bytes": 291,
-      "sha256": "61f3c46a36d834552fe2b4552d18613931d74c6d4169dd89694e131a8f039122"
+      "sha256": "3f927bef036340c4690a957364f9576a9afc86423767af3e8e89e86dc34903d2"
     },
     {
       "path": "runtime/map/pin_harbor_lounge_24.png",
       "width": 24,
       "height": 24,
       "bytes": 270,
-      "sha256": "68cd479d2dd9cea522e5674c1e871664d0f134a77b56b20ae323720fbe654afb"
+      "sha256": "6d29880d1a25a44171fd2d760455a0480cfe11ad1487c33ad0b1a704b7e21ec0"
     },
     {
       "path": "runtime/map/pin_portal_24.png",
       "width": 24,
       "height": 24,
-      "bytes": 209,
-      "sha256": "c271d9e0bd2d85b6a49792ab77f07c216c414122871ba5a79fa30b168fc4b449"
+      "bytes": 269,
+      "sha256": "f94fe2de779a9a68d4d20a99d809a452b4c3b7bd1d8b6c4884083a972e1224b5"
     },
     {
       "path": "runtime/map/pin_saltmarsh_flats_24.png",
       "width": 24,
       "height": 24,
       "bytes": 279,
-      "sha256": "6252b9ac12eefc9874ebe840cb1b8679d9f754e1618b232c621fcab86e538cc4"
+      "sha256": "647971c23d3cadff0c1b2d7dc8297ccdfeedcaafd40c299be45ad1720ac9ce23"
     },
     {
       "path": "runtime/map/pin_tidewater_wharf_24.png",
       "width": 24,
       "height": 24,
       "bytes": 314,
-      "sha256": "638e2332dfbb741e7a9c566ab5c7624687ae4ac1f1f63fc90ea543cb90296047"
+      "sha256": "81e4f79657afbf91815d0c5c73c15698650b1c842b5d0d4dd4ae8c98f87ed49b"
     },
     {
       "path": "runtime/map/pin_town_hall_24.png",
       "width": 24,
       "height": 24,
       "bytes": 249,
-      "sha256": "9ae529ce1168fcbac6ca7b5af453f8d986b93140210cfab99c23f7a6207a84ae"
+      "sha256": "c9d76a48e994ad72e08c4e6072c22ca32c074eee1a53745968c3d14099f7a215"
     },
     {
       "path": "runtime/map/route_barnacle_cove_cape_beacon_open.png",
@@ -695,15 +708,21 @@
       "path": "runtime/minigames/mg_chip_stack_24.png",
       "width": 24,
       "height": 24,
-      "bytes": 1435,
-      "sha256": "ec04dffa617b538940c4d336cda416a360ca11714f20b478377a7b5ecc4367fe"
+      "bytes": 547,
+      "sha256": "89749bb0dd1c1b1ec6157e20bfa50eb8fefd86b62b6fa868d0cbc0f1003c9429",
+      "tones": 8,
+      "avgSatPct": 37.0173,
+      "avgLum": 134.0193
     },
     {
       "path": "runtime/minigames/mg_clam_rake_32.png",
       "width": 32,
       "height": 32,
-      "bytes": 1287,
-      "sha256": "91a5eeb2e257a797d2a4407ba7a8e16854b4e874bc43126f438d3d725b48ae3c"
+      "bytes": 569,
+      "sha256": "3c26977b6c3e838b4be7c57243c0c0d94c3357d58dfa5da30fa1826965677761",
+      "tones": 8,
+      "avgSatPct": 17.8715,
+      "avgLum": 124.0802
     },
     {
       "path": "runtime/minigames/mg_dice_1_24.png",
@@ -751,22 +770,31 @@
       "path": "runtime/minigames/mg_ocean_bobber_24.png",
       "width": 24,
       "height": 24,
-      "bytes": 627,
-      "sha256": "b0bb2457c7fec10601de167a193d9cb7695e0f33e32cbddb9901850c1d3daf0c"
+      "bytes": 305,
+      "sha256": "96c86a0b457af7aa2f54d4c62f32a7d490891e21684458e9779e15c7415ffecc",
+      "tones": 9,
+      "avgSatPct": 30.4832,
+      "avgLum": 141.9037
     },
     {
       "path": "runtime/minigames/mg_ocean_fish_24.png",
       "width": 24,
       "height": 24,
-      "bytes": 689,
-      "sha256": "8afedb55095f28771d41caa4d66932a8ed419c53ef666c4f2b8e9b7025fb25a4"
+      "bytes": 378,
+      "sha256": "996563cfec0084557d1a5119bdffdf2ca52b0515c2b0d433f352fd3a2b1108a2",
+      "tones": 7,
+      "avgSatPct": 15.2579,
+      "avgLum": 145.7133
     },
     {
       "path": "runtime/minigames/mg_ocean_water_bg_64x160.png",
       "width": 64,
       "height": 160,
-      "bytes": 23847,
-      "sha256": "0b6a6c393018fb27ad1380cd72feb15eb70e91baec5b81304e5366b3d1027baf"
+      "bytes": 2376,
+      "sha256": "78f3b883c085284847730c12f8f917e15795dc5c6ca16aa04b30728d67e67dc0",
+      "tones": 51,
+      "avgSatPct": 45.9095,
+      "avgLum": 87.9063
     },
     {
       "path": "runtime/minigames/mg_roulette_ball_12.png",
@@ -786,113 +814,161 @@
       "path": "runtime/minigames/mg_roulette_wheel_128.png",
       "width": 128,
       "height": 128,
-      "bytes": 14673,
-      "sha256": "fa5f398a9cd0fd7805958d45af07aebfd6c57055241c654e824b1203638ccdf7"
+      "bytes": 5123,
+      "sha256": "67977292a8aff1059f7208087e5053e437f29516d66c888ad8932da106110d4c",
+      "tones": 23,
+      "avgSatPct": 31.8548,
+      "avgLum": 95.3057
     },
     {
       "path": "runtime/minigames/mg_salvage_wrench_32.png",
       "width": 32,
       "height": 32,
-      "bytes": 1300,
-      "sha256": "0751ec1f2a383f6d61ea78cae4c9ee398c9fcb8bf295f23ac65dc9aec050fb4d"
+      "bytes": 584,
+      "sha256": "bb42c2249f4d4d0eab20e49093d1f8da1e21fb6c552d2db3f288ba43b57b5ebe",
+      "tones": 10,
+      "avgSatPct": 24.1336,
+      "avgLum": 118.6656
     },
     {
       "path": "runtime/minigames/mg_sand_bubble_48.png",
       "width": 48,
       "height": 48,
-      "bytes": 943,
-      "sha256": "4d7e6c41e45b980d337bb20be285180703edb2033d9ab94e2c0b8bdc311c4161"
+      "bytes": 951,
+      "sha256": "4f027e60065efb7e13bdf69cea24571faef5beb1f6d9edf74b5db69b75ed9347",
+      "tones": 10,
+      "avgSatPct": 34.696,
+      "avgLum": 140.2536
     },
     {
       "path": "runtime/minigames/mg_sand_crab_pinch_48.png",
       "width": 48,
       "height": 48,
-      "bytes": 1852,
-      "sha256": "0b9c6d0ad5dff2317a2ffb4c0b63b55fdb2b04391498021c20c0a04ae585a076"
+      "bytes": 771,
+      "sha256": "927199a284f9ecc2bf5f91ccc6360eb068378d0d361d405cdfbe5600d43b0355",
+      "tones": 9,
+      "avgSatPct": 43.5255,
+      "avgLum": 124.4669
     },
     {
       "path": "runtime/minigames/mg_sand_pearl_glint_48.png",
       "width": 48,
       "height": 48,
-      "bytes": 1149,
-      "sha256": "26b7d8ce88d626b77ba6c444a9b45539f258d2735f710d394e1cefad49d96e94"
+      "bytes": 757,
+      "sha256": "0ba137614516116ccd2bad280d8b83c66819276e8f69c4fa0b783518dbfc0f88",
+      "tones": 10,
+      "avgSatPct": 24.8313,
+      "avgLum": 189.1429
     },
     {
       "path": "runtime/minigames/mg_sand_tile_48.png",
       "width": 48,
       "height": 48,
-      "bytes": 6385,
-      "sha256": "8584e617c9b78f8e2d3afe53fd285512092163e29208f3406486cf837ab8b304"
+      "bytes": 1803,
+      "sha256": "2a0b17c8804f3846b0b0dbdc8face1e81a41d0644e1820616704c5e9799fa016",
+      "tones": 17,
+      "avgSatPct": 16.8893,
+      "avgLum": 107.6958
     },
     {
       "path": "runtime/minigames/mg_slot_anchor_24.png",
       "width": 24,
       "height": 24,
-      "bytes": 962,
-      "sha256": "d343f873d3dce3909a5ce3bdd5c146c6a827834e63051bf72fe9b5a230aa26be"
+      "bytes": 334,
+      "sha256": "743fcb5276edcbda45ca9fa95e3604149cf6ec2ad79e8d37012cb5484d95b98e",
+      "tones": 3,
+      "avgSatPct": 46.492,
+      "avgLum": 147.808
     },
     {
       "path": "runtime/minigames/mg_slot_bar_24.png",
       "width": 24,
       "height": 24,
       "bytes": 226,
-      "sha256": "a3d7dc265986f107fbf019ffd476d262a8d5116f746e842c96f716503ae05907"
+      "sha256": "56a4e6fda9e2790ab856f37a8801a4252c030d8e99186f2b4574b2cba71174c6",
+      "tones": 5,
+      "avgSatPct": 48.2843,
+      "avgLum": 136.8493
     },
     {
       "path": "runtime/minigames/mg_slot_bell_24.png",
       "width": 24,
       "height": 24,
-      "bytes": 1212,
-      "sha256": "06b3ca1e53deb6907dddc02d194f5b8f3eb0362475a769b73e0323d8bcefd6d9"
+      "bytes": 259,
+      "sha256": "98a2ebc01a18cb321fd7baa2a0897c4256046fe730afe74336f321471cd82334",
+      "tones": 6,
+      "avgSatPct": 45.6715,
+      "avgLum": 133.526
     },
     {
       "path": "runtime/minigames/mg_slot_crab_24.png",
       "width": 24,
       "height": 24,
-      "bytes": 1081,
-      "sha256": "f0346cb4c0a6e45e5e1ee538e42f60d0cda06b83f5cab910ad38b0b313ee4347"
+      "bytes": 463,
+      "sha256": "d28a5eea134085572bc057d17b05c4da3e383bdb0e43b776685aa4d9e326892b",
+      "tones": 9,
+      "avgSatPct": 48.9372,
+      "avgLum": 109.0365
     },
     {
       "path": "runtime/minigames/mg_slot_frame_144x96.png",
       "width": 144,
       "height": 96,
-      "bytes": 29914,
-      "sha256": "886671c7e92339decf58fb70efaf082ef3d1b6976ac9675deecd2b6f6ecaf9f3"
+      "bytes": 2603,
+      "sha256": "f75abc82430923545f983c07d8f50b00bcfa91519c58f3a38b332b72b9579d23",
+      "tones": 29,
+      "avgSatPct": 27.3863,
+      "avgLum": 81.5643
     },
     {
       "path": "runtime/minigames/mg_slot_pearl_24.png",
       "width": 24,
       "height": 24,
-      "bytes": 1384,
-      "sha256": "e100a5630a88c99ada90dac812a5525f5007ca6248a1333b3b4d1440e510d512"
+      "bytes": 487,
+      "sha256": "c6f36e74c379ae7d8e64a6d033313b82680c3005516ba241573e50abaa8c5116",
+      "tones": 10,
+      "avgSatPct": 18.4567,
+      "avgLum": 159.0328
     },
     {
       "path": "runtime/minigames/mg_slot_seven_24.png",
       "width": 24,
       "height": 24,
-      "bytes": 292,
-      "sha256": "24b8e06221afde4527a2562621617770414080f560ac48fe96ade6d1073b9bbd"
+      "bytes": 293,
+      "sha256": "d1e885a7adc0a748093a24f168b861c0ea2182b1b17b915a2d606a6a28a9041b",
+      "tones": 7,
+      "avgSatPct": 47.8832,
+      "avgLum": 129.1264
     },
     {
       "path": "runtime/minigames/mg_wave_splash_4f.png",
       "width": 512,
       "height": 72,
-      "bytes": 9371,
-      "sha256": "eda4cdba7c2b4748e5701fa135fd61bd91ad5e27321733c309f7fc1aceb37466"
+      "bytes": 9330,
+      "sha256": "f7c7f4a988d76108481246fdaa59fae09d4751d4991a0eead32f3cdee57478bb",
+      "tones": 10,
+      "avgSatPct": 32.2805,
+      "avgLum": 152.0605
     },
     {
       "path": "runtime/minigames/mg_wreck_bolt_24.png",
       "width": 24,
       "height": 24,
-      "bytes": 1221,
-      "sha256": "e6dec9133a96e57cf60ead69e94081b93331eb298b4be4fe1aecb17a613d2026"
+      "bytes": 478,
+      "sha256": "032133cdc5410ba89419ea8424002241c6b49ee8b8b90878208f9dd2b78fc80f",
+      "tones": 11,
+      "avgSatPct": 31.9919,
+      "avgLum": 137.2567
     },
     {
       "path": "runtime/minigames/mg_wreck_panel_128x72.png",
       "width": 128,
       "height": 72,
-      "bytes": 24306,
-      "sha256": "a94c66ab5b5db857226315c6e266421fb976fd2639752833d8004323185c6237"
+      "bytes": 2107,
+      "sha256": "83ba400a6dd2d5976993ac93581b8236682ab1a189551fff6c39053efe3dd366",
+      "tones": 28,
+      "avgSatPct": 19.2556,
+      "avgLum": 81.9206
     },
     {
       "path": "runtime/portraits/portrait_arthur_guarded_96x112.png",
@@ -961,57 +1037,81 @@
       "path": "runtime/scenes/scene_barnacle_cove_320x240.png",
       "width": 320,
       "height": 240,
-      "bytes": 197997,
-      "sha256": "881dc31aa2b5d5bf5a3392964618ad504067d74d0b1a9760d8d11a66f2e6793e"
+      "bytes": 65442,
+      "sha256": "a08a094e66036df590b5505fd3293f0c43a73f0fcd3b8f4559c2665c008b56c1",
+      "tones": 256,
+      "avgSatPct": 27.7795,
+      "avgLum": 101.3546
     },
     {
       "path": "runtime/scenes/scene_barnacle_cove_high_tide_320x240.png",
       "width": 320,
       "height": 240,
-      "bytes": 216291,
-      "sha256": "7fdd00bb2149f163fe1a0d3e3a3c4afc77fcaaa63dff7267fa122280610b973d"
+      "bytes": 64042,
+      "sha256": "a8735a01e95456b5a500abc2a0faa405e1e6d702c6bfb0ba1a9cdb6a0ab79994",
+      "tones": 256,
+      "avgSatPct": 36.4497,
+      "avgLum": 103.0917
     },
     {
       "path": "runtime/scenes/scene_cape_beacon_320x240.png",
       "width": 320,
       "height": 240,
-      "bytes": 181430,
-      "sha256": "f78974adfbbe460235647f0c0857a8828a8f13bad178ef94e84f28e1b12c5ff1"
+      "bytes": 60799,
+      "sha256": "bad51a6758596ac99684d73b35b33a0b539bc78d19eadc120b00092cd737dacd",
+      "tones": 255,
+      "avgSatPct": 29.2508,
+      "avgLum": 105.4957
     },
     {
       "path": "runtime/scenes/scene_cape_beacon_lit_320x240.png",
       "width": 320,
       "height": 240,
-      "bytes": 204606,
-      "sha256": "b53d3ce0a3ebabdc38978f6d9fa653265eaf85df21c5f6c51eaac2d6427866d7"
+      "bytes": 60221,
+      "sha256": "a443d7564c9c6549083fdfeaa9b8791d95373bd09aef905f8a488474f545b7b2",
+      "tones": 256,
+      "avgSatPct": 28.8284,
+      "avgLum": 106.1337
     },
     {
       "path": "runtime/scenes/scene_harbor_lounge_320x240.png",
       "width": 320,
       "height": 240,
-      "bytes": 186764,
-      "sha256": "4624c9632863b106f2af2ba774d259b870a7cde56a5625c7da7317e70dbd7e33"
+      "bytes": 64549,
+      "sha256": "56f3f7f9efd14750ec964cbc0c62afc0e6a28a325e935380092dc000b10f4450",
+      "tones": 256,
+      "avgSatPct": 25.6872,
+      "avgLum": 96.4134
     },
     {
       "path": "runtime/scenes/scene_saltmarsh_flats_320x240.png",
       "width": 320,
       "height": 240,
-      "bytes": 190001,
-      "sha256": "8b2cb1f1c2271ee8630a6a367541182019c4ea0b455d7acec14eacc401c3c0cb"
+      "bytes": 63704,
+      "sha256": "c31f9527cfb49aa21474b91a8a80221671acb504d4379e6751428527676614e4",
+      "tones": 256,
+      "avgSatPct": 29.4051,
+      "avgLum": 106.4272
     },
     {
       "path": "runtime/scenes/scene_tidewater_wharf_320x240.png",
       "width": 320,
       "height": 240,
-      "bytes": 194388,
-      "sha256": "93c7b46d2dc4a34eabfdea06632d2aa25966cd23fefe5350905375c55e87bb1f"
+      "bytes": 64923,
+      "sha256": "b7c91e1976d096322d366f508f5504d7c7a6cb0a7b42eeb4b03ca479d757d161",
+      "tones": 256,
+      "avgSatPct": 28.3954,
+      "avgLum": 102.3264
     },
     {
       "path": "runtime/scenes/scene_town_hall_320x240.png",
       "width": 320,
       "height": 240,
-      "bytes": 198830,
-      "sha256": "3769d44f7dea5a63758e42fb6b49ceecd4b554c4c403c1d68cb58a8c7284616f"
+      "bytes": 66912,
+      "sha256": "fa608b6c42b605fdcbe08e8d38f194d7ca866678c44288338a666b818e57e28b",
+      "tones": 256,
+      "avgSatPct": 27.4056,
+      "avgLum": 102.3765
     },
     {
       "path": "runtime/ui/ic_anchor_24.png",

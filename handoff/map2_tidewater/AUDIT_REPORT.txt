@@ -1,6 +1,7 @@
-TIDEWATER COAST   /   WAVE 2 ASSET VERIFICATION
-Base 5048c74579fc87ecc30fd1faadb49ce3dee428e6   •   assets/map2-tidewater
+TIDEWATER COAST   /   V1 STYLE PARITY VERIFICATION
+Base e4429d1a3c6c7c092b6c69f80b82b1310085137e   •   assets/map2-tidewater
 Python / Pillow / NumPy / SciPy / FFmpeg
+HSL avgSat percent and Rec.709 avgLum over visible pixels. Tones are exact unique visible RGB colors, no reduction before measurement.
 4-connected interior edge, Rec.709 luminance in [0,255], dark below 60. Lighting alpha is continuous.
 
 PASS  Exact delivery inventory  152 payload files. Differences []
@@ -36,7 +37,7 @@ PASS  runtime/facilities/prop_salt_rack_64x48.png  64 x 48 RGBA alpha=0/255 edge
 PASS  runtime/facilities/prop_skiff_dock_64x48.png  64 x 48 RGBA alpha=0/255 edgeDarkPct=16.85 avgEdgeLum=104.06 tones=1351
 PASS  runtime/facilities/prop_town_board_64x48.png  64 x 48 RGBA alpha=0/255 edgeDarkPct=9.95 avgEdgeLum=107.83 tones=1347
 PASS  runtime/items/item_brass_compass_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=108.80 tones=407 bbox=(3, 2, 28, 30)
-PASS  runtime/items/item_clam_rake_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=25.00 avgEdgeLum=115.12 tones=308 bbox=(2, 2, 29, 30)
+PASS  runtime/items/item_clam_rake_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=19.30 avgEdgeLum=99.79 tones=296 bbox=(3, 2, 29, 30)
 PASS  runtime/items/item_coastal_oyster_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=10.26 avgEdgeLum=113.02 tones=478 bbox=(2, 2, 30, 29)
 PASS  runtime/items/item_crab_chowder_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=1.05 avgEdgeLum=139.22 tones=478 bbox=(2, 2, 30, 30)
 PASS  runtime/items/item_crab_pot_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=1.10 avgEdgeLum=107.69 tones=474 bbox=(2, 4, 30, 27)
@@ -47,7 +48,7 @@ PASS  runtime/items/item_harbor_coffee_32.png  32 x 32 RGBA alpha=0/255 edgeDark
 PASS  runtime/items/item_harbor_kelp_broth_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=5.56 avgEdgeLum=140.51 tones=458 bbox=(3, 2, 28, 30)
 PASS  runtime/items/item_kelp_bundle_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=5.93 avgEdgeLum=94.88 tones=419 bbox=(2, 3, 30, 29)
 PASS  runtime/items/item_lighthouse_lens_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=112.92 tones=478 bbox=(4, 2, 28, 30)
-PASS  runtime/items/item_lucky_token_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=7.89 avgEdgeLum=114.32 tones=478 bbox=(2, 2, 30, 30)
+PASS  runtime/items/item_lucky_token_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=12.12 avgEdgeLum=98.88 tones=419 bbox=(2, 6, 30, 26)
 PASS  runtime/items/item_marine_brass_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=13.33 avgEdgeLum=91.63 tones=382 bbox=(5, 2, 27, 30)
 PASS  runtime/items/item_motor_skiff_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=1.45 avgEdgeLum=110.69 tones=383 bbox=(2, 4, 30, 27)
 PASS  runtime/items/item_oyster_platter_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=119.99 tones=459 bbox=(2, 5, 30, 27)
@@ -58,9 +59,9 @@ PASS  runtime/items/item_rock_crab_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=
 PASS  runtime/items/item_sailcloth_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=157.35 tones=478 bbox=(2, 3, 30, 28)
 PASS  runtime/items/item_salted_salmon_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=117.38 tones=421 bbox=(2, 4, 30, 28)
 PASS  runtime/items/item_salvage_wrench_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=40.54 avgEdgeLum=90.04 tones=281 bbox=(2, 2, 30, 30)
-PASS  runtime/items/item_sea_pearl_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=171.86 tones=478 bbox=(2, 2, 29, 30)
+PASS  runtime/items/item_sea_pearl_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=122.47 tones=298 bbox=(5, 5, 27, 26)
 PASS  runtime/items/item_sea_salt_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=2.27 avgEdgeLum=115.89 tones=478 bbox=(2, 3, 30, 28)
-PASS  runtime/items/item_sea_urchin_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=38.54 avgEdgeLum=67.70 tones=439 bbox=(3, 2, 29, 29)
+PASS  runtime/items/item_sea_urchin_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=28.57 avgEdgeLum=77.45 tones=428 bbox=(2, 3, 30, 28)
 PASS  runtime/items/item_seafarer_pack_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=30.69 avgEdgeLum=84.91 tones=478 bbox=(2, 2, 30, 30)
 PASS  runtime/items/item_spiced_ginger_ale_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=1.15 avgEdgeLum=134.36 tones=426 bbox=(3, 2, 28, 30)
 PASS  runtime/items/item_storm_parka_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=25.64 avgEdgeLum=77.87 tones=478 bbox=(2, 2, 30, 30)
@@ -138,14 +139,14 @@ PASS  runtime/portraits/portrait_nora_relieved_96x112.png  96 x 112 RGB
 PASS  runtime/portraits/portrait_sal_guarded_96x112.png  96 x 112 RGB
 PASS  runtime/portraits/portrait_sal_neutral_96x112.png  96 x 112 RGB
 PASS  runtime/portraits/portrait_sal_relieved_96x112.png  96 x 112 RGB
-PASS  runtime/scenes/scene_barnacle_cove_320x240.png  320 x 240 RGB
-PASS  runtime/scenes/scene_barnacle_cove_high_tide_320x240.png  320 x 240 RGBA
-PASS  runtime/scenes/scene_cape_beacon_320x240.png  320 x 240 RGB
-PASS  runtime/scenes/scene_cape_beacon_lit_320x240.png  320 x 240 RGBA
-PASS  runtime/scenes/scene_harbor_lounge_320x240.png  320 x 240 RGB
-PASS  runtime/scenes/scene_saltmarsh_flats_320x240.png  320 x 240 RGB
-PASS  runtime/scenes/scene_tidewater_wharf_320x240.png  320 x 240 RGB
-PASS  runtime/scenes/scene_town_hall_320x240.png  320 x 240 RGB
+PASS  runtime/scenes/scene_barnacle_cove_320x240.png  320 x 240 P
+PASS  runtime/scenes/scene_barnacle_cove_high_tide_320x240.png  320 x 240 P
+PASS  runtime/scenes/scene_cape_beacon_320x240.png  320 x 240 P
+PASS  runtime/scenes/scene_cape_beacon_lit_320x240.png  320 x 240 P
+PASS  runtime/scenes/scene_harbor_lounge_320x240.png  320 x 240 P
+PASS  runtime/scenes/scene_saltmarsh_flats_320x240.png  320 x 240 P
+PASS  runtime/scenes/scene_tidewater_wharf_320x240.png  320 x 240 P
+PASS  runtime/scenes/scene_town_hall_320x240.png  320 x 240 P
 PASS  runtime/ui/ic_anchor_24.png  24 x 24 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=237.47 tones=2
 PASS  runtime/ui/ic_cards_24.png  24 x 24 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=228.01 tones=3
 PASS  runtime/ui/ic_chip_24.png  24 x 24 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=213.87 tones=2
@@ -191,9 +192,72 @@ PASS  Map seam
 PASS  South Rail Trestle closed  aligned from Rail Yard through bridge to bottom edge
 PASS  South Rail Trestle open  aligned from Rail Yard through bridge to bottom edge
 PASS  South Rail Trestle selected  aligned from Rail Yard through bridge to bottom edge
-PASS  Runtime delta  44 new PNG, 1 new OGG, 5 revisions, 0 removed
+PASS  Parity scenes/scene_town_hall_320x240.png  tones=256/256 avgSat=27.406% [24,34] avgLum=102.377 [92,112]
+PASS  Parity scenes/scene_harbor_lounge_320x240.png  tones=256/256 avgSat=25.687% [24,34] avgLum=96.413 [92,106]
+PASS  Parity scenes/scene_tidewater_wharf_320x240.png  tones=256/256 avgSat=28.395% [25,35] avgLum=102.326 [94,112]
+PASS  Parity scenes/scene_saltmarsh_flats_320x240.png  tones=256/256 avgSat=29.405% [25,35] avgLum=106.427 [98,116]
+PASS  Parity scenes/scene_barnacle_cove_320x240.png  tones=256/256 avgSat=27.780% [26,35] avgLum=101.355 [92,116]
+PASS  Parity scenes/scene_barnacle_cove_high_tide_320x240.png  tones=256/256 avgSat=36.450% [26,38] avgLum=103.092 [92,116]
+PASS  Parity scenes/scene_cape_beacon_320x240.png  tones=255/256 avgSat=29.251% [26,35] avgLum=105.496 [96,115]
+PASS  Parity scenes/scene_cape_beacon_lit_320x240.png  tones=256/256 avgSat=28.828% [26,35] avgLum=106.134 [96,115]
+PASS  Parity minigames/mg_ocean_water_bg_64x160.png  tones=51/64 avgSat=45.910% [32,48] avgLum=87.906 [78,98]
+PASS  Parity minigames/mg_ocean_bobber_24.png  tones=9/12 avgSat=30.483% [0,42] avgLum=141.904 [0,255]
+PASS  Parity minigames/mg_ocean_fish_24.png  tones=7/16 avgSat=15.258% [0,32] avgLum=145.713 [0,255]
+PASS  Parity minigames/mg_wreck_panel_128x72.png  tones=28/36 avgSat=19.256% [18,30] avgLum=81.921 [65,85]
+PASS  Parity minigames/mg_wreck_bolt_24.png  tones=11/14 avgSat=31.992% [0,45] avgLum=137.257 [0,255]
+PASS  Parity minigames/mg_salvage_wrench_32.png  tones=10/16 avgSat=24.134% [0,32] avgLum=118.666 [0,255]
+PASS  Parity minigames/mg_wave_splash_4f.png  tones=10/16 avgSat=32.280% [0,42] avgLum=152.061 [0,255]
+PASS  Parity minigames/mg_sand_tile_48.png  tones=17/40 avgSat=16.889% [0,35] avgLum=107.696 [88,112]
+PASS  Parity minigames/mg_clam_rake_32.png  tones=8/16 avgSat=17.871% [0,32] avgLum=124.080 [0,255]
+PASS  Parity minigames/mg_slot_frame_144x96.png  tones=29/48 avgSat=27.386% [0,38] avgLum=81.564 [65,88]
+PASS  Parity minigames/mg_roulette_wheel_128.png  tones=23/36 avgSat=31.855% [0,45] avgLum=95.306 [0,255]
+PASS  Parity minigames/mg_chip_stack_24.png  tones=8/18 avgSat=37.017% [0,50] avgLum=134.019 [0,255]
+PASS  Parity minigames/mg_sand_bubble_48.png  tones=10/18 avgSat=34.696% [0,50] avgLum=140.254 [0,255]
+PASS  Parity minigames/mg_sand_pearl_glint_48.png  tones=10/18 avgSat=24.831% [0,50] avgLum=189.143 [0,255]
+PASS  Parity minigames/mg_sand_crab_pinch_48.png  tones=9/18 avgSat=43.525% [0,50] avgLum=124.467 [0,255]
+PASS  Parity minigames/mg_slot_anchor_24.png  tones=3/18 avgSat=46.492% [0,52] avgLum=147.808 [0,255]
+PASS  Parity minigames/mg_slot_crab_24.png  tones=9/18 avgSat=48.937% [0,52] avgLum=109.036 [0,255]
+PASS  Parity minigames/mg_slot_pearl_24.png  tones=10/18 avgSat=18.457% [0,52] avgLum=159.033 [0,255]
+PASS  Parity minigames/mg_slot_bell_24.png  tones=6/18 avgSat=45.672% [0,52] avgLum=133.526 [0,255]
+PASS  Parity minigames/mg_slot_bar_24.png  tones=5/18 avgSat=48.284% [0,52] avgLum=136.849 [0,255]
+PASS  Parity minigames/mg_slot_seven_24.png  tones=7/18 avgSat=47.883% [0,52] avgLum=129.126 [0,255]
+PASS  Parity items/item_clam_rake_32.png  tones=296/480 avgSat=20.415% [0,100] avgLum=109.992 [0,255]
+PASS  Parity items/item_sea_urchin_32.png  tones=428/480 avgSat=24.604% [0,42] avgLum=69.270 [0,255]
+PASS  Parity items/item_lucky_token_32.png  tones=419/480 avgSat=41.820% [0,100] avgLum=109.373 [0,255]
+PASS  Parity items/item_sea_pearl_32.png  tones=298/480 avgSat=25.904% [0,100] avgLum=166.422 [0,255]
+PASS  Valley reference mg_fish_water_bg_64x160  avgSat=47.564% avgLum=91.058
+PASS  Valley reference mg_fish_sprite_24  avgSat=19.526% avgLum=98.869
+PASS  Valley reference scene_market_320x240  avgSat=27.522% avgLum=93.107
+PASS  Valley reference scene_rail_yard_320x240  avgSat=30.155% avgLum=102.269
+PASS  Valley reference scene_rail_yard_high_water_320x240  avgSat=37.599% avgLum=95.729
+PASS  Valley reference scene_garage_320x240  avgSat=21.506% avgLum=113.028
+PASS  Valley reference scene_quarry_320x240  avgSat=25.828% avgLum=107.071
+PASS  Tool anchor clam_rake_tip  (26, 5)
+PASS  Tool anchor salvage_wrench_tip  (6, 6)
+PASS  Open rake teeth  five separated prongs across row 7
+PASS  Pin rim town_hall  #94DEAC Valley silhouette, anchor 12,22
+PASS  Pin rim harbor_lounge  #94DEAC Valley silhouette, anchor 12,22
+PASS  Pin rim tidewater_wharf  #94DEAC Valley silhouette, anchor 12,22
+PASS  Pin rim saltmarsh_flats  #94DEAC Valley silhouette, anchor 12,22
+PASS  Pin rim barnacle_cove  #94DEAC Valley silhouette, anchor 12,22
+PASS  Pin rim cape_beacon  #94DEAC Valley silhouette, anchor 12,22
+PASS  Pin rim portal  #FFCA58 Valley silhouette, anchor 12,22
+PASS  Event rim low_tide  #6EB5FF
+PASS  Event rim poker_night  #FFCA58
+PASS  Event rim harbor_fair  #94DEAC
+PASS  Lounge light (105, 112)  overlay intersects amber light within 5 px
+PASS  Lounge light (215, 112)  overlay intersects amber light within 5 px
+PASS  Lounge light (52, 112)  overlay intersects amber light within 5 px
+PASS  Lounge light (73, 124)  overlay intersects amber light within 5 px
+PASS  Lounge light (167, 117)  overlay intersects amber light within 5 px
+PASS  Lounge light (142, 125)  overlay intersects amber light within 5 px
+PASS  Lounge light (234, 122)  overlay intersects amber light within 5 px
+PASS  Lounge light (66, 135)  overlay intersects amber light within 5 px
+PASS  Runtime in-place parity  43 replacements, remaining 98 runtime files byte-identical. Differences []
+PASS  Exactly six preview replacements and three unchanged layouts
+PASS  Zero backups, duplicate payloads or added paths  152 payload files plus report and manifest
 PASS  Staged branch scope  handoff/map2_tidewater only
-PASS  runtime size  2742775 bytes = 2.743 MB, max 6 MB
+PASS  runtime size  1588852 bytes = 1.589 MB, max 6 MB
 PASS  path containment
 
-192 PASS   /   0 FAIL
+255 PASS   /   0 FAIL
