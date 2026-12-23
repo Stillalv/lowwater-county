@@ -1,7 +1,10 @@
-TIDEWATER COAST   /   V1 STYLE PARITY VERIFICATION
-Base e4429d1a3c6c7c092b6c69f80b82b1310085137e   •   assets/map2-tidewater
+TIDEWATER COAST   /   SCENE HARMONY PASS   /   ART_STYLE_STANDARD v2.0
+Base 6c206aae3580779bee21c17c66f98683f41310c6   •   assets/map2-tidewater
 Python / Pillow / NumPy / SciPy / FFmpeg
 HSL avgSat percent and Rec.709 avgLum over visible pixels. Tones are exact unique visible RGB colors, no reduction before measurement.
+Scene controls use the stricter harmony handoff limits. Every metric uses final decoded PNGs.
+avgDiff uses all 153040 horizontal and vertical RGB Manhattan distances. sharpEdge = percent > 60. dark<32 uses Rec.709.
+Grass mask uses HSL H 65-155 inclusive, S > 15%, Rec.709 luminance > 35. Sky mask uses rows 0-59, B > R, B > G, Rec.709 luminance > 140.
 4-connected interior edge, Rec.709 luminance in [0,255], dark below 60. Lighting alpha is continuous.
 
 PASS  Exact delivery inventory  152 payload files. Differences []
@@ -192,14 +195,86 @@ PASS  Map seam
 PASS  South Rail Trestle closed  aligned from Rail Yard through bridge to bottom edge
 PASS  South Rail Trestle open  aligned from Rail Yard through bridge to bottom edge
 PASS  South Rail Trestle selected  aligned from Rail Yard through bridge to bottom edge
-PASS  Parity scenes/scene_town_hall_320x240.png  tones=256/256 avgSat=27.406% [24,34] avgLum=102.377 [92,112]
-PASS  Parity scenes/scene_harbor_lounge_320x240.png  tones=256/256 avgSat=25.687% [24,34] avgLum=96.413 [92,106]
-PASS  Parity scenes/scene_tidewater_wharf_320x240.png  tones=256/256 avgSat=28.395% [25,35] avgLum=102.326 [94,112]
-PASS  Parity scenes/scene_saltmarsh_flats_320x240.png  tones=256/256 avgSat=29.405% [25,35] avgLum=106.427 [98,116]
-PASS  Parity scenes/scene_barnacle_cove_320x240.png  tones=256/256 avgSat=27.780% [26,35] avgLum=101.355 [92,116]
-PASS  Parity scenes/scene_barnacle_cove_high_tide_320x240.png  tones=256/256 avgSat=36.450% [26,38] avgLum=103.092 [92,116]
-PASS  Parity scenes/scene_cape_beacon_320x240.png  tones=255/256 avgSat=29.251% [26,35] avgLum=105.496 [96,115]
-PASS  Parity scenes/scene_cape_beacon_lit_320x240.png  tones=256/256 avgSat=28.828% [26,35] avgLum=106.134 [96,115]
+PASS  town_hall / avgDiff  60.658 [48,64]
+PASS  town_hall / sharpEdge  34.750% [24,36.5]
+PASS  town_hall / dark<32  2.324% <= 11
+PASS  town_hall / grass(H,S,L)  H=100.904 deg [96,106] S=42.615% [35,45] L=104.272 [98,118] n=16937
+PASS  town_hall / sky(S)  63.066% [48,72] n=4988
+PASS  town_hall / sky(S) robustness  57.638% to 65.577% (additional brightness thresholds 120, 150, 165, 180 and B > R+10)
+PASS  town_hall / avgSat  25.739% [24,35]
+PASS  town_hall / avgLum  104.829 [95,116]
+PASS  town_hall / tones  256 <= 256
+PASS  town_hall / preview exact 1x  pixel-identical
+PASS  harbor_lounge / avgDiff  57.975 [48,64]
+PASS  harbor_lounge / sharpEdge  31.324% [24,36.5]
+PASS  harbor_lounge / dark<32  6.150% <= 11
+PASS  harbor_lounge / grass(H,S,L)  H=100.906 deg [96,106] S=41.658% [35,45] L=105.130 [98,118] n=5966
+PASS  harbor_lounge / sky(S)  65.694% [48,72] n=6238
+PASS  harbor_lounge / sky(S) robustness  61.923% to 67.132% (additional brightness thresholds 120, 150, 165, 180 and B > R+10)
+PASS  harbor_lounge / avgSat  25.507% [24,35]
+PASS  harbor_lounge / avgLum  99.372 [95,116]
+PASS  harbor_lounge / tones  256 <= 256
+PASS  harbor_lounge / preview exact 1x  pixel-identical
+PASS  tidewater_wharf / avgDiff  59.181 [48,64]
+PASS  tidewater_wharf / sharpEdge  32.493% [24,36.5]
+PASS  tidewater_wharf / dark<32  4.984% <= 11
+PASS  tidewater_wharf / grass(H,S,L)  H=99.150 deg [96,106] S=36.860% [35,45] L=106.799 [98,118] n=4934
+PASS  tidewater_wharf / sky(S)  62.869% [48,72] n=5871
+PASS  tidewater_wharf / sky(S) robustness  57.681% to 65.677% (additional brightness thresholds 120, 150, 165, 180 and B > R+10)
+PASS  tidewater_wharf / avgSat  25.163% [24,35]
+PASS  tidewater_wharf / avgLum  101.112 [95,116]
+PASS  tidewater_wharf / tones  256 <= 256
+PASS  tidewater_wharf / preview exact 1x  pixel-identical
+PASS  saltmarsh_flats / avgDiff  52.260 [48,64]
+PASS  saltmarsh_flats / sharpEdge  29.171% [24,36.5]
+PASS  saltmarsh_flats / dark<32  2.488% <= 11
+PASS  saltmarsh_flats / grass(H,S,L)  H=97.340 deg [96,106] S=40.835% [35,45] L=100.604 [98,118] n=25509
+PASS  saltmarsh_flats / sky(S)  61.117% [48,72] n=9268
+PASS  saltmarsh_flats / sky(S) robustness  59.459% to 62.421% (additional brightness thresholds 120, 150, 165, 180 and B > R+10)
+PASS  saltmarsh_flats / avgSat  31.496% [24,35]
+PASS  saltmarsh_flats / avgLum  109.824 [95,116]
+PASS  saltmarsh_flats / tones  255 <= 256
+PASS  saltmarsh_flats / preview exact 1x  pixel-identical
+PASS  barnacle_cove / avgDiff  59.649 [48,64]
+PASS  barnacle_cove / sharpEdge  34.801% [24,36.5]
+PASS  barnacle_cove / dark<32  3.290% <= 11
+PASS  barnacle_cove / grass(H,S,L)  H=97.719 deg [96,106] S=39.564% [35,45] L=103.019 [98,118] n=8417
+PASS  barnacle_cove / sky(S)  61.250% [48,72] n=10476
+PASS  barnacle_cove / sky(S) robustness  60.613% to 62.050% (additional brightness thresholds 120, 150, 165, 180 and B > R+10)
+PASS  barnacle_cove / avgSat  25.346% [24,35]
+PASS  barnacle_cove / avgLum  103.596 [95,116]
+PASS  barnacle_cove / tones  255 <= 256
+PASS  barnacle_cove / preview exact 1x  pixel-identical
+PASS  barnacle_cove_high_tide / avgDiff  56.003 [48,64]
+PASS  barnacle_cove_high_tide / sharpEdge  30.891% [24,36.5]
+PASS  barnacle_cove_high_tide / dark<32  2.048% <= 11
+PASS  barnacle_cove_high_tide / grass(H,S,L)  H=103.989 deg [96,106] S=39.932% [35,45] L=102.583 [98,118] n=4189
+PASS  barnacle_cove_high_tide / sky(S)  61.250% [48,72] n=10476
+PASS  barnacle_cove_high_tide / sky(S) robustness  60.613% to 62.050% (additional brightness thresholds 120, 150, 165, 180 and B > R+10)
+PASS  barnacle_cove_high_tide / avgSat  33.128% [24,38]
+PASS  barnacle_cove_high_tide / avgLum  103.847 [95,116]
+PASS  barnacle_cove_high_tide / tones  256 <= 256
+PASS  barnacle_cove_high_tide / preview exact 1x  pixel-identical
+PASS  cape_beacon / avgDiff  53.572 [48,64]
+PASS  cape_beacon / sharpEdge  28.248% [24,36.5]
+PASS  cape_beacon / dark<32  4.428% <= 11
+PASS  cape_beacon / grass(H,S,L)  H=102.819 deg [96,106] S=39.500% [35,45] L=103.145 [98,118] n=15680
+PASS  cape_beacon / sky(S)  57.372% [48,72] n=14617
+PASS  cape_beacon / sky(S) robustness  57.083% to 57.858% (additional brightness thresholds 120, 150, 165, 180 and B > R+10)
+PASS  cape_beacon / avgSat  32.562% [24,35]
+PASS  cape_beacon / avgLum  111.269 [95,116]
+PASS  cape_beacon / tones  254 <= 256
+PASS  cape_beacon / preview exact 1x  pixel-identical
+PASS  cape_beacon_lit / avgDiff  54.617 [48,64]
+PASS  cape_beacon_lit / sharpEdge  28.842% [24,36.5]
+PASS  cape_beacon_lit / dark<32  4.345% <= 11
+PASS  cape_beacon_lit / grass(H,S,L)  H=102.776 deg [96,106] S=39.472% [35,45] L=103.250 [98,118] n=15705
+PASS  cape_beacon_lit / sky(S)  54.277% [48,72] n=11773
+PASS  cape_beacon_lit / sky(S) robustness  54.015% to 55.660% (additional brightness thresholds 120, 150, 165, 180 and B > R+10)
+PASS  cape_beacon_lit / avgSat  30.794% [24,35]
+PASS  cape_beacon_lit / avgLum  111.707 [95,116]
+PASS  cape_beacon_lit / tones  255 <= 256
+PASS  cape_beacon_lit / preview exact 1x  pixel-identical
 PASS  Parity minigames/mg_ocean_water_bg_64x160.png  tones=51/64 avgSat=45.910% [32,48] avgLum=87.906 [78,98]
 PASS  Parity minigames/mg_ocean_bobber_24.png  tones=9/12 avgSat=30.483% [0,42] avgLum=141.904 [0,255]
 PASS  Parity minigames/mg_ocean_fish_24.png  tones=7/16 avgSat=15.258% [0,32] avgLum=145.713 [0,255]
@@ -253,11 +328,12 @@ PASS  Lounge light (167, 117)  overlay intersects amber light within 5 px
 PASS  Lounge light (142, 125)  overlay intersects amber light within 5 px
 PASS  Lounge light (234, 122)  overlay intersects amber light within 5 px
 PASS  Lounge light (66, 135)  overlay intersects amber light within 5 px
-PASS  Runtime in-place parity  43 replacements, remaining 98 runtime files byte-identical. Differences []
-PASS  Exactly six preview replacements and three unchanged layouts
+PASS  Scene-only runtime delta  8 scenes replaced in place, no files added or removed
+PASS  SHA-256 of all 133 non-scene runtime assets  133 byte-identical, including lounge lights
+PASS  One scene sheet replaced, seven other previews and three layouts unchanged
 PASS  Zero backups, duplicate payloads or added paths  152 payload files plus report and manifest
 PASS  Staged branch scope  handoff/map2_tidewater only
-PASS  runtime size  1588852 bytes = 1.589 MB, max 6 MB
+PASS  runtime size  1562849 bytes = 1.563 MB, max 6 MB
 PASS  path containment
 
-255 PASS   /   0 FAIL
+328 PASS   /   0 FAIL
