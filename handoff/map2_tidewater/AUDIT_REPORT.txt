@@ -1,15 +1,19 @@
-TIDEWATER COAST   /   ASSET VERIFICATION
-Base a41859d5a79d6031dff74de94dbdd78ffc8457f8   •   assets/map2-tidewater
+TIDEWATER COAST   /   WAVE 2 ASSET VERIFICATION
+Base 5048c74579fc87ecc30fd1faadb49ce3dee428e6   •   assets/map2-tidewater
 Python / Pillow / NumPy / SciPy / FFmpeg
 4-connected interior edge, Rec.709 luminance in [0,255], dark below 60. Lighting alpha is continuous.
 
-PASS  Exact delivery inventory  103 payload files. Differences []
+PASS  Exact delivery inventory  152 payload files. Differences []
 PASS  data/map_coast.json  JSON
+PASS  data/wave2_asset_layout.json  JSON
 PASS  data/world_props_layout_coast.json  JSON
-PASS  previews/preview_casino_sheet.png  858 x 645 RGB
-PASS  previews/preview_items_sheet.png  900 x 654 RGB
+PASS  previews/preview_casino_sheet.png  858 x 990 RGB
+PASS  previews/preview_coastal_minigames.png  838 x 870 RGB
+PASS  previews/preview_facilities_grid.png  792 x 599 RGB
+PASS  previews/preview_items_sheet.png  900 x 1056 RGB
 PASS  previews/preview_map_with_pins.png  992 x 1052 RGB
 PASS  previews/preview_portraits_grid.png  758 x 852 RGB
+PASS  previews/preview_rail_and_markers.png  928 x 830 RGB
 PASS  previews/preview_scenes_grid.png  680 x 1188 RGB
 PASS  runtime/audio/amb_barnacle_cove.ogg  OggS Vorbis 47987 bytes 10.500000 s
 PASS  runtime/audio/amb_cape_beacon.ogg  OggS Vorbis 46829 bytes 10.500000 s
@@ -23,23 +27,44 @@ PASS  runtime/audio/sfx_chip_clink.ogg  OggS Vorbis 5131 bytes 0.320000 s
 PASS  runtime/audio/sfx_dice_roll.ogg  OggS Vorbis 7129 bytes 0.830000 s
 PASS  runtime/audio/sfx_jackpot.ogg  OggS Vorbis 6654 bytes 1.159958 s
 PASS  runtime/audio/sfx_roulette_spin.ogg  OggS Vorbis 7722 bytes 1.056000 s
+PASS  runtime/audio/sfx_slot_spin.ogg  OggS Vorbis 7759 bytes 1.270000 s
 PASS  runtime/events/marker_harbor_fair_32.png  32 x 32 RGBA alpha=0/255
 PASS  runtime/events/marker_low_tide_32.png  32 x 32 RGBA alpha=0/255
 PASS  runtime/events/marker_poker_night_32.png  32 x 32 RGBA alpha=0/255
+PASS  runtime/facilities/prop_harbor_smokehouse_64x48.png  64 x 48 RGBA alpha=0/255 edgeDarkPct=9.87 avgEdgeLum=109.30 tones=1297
+PASS  runtime/facilities/prop_salt_rack_64x48.png  64 x 48 RGBA alpha=0/255 edgeDarkPct=16.08 avgEdgeLum=111.13 tones=1495
+PASS  runtime/facilities/prop_skiff_dock_64x48.png  64 x 48 RGBA alpha=0/255 edgeDarkPct=16.85 avgEdgeLum=104.06 tones=1351
+PASS  runtime/facilities/prop_town_board_64x48.png  64 x 48 RGBA alpha=0/255 edgeDarkPct=9.95 avgEdgeLum=107.83 tones=1347
+PASS  runtime/items/item_brass_compass_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=108.80 tones=407 bbox=(3, 2, 28, 30)
+PASS  runtime/items/item_clam_rake_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=25.00 avgEdgeLum=115.12 tones=308 bbox=(2, 2, 29, 30)
+PASS  runtime/items/item_coastal_oyster_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=10.26 avgEdgeLum=113.02 tones=478 bbox=(2, 2, 30, 29)
 PASS  runtime/items/item_crab_chowder_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=1.05 avgEdgeLum=139.22 tones=478 bbox=(2, 2, 30, 30)
 PASS  runtime/items/item_crab_pot_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=1.10 avgEdgeLum=107.69 tones=474 bbox=(2, 4, 30, 27)
+PASS  runtime/items/item_driftwood_beam_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=124.62 tones=457 bbox=(2, 3, 30, 29)
+PASS  runtime/items/item_grilled_halibut_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=156.83 tones=467 bbox=(2, 5, 30, 26)
+PASS  runtime/items/item_harbor_charter_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=161.85 tones=478 bbox=(2, 2, 29, 30)
 PASS  runtime/items/item_harbor_coffee_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=23.81 avgEdgeLum=98.25 tones=448 bbox=(4, 2, 28, 30)
+PASS  runtime/items/item_harbor_kelp_broth_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=5.56 avgEdgeLum=140.51 tones=458 bbox=(3, 2, 28, 30)
 PASS  runtime/items/item_kelp_bundle_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=5.93 avgEdgeLum=94.88 tones=419 bbox=(2, 3, 30, 29)
 PASS  runtime/items/item_lighthouse_lens_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=112.92 tones=478 bbox=(4, 2, 28, 30)
 PASS  runtime/items/item_lucky_token_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=7.89 avgEdgeLum=114.32 tones=478 bbox=(2, 2, 30, 30)
 PASS  runtime/items/item_marine_brass_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=13.33 avgEdgeLum=91.63 tones=382 bbox=(5, 2, 27, 30)
+PASS  runtime/items/item_motor_skiff_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=1.45 avgEdgeLum=110.69 tones=383 bbox=(2, 4, 30, 27)
+PASS  runtime/items/item_oyster_platter_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=119.99 tones=459 bbox=(2, 5, 30, 27)
+PASS  runtime/items/item_pacific_halibut_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=1.19 avgEdgeLum=135.48 tones=469 bbox=(2, 2, 30, 29)
 PASS  runtime/items/item_pacific_salmon_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=103.79 tones=342 bbox=(2, 3, 30, 29)
 PASS  runtime/items/item_razor_clam_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=113.94 tones=381 bbox=(2, 4, 30, 27)
 PASS  runtime/items/item_rock_crab_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=9.43 avgEdgeLum=96.47 tones=341 bbox=(2, 7, 30, 25)
 PASS  runtime/items/item_sailcloth_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=157.35 tones=478 bbox=(2, 3, 30, 28)
 PASS  runtime/items/item_salted_salmon_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=117.38 tones=421 bbox=(2, 4, 30, 28)
+PASS  runtime/items/item_salvage_wrench_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=40.54 avgEdgeLum=90.04 tones=281 bbox=(2, 2, 30, 30)
+PASS  runtime/items/item_sea_pearl_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=0.00 avgEdgeLum=171.86 tones=478 bbox=(2, 2, 29, 30)
 PASS  runtime/items/item_sea_salt_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=2.27 avgEdgeLum=115.89 tones=478 bbox=(2, 3, 30, 28)
+PASS  runtime/items/item_sea_urchin_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=38.54 avgEdgeLum=67.70 tones=439 bbox=(3, 2, 29, 29)
+PASS  runtime/items/item_seafarer_pack_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=30.69 avgEdgeLum=84.91 tones=478 bbox=(2, 2, 30, 30)
+PASS  runtime/items/item_spiced_ginger_ale_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=1.15 avgEdgeLum=134.36 tones=426 bbox=(3, 2, 28, 30)
 PASS  runtime/items/item_storm_parka_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=25.64 avgEdgeLum=77.87 tones=478 bbox=(2, 2, 30, 30)
+PASS  runtime/items/item_tar_pitch_32.png  32 x 32 RGBA alpha=0/255 edgeDarkPct=25.29 avgEdgeLum=81.75 tones=478 bbox=(4, 2, 27, 30)
 PASS  runtime/lighting/overlay_lounge_lights_320x240.png  320 x 240 RGBA
 PASS  runtime/map/coast_terrain_320.png  320 x 320 RGB
 PASS  runtime/map/pin_barnacle_cove_24.png  24 x 24 RGBA alpha=0/255 anchor 12,22
@@ -58,6 +83,9 @@ PASS  runtime/map/route_harbor_lounge_saltmarsh_flats_open.png  320 x 320 RGBA a
 PASS  runtime/map/route_harbor_lounge_saltmarsh_flats_selected.png  320 x 320 RGBA alpha=0/255
 PASS  runtime/map/route_harbor_lounge_tidewater_wharf_open.png  320 x 320 RGBA alpha=0/255
 PASS  runtime/map/route_harbor_lounge_tidewater_wharf_selected.png  320 x 320 RGBA alpha=0/255
+PASS  runtime/map/route_rail_yard_south_portal_closed.png  320 x 320 RGBA alpha=0/255
+PASS  runtime/map/route_rail_yard_south_portal_open.png  320 x 320 RGBA alpha=0/255
+PASS  runtime/map/route_rail_yard_south_portal_selected.png  320 x 320 RGBA alpha=0/255
 PASS  runtime/map/route_saltmarsh_flats_cape_beacon_open.png  320 x 320 RGBA alpha=0/255
 PASS  runtime/map/route_saltmarsh_flats_cape_beacon_selected.png  320 x 320 RGBA alpha=0/255
 PASS  runtime/map/route_tidewater_wharf_barnacle_cove_open.png  320 x 320 RGBA alpha=0/255
@@ -72,14 +100,35 @@ PASS  runtime/minigames/ic_suit_heart_16.png  16 x 16 RGBA alpha=0/255
 PASS  runtime/minigames/ic_suit_spade_16.png  16 x 16 RGBA alpha=0/255
 PASS  runtime/minigames/mg_card_back_32x44.png  32 x 44 RGBA alpha=0/255
 PASS  runtime/minigames/mg_card_front_blank_32x44.png  32 x 44 RGBA alpha=0/255
+PASS  runtime/minigames/mg_chip_stack_24.png  24 x 24 RGBA alpha=0/255
+PASS  runtime/minigames/mg_clam_rake_32.png  32 x 32 RGBA alpha=0/255
 PASS  runtime/minigames/mg_dice_1_24.png  24 x 24 RGBA alpha=0/255
 PASS  runtime/minigames/mg_dice_2_24.png  24 x 24 RGBA alpha=0/255
 PASS  runtime/minigames/mg_dice_3_24.png  24 x 24 RGBA alpha=0/255
 PASS  runtime/minigames/mg_dice_4_24.png  24 x 24 RGBA alpha=0/255
 PASS  runtime/minigames/mg_dice_5_24.png  24 x 24 RGBA alpha=0/255
 PASS  runtime/minigames/mg_dice_6_24.png  24 x 24 RGBA alpha=0/255
+PASS  runtime/minigames/mg_ocean_bobber_24.png  24 x 24 RGBA alpha=0/255
+PASS  runtime/minigames/mg_ocean_fish_24.png  24 x 24 RGBA alpha=0/255
+PASS  runtime/minigames/mg_ocean_water_bg_64x160.png  64 x 160 RGBA opaque background
 PASS  runtime/minigames/mg_roulette_ball_12.png  12 x 12 RGBA alpha=0/255
+PASS  runtime/minigames/mg_roulette_pointer_16.png  16 x 16 RGBA alpha=0/255
 PASS  runtime/minigames/mg_roulette_wheel_128.png  128 x 128 RGBA alpha=0/255 center (64,64)
+PASS  runtime/minigames/mg_salvage_wrench_32.png  32 x 32 RGBA alpha=0/255
+PASS  runtime/minigames/mg_sand_bubble_48.png  48 x 48 RGBA alpha=0/255
+PASS  runtime/minigames/mg_sand_crab_pinch_48.png  48 x 48 RGBA alpha=0/255
+PASS  runtime/minigames/mg_sand_pearl_glint_48.png  48 x 48 RGBA alpha=0/255
+PASS  runtime/minigames/mg_sand_tile_48.png  48 x 48 RGBA opaque background
+PASS  runtime/minigames/mg_slot_anchor_24.png  24 x 24 RGBA alpha=0/255
+PASS  runtime/minigames/mg_slot_bar_24.png  24 x 24 RGBA alpha=0/255
+PASS  runtime/minigames/mg_slot_bell_24.png  24 x 24 RGBA alpha=0/255
+PASS  runtime/minigames/mg_slot_crab_24.png  24 x 24 RGBA alpha=0/255
+PASS  runtime/minigames/mg_slot_frame_144x96.png  144 x 96 RGBA alpha=0/255
+PASS  runtime/minigames/mg_slot_pearl_24.png  24 x 24 RGBA alpha=0/255
+PASS  runtime/minigames/mg_slot_seven_24.png  24 x 24 RGBA alpha=0/255
+PASS  runtime/minigames/mg_wave_splash_4f.png  512 x 72 RGBA alpha=0/255
+PASS  runtime/minigames/mg_wreck_bolt_24.png  24 x 24 RGBA alpha=0/255
+PASS  runtime/minigames/mg_wreck_panel_128x72.png  128 x 72 RGBA opaque background
 PASS  runtime/portraits/portrait_arthur_guarded_96x112.png  96 x 112 RGB
 PASS  runtime/portraits/portrait_arthur_neutral_96x112.png  96 x 112 RGB
 PASS  runtime/portraits/portrait_arthur_relieved_96x112.png  96 x 112 RGB
@@ -129,7 +178,22 @@ PASS  scene_saltmarsh_flats_320x240 / crab_pot_caught.png  (184, 170, 20) size (
 PASS  scene_tidewater_wharf_320x240 / silas_boat.png  (141, 157, 10) size (64, 36)
 PASS  barnacle_cove / high_tide  matched static region (0, 0, 320, 108)
 PASS  cape_beacon / lit  matched static region (0, 80, 256, 240)
-PASS  runtime size  2574976 bytes = 2.575 MB, max 6 MB
+PASS  low_tide event pin  identical Valley pin silhouette
+PASS  harbor_fair event pin  identical Valley pin silhouette
+PASS  poker_night event pin  identical Valley pin silhouette
+PASS  Roulette artwork  24 pockets, north green 0, south gold 00, 11 red and 11 black
+PASS  Reel frame windows  3 transparent windows for all six 24px symbols
+PASS  Bolt (28, 35)
+PASS  Bolt (64, 35)
+PASS  Bolt (100, 35)
+PASS  Wave strip  [1401, 3718, 6530, 8257] opaque pixels per frame
+PASS  Map seam
+PASS  South Rail Trestle closed  aligned from Rail Yard through bridge to bottom edge
+PASS  South Rail Trestle open  aligned from Rail Yard through bridge to bottom edge
+PASS  South Rail Trestle selected  aligned from Rail Yard through bridge to bottom edge
+PASS  Runtime delta  44 new PNG, 1 new OGG, 5 revisions, 0 removed
+PASS  Staged branch scope  handoff/map2_tidewater only
+PASS  runtime size  2742775 bytes = 2.743 MB, max 6 MB
 PASS  path containment
 
-128 PASS   /   0 FAIL
+192 PASS   /   0 FAIL
