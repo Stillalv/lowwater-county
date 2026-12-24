@@ -120,8 +120,8 @@ object LocationScreenBuilder {
         val onSendBargeToGarage: () -> Unit = {},
         val onCookCoastRecipe: (CookRecipeId) -> Unit = {},
         val onCraftCoastGear: (WorkbenchGearRecipe) -> Unit = {},
-        val onBuyWharfItem: (ItemId, Int) -> Unit = {},
-        val onSellWharfItem: (ItemId, Int) -> Unit = {},
+        val onBuyWharfItem: (ItemId, Int) -> Unit = { _, _ -> },
+        val onSellWharfItem: (ItemId, Int) -> Unit = { _, _ -> },
         val onHarvestSalt: () -> Unit = {},
         val onCollectSaltRack: () -> Unit = {},
         val onSetCrabPot: () -> Unit = {},
@@ -130,7 +130,7 @@ object LocationScreenBuilder {
         val onSalvageWreck: () -> Unit = {},
         val onFishDeepSea: () -> Unit = {},
         val onCompleteCivicContract: () -> Unit = {},
-        val onRedeemLuckyToken: (ItemId, Int) -> Unit = {},
+        val onRedeemLuckyToken: (ItemId, Int) -> Unit = { _, _ -> },
         val onOpenCasinoGame: (CasinoGameId) -> Unit = {},
         val onReturnWharf: () -> Unit = {}
     )
