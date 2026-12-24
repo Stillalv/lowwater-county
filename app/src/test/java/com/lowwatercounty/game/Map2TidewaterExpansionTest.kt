@@ -206,6 +206,8 @@ class Map2TidewaterExpansionTest {
             civicRank = 4,
             stamina = 10,
             health = 70,
+            facilities = setOf(FacilityId.STASH_SHELVES),
+            facilityLevels = mapOf(FacilityId.STASH_SHELVES to 3),
             pack = mapOf(ItemId.PACIFIC_SALMON to 2, ItemId.SEA_SALT to 2, ItemId.CLAM_RAKE to 1),
             stash = mapOf(
                 ItemId.DRIFTWOOD_BEAM to 20,
