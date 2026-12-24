@@ -1,12 +1,68 @@
 package com.lowwatercounty.game.sim
 
+enum class RegionId(
+    val id: String,
+    val displayNameEn: String,
+    val displayNameId: String,
+    val terrainAsset: String
+) {
+    VALLEY(
+        "valley",
+        "Lowwater Valley",
+        "Lembah Lowwater",
+        "runtime/map/county_terrain_v2_320.png"
+    ),
+    COAST(
+        "coast",
+        "Tidewater Coast",
+        "Pesisir Tidewater",
+        "runtime/map/coast_terrain_320.png"
+    );
+
+    companion object {
+        fun fromId(id: String): RegionId = entries.first { it.id == id }
+    }
+}
+
+enum class TideState(
+    val id: String,
+    val labelEn: String,
+    val labelId: String,
+    val iconAsset: String
+) {
+    LOW("low", "Low Tide", "Air Surut", "runtime/ui/ic_tide_low_24.png"),
+    HIGH("high", "High Tide", "Air Pasang", "runtime/ui/ic_tide_high_24.png");
+
+    companion object {
+        fun fromId(id: String?): TideState? = entries.firstOrNull { it.id == id }
+    }
+}
+
+enum class CasinoGameId(
+    val id: String,
+    val titleEn: String,
+    val titleId: String,
+    val iconAsset: String
+) {
+    BLACKJACK("blackjack", "Blackjack 21", "Blackjack 21", "runtime/ui/ic_cards_24.png"),
+    MINI_POKER("mini_poker", "Mini Poker (5-Card Draw)", "Mini Poker (5 Kartu)", "runtime/ui/ic_cards_24.png"),
+    ROULETTE("roulette", "24-Pocket Roulette", "Rolet 24 Lubang", "runtime/ui/ic_roulette_24.png"),
+    HARBOR_DICE("harbor_dice", "Harbor Dice", "Dadu Pelabuhan", "runtime/ui/ic_dice_24.png"),
+    LUCKY_REELS("lucky_reels", "Lucky Reels Slots", "Mesin Slot Lucky Reels", "runtime/ui/ic_chip_24.png");
+
+    companion object {
+        fun fromId(id: String): CasinoGameId = entries.first { it.id == id }
+    }
+}
+
 enum class LocationId(
     val id: String,
     val displayName: String,
     val sceneAsset: String,
     val ambientAsset: String,
     val pinAsset: String,
-    val rngOrdinal: Int
+    val rngOrdinal: Int,
+    val region: RegionId = RegionId.VALLEY
 ) {
     GARAGE(
         "garage",
@@ -55,12 +111,68 @@ enum class LocationId(
         "runtime/audio/amb_dam.ogg",
         "runtime/map/pin_dam_24.png",
         5
+    ),
+    TOWN_HALL(
+        "town_hall",
+        "Tidewater Town Hall",
+        "runtime/scenes/scene_town_hall_320x240.png",
+        "runtime/audio/amb_town_hall.ogg",
+        "runtime/map/pin_town_hall_24.png",
+        6,
+        RegionId.COAST
+    ),
+    HARBOR_LOUNGE(
+        "harbor_lounge",
+        "Driftwood Lounge",
+        "runtime/scenes/scene_harbor_lounge_320x240.png",
+        "runtime/audio/amb_harbor_lounge.ogg",
+        "runtime/map/pin_harbor_lounge_24.png",
+        7,
+        RegionId.COAST
+    ),
+    TIDEWATER_WHARF(
+        "tidewater_wharf",
+        "Tidewater Wharf",
+        "runtime/scenes/scene_tidewater_wharf_320x240.png",
+        "runtime/audio/amb_tidewater_wharf.ogg",
+        "runtime/map/pin_tidewater_wharf_24.png",
+        8,
+        RegionId.COAST
+    ),
+    SALTMARSH_FLATS(
+        "saltmarsh_flats",
+        "Saltmarsh Flats",
+        "runtime/scenes/scene_saltmarsh_flats_320x240.png",
+        "runtime/audio/amb_saltmarsh_flats.ogg",
+        "runtime/map/pin_saltmarsh_flats_24.png",
+        9,
+        RegionId.COAST
+    ),
+    BARNACLE_COVE(
+        "barnacle_cove",
+        "Barnacle Cove",
+        "runtime/scenes/scene_barnacle_cove_320x240.png",
+        "runtime/audio/amb_barnacle_cove.ogg",
+        "runtime/map/pin_barnacle_cove_24.png",
+        10,
+        RegionId.COAST
+    ),
+    CAPE_BEACON(
+        "cape_beacon",
+        "Cape Beacon",
+        "runtime/scenes/scene_cape_beacon_320x240.png",
+        "runtime/audio/amb_cape_beacon.ogg",
+        "runtime/map/pin_cape_beacon_24.png",
+        11,
+        RegionId.COAST
     );
 
     companion object {
         private val byId: Map<String, LocationId> = entries.associateBy { it.id }
         fun fromId(id: String): LocationId =
             byId[id] ?: throw IllegalArgumentException("Unknown LocationId: '$id'")
+
+        fun byRegion(region: RegionId): List<LocationId> = entries.filter { it.region == region }
     }
 }
 
@@ -169,7 +281,38 @@ enum class ItemId(val id: String) {
     WOODEN_HAND_CART("wooden_hand_cart"),
     IRON_CARGO_CART("iron_cargo_cart"),
     HUNTING_BOW("hunting_bow"),
-    LEATHER_HUNTER_VEST("leather_hunter_vest");
+    LEATHER_HUNTER_VEST("leather_hunter_vest"),
+    // Map 2: Tidewater Coast items (55..84)
+    SEA_SALT("sea_salt"),
+    KELP_BUNDLE("kelp_bundle"),
+    DRIFTWOOD_BEAM("driftwood_beam"),
+    TAR_PITCH("tar_pitch"),
+    MARINE_BRASS("marine_brass"),
+    SAILCLOTH("sailcloth"),
+    RAZOR_CLAM("razor_clam"),
+    COASTAL_OYSTER("coastal_oyster"),
+    ROCK_CRAB("rock_crab"),
+    SEA_URCHIN("sea_urchin"),
+    PACIFIC_SALMON("pacific_salmon"),
+    PACIFIC_HALIBUT("pacific_halibut"),
+    SEA_PEARL("sea_pearl"),
+    SALTED_SALMON("salted_salmon"),
+    CRAB_CHOWDER("crab_chowder"),
+    OYSTER_PLATTER("oyster_platter"),
+    GRILLED_HALIBUT("grilled_halibut"),
+    HARBOR_KELP_BROTH("harbor_kelp_broth"),
+    HARBOR_COFFEE("harbor_coffee"),
+    SPICED_GINGER_ALE("spiced_ginger_ale"),
+    CRAB_POT("crab_pot"),
+    CLAM_RAKE("clam_rake"),
+    SALVAGE_WRENCH("salvage_wrench"),
+    STORM_PARKA("storm_parka"),
+    SEAFARER_PACK("seafarer_pack"),
+    MOTOR_SKIFF("motor_skiff"),
+    BRASS_COMPASS("brass_compass"),
+    LIGHTHOUSE_LENS("lighthouse_lens"),
+    HARBOR_CHARTER("harbor_charter"),
+    LUCKY_TOKEN("lucky_token");
 
     val definition: ItemDefinition = GeneratedContentCatalog.itemsById.getValue(id)
     val rngOrdinal: Int = definition.rngOrdinal
@@ -279,7 +422,8 @@ enum class FacilityId(
     val effectSummary: String,
     val propAsset: String,
     val maxLevel: Int = 1,
-    val isEndgameProject: Boolean = false
+    val isEndgameProject: Boolean = false,
+    val isCoastFacility: Boolean = false
 ) {
     GARDEN_BED(
         id = "garden_bed",
@@ -436,6 +580,107 @@ enum class FacilityId(
         effectSummary = "Post-Dam Finale: -40% travel time & -1⚡ travel stamina across all 6 valley locations permanently!",
         propAsset = "runtime/items/item_iron_cargo_cart_32.png",
         isEndgameProject = true
+    ),
+    SOUTH_RAIL_TRESTLE(
+        id = "south_rail_trestle",
+        displayName = "South Rail Trestle",
+        materials = mapOf(
+            ItemId.LUMBER to 10,
+            ItemId.IRON_BAR to 6,
+            ItemId.SCRAP to 6
+        ),
+        cashCost = 60,
+        baseMinutes = 90,
+        effectSummary = "Rebuilds the southern rail trestle below Rail Yard, opening Tidewater Coast!",
+        propAsset = "runtime/map/pin_portal_24.png",
+        isCoastFacility = false
+    ),
+    CIVIC_BOARD(
+        id = "civic_board",
+        displayName = "Civic Project Board",
+        materials = mapOf(
+            ItemId.DRIFTWOOD_BEAM to 4,
+            ItemId.LUMBER to 4,
+            ItemId.SCRAP to 2
+        ),
+        cashCost = 25,
+        baseMinutes = 35,
+        effectSummary = "Posts cross-region Tidewater civic contracts & accelerates Civic Rank progression.",
+        propAsset = "runtime/facilities/prop_town_board_64x48.png",
+        isCoastFacility = true
+    ),
+    SALT_DRYING_RACK(
+        id = "salt_drying_rack",
+        displayName = "Salt Drying Rack",
+        materials = mapOf(
+            ItemId.DRIFTWOOD_BEAM to 4,
+            ItemId.SAILCLOTH to 2,
+            ItemId.STONE to 2
+        ),
+        cashCost = 20,
+        baseMinutes = 30,
+        effectSummary = "Evaporates seawater at Saltmarsh Flats: yields 2-3 free Sea Salt every Clear dawn!",
+        propAsset = "runtime/facilities/prop_salt_rack_64x48.png",
+        isCoastFacility = true
+    ),
+    HARBOR_SMOKEHOUSE(
+        id = "harbor_smokehouse",
+        displayName = "Harbor Smokehouse",
+        materials = mapOf(
+            ItemId.DRIFTWOOD_BEAM to 4,
+            ItemId.STONE to 4,
+            ItemId.MARINE_BRASS to 2
+        ),
+        cashCost = 30,
+        baseMinutes = 40,
+        effectSummary = "Unlocks coastal seafood cooking & smoking right at Tidewater Wharf.",
+        propAsset = "runtime/facilities/prop_harbor_smokehouse_64x48.png",
+        isCoastFacility = true
+    ),
+    SKIFF_REPAIR_DOCK(
+        id = "skiff_repair_dock",
+        displayName = "Skiff Repair Dock",
+        materials = mapOf(
+            ItemId.DRIFTWOOD_BEAM to 6,
+            ItemId.IRON_BAR to 4,
+            ItemId.TAR_PITCH to 3,
+            ItemId.MARINE_BRASS to 2
+        ),
+        cashCost = 45,
+        baseMinutes = 45,
+        effectSummary = "Crafts Crab Pot, Clam Rake, Salvage Wrench, Storm Parka, Seafarer Pack & Motor Skiff!",
+        propAsset = "runtime/facilities/prop_skiff_dock_64x48.png",
+        isCoastFacility = true
+    ),
+    CAPE_BEACON(
+        id = "cape_beacon",
+        displayName = "Cape Beacon Lighthouse",
+        materials = mapOf(
+            ItemId.LIGHTHOUSE_LENS to 1,
+            ItemId.MARINE_BRASS to 8,
+            ItemId.CLEAR_GLASS to 8,
+            ItemId.BATTERY_CELL to 6,
+            ItemId.SAILCLOTH to 6
+        ),
+        cashCost = 180,
+        baseMinutes = 120,
+        effectSummary = "Restores Cape Beacon light permanently, opens Harbor Ferry & boosts coastal seafood prices +15%!",
+        propAsset = "runtime/scenes/scene_cape_beacon_lit_320x240.png",
+        isCoastFacility = true
+    ),
+    HARBOR_FERRY(
+        id = "harbor_ferry",
+        displayName = "Harbor Ferry Line",
+        materials = mapOf(
+            ItemId.DRIFTWOOD_BEAM to 6,
+            ItemId.SAILCLOTH to 4,
+            ItemId.TAR_PITCH to 2
+        ),
+        cashCost = 40,
+        baseMinutes = 45,
+        effectSummary = "Opens the 10-minute water shortcut between Tidewater Wharf and Cape Beacon!",
+        propAsset = "runtime/ui/ic_anchor_24.png",
+        isCoastFacility = true
     );
 
     companion object {
@@ -456,10 +701,16 @@ enum class CookRecipeId(val id: String) {
     GOLDEN_PERCH_FILLET("cook_golden_perch"),
     BOAR_HUNTER_STEW("cook_boar_stew"),
     BERRY_HERBAL_TONIC("cook_berry_tonic"),
-    CHANTERELLE_VENISON_SKILLET("cook_chanterelle_skillet");
+    CHANTERELLE_VENISON_SKILLET("cook_chanterelle_skillet"),
+    SALTED_SALMON("cook_salted_salmon"),
+    CRAB_CHOWDER("cook_crab_chowder"),
+    OYSTER_PLATTER("cook_oyster_platter"),
+    GRILLED_HALIBUT("cook_grilled_halibut"),
+    HARBOR_KELP_BROTH("cook_harbor_kelp_broth");
 
     val definition: CookRecipeDefinition get() = defsByOrdinal[ordinal]
     val rngOrdinal: Int get() = definition.rngOrdinal
+    val isCoastal: Boolean get() = rngOrdinal >= 12
     val outputItem: ItemId get() = outputItemByOrdinal[ordinal]
     val outputQty: Int get() = definition.outputQty
     val ingredients: Map<ItemId, Int> get() = ingredientsByOrdinal[ordinal]
@@ -520,10 +771,17 @@ enum class WorkbenchGearRecipe(val id: String) {
     FIRST_AID_KIT("wb_first_aid_kit"),
     EXPEDITION_PACK("wb_expedition_pack"),
     IRON_CARGO_CART("wb_iron_cart"),
-    LEATHER_HUNTER_VEST("wb_hunter_vest");
+    LEATHER_HUNTER_VEST("wb_hunter_vest"),
+    CRAB_POT("wb_crab_pot"),
+    CLAM_RAKE("wb_clam_rake"),
+    SALVAGE_WRENCH("wb_salvage_wrench"),
+    STORM_PARKA("wb_storm_parka"),
+    SEAFARER_PACK("wb_seafarer_pack"),
+    MOTOR_SKIFF("wb_motor_skiff");
 
     val definition: WorkbenchGearRecipeDefinition get() = defsByOrdinal[ordinal]
     val rngOrdinal: Int get() = definition.rngOrdinal
+    val isCoastal: Boolean get() = rngOrdinal >= 7
     val outputItem: ItemId get() = outputItemByOrdinal[ordinal]
     val materials: Map<ItemId, Int> get() = materialsByOrdinal[ordinal]
     val cashCost: Int get() = definition.cashCost
@@ -597,6 +855,16 @@ data class DailyJobData(
     val titleId: String
 )
 
+data class CivicContractData(
+    val day: Int,
+    val item: ItemId,
+    val qty: Int,
+    val cashReward: Int,
+    val civicXpReward: Int,
+    val titleEn: String,
+    val titleId: String
+)
+
 data class MapDropEntry(
     val item: ItemId,
     val activityEn: String,
@@ -619,7 +887,10 @@ enum class NpcId(val id: String, val displayName: String, val role: String) {
     JUNE("june", "June Mercer", "Retired rail mechanic"),
     ELI("eli", "Eli Reed", "Quarry foreman"),
     MAE("mae", "Mae Collins", "Market clerk and medic"),
-    SILAS("silas", "Silas Boone", "Wandering river trader");
+    SILAS("silas", "Silas Boone", "Wandering river trader"),
+    ARTHUR("arthur", "Arthur Vance", "Tidewater Mayor"),
+    NORA("nora", "Nora Sato", "Harbormaster"),
+    SAL("sal", "Sal Kowalski", "Driftwood Lounge host");
 
     fun portraitAsset(expression: String): String =
         "runtime/portraits/portrait_${id}_${expression}_96x112.png"
@@ -639,7 +910,8 @@ enum class EventId(
     val openMinute: Int,
     val closeMinute: Int,
     val markerAsset: String,
-    val isValleyEvent: Boolean = false
+    val isValleyEvent: Boolean = false,
+    val isCoastEvent: Boolean = false
 ) {
     LOW_WATER(
         id = "low_water",
@@ -710,6 +982,43 @@ enum class EventId(
         closeMinute = 17 * 60,
         markerAsset = "runtime/events/marker_dam_surge_32.png",
         isValleyEvent = true
+    ),
+    // Map 2: Tidewater Coast Events
+    LOW_TIDE(
+        id = "low_tide",
+        title = "Low Tide Surge",
+        announcement = "Spring tide exposed the Barnacle Cove wreck wide open — extra Marine Brass & Sea Pearls until noon!",
+        location = LocationId.BARNACLE_COVE,
+        startDay = 1,
+        repeatDays = 3,
+        openMinute = 7 * 60,
+        closeMinute = 12 * 60,
+        markerAsset = "runtime/events/marker_low_tide_32.png",
+        isCoastEvent = true
+    ),
+    POKER_NIGHT(
+        id = "poker_night",
+        title = "Poker Night",
+        announcement = "Driftwood Lounge raises table limit to 12 rounds with bonus Lucky Tokens and coastal townsfolk gathering!",
+        location = LocationId.HARBOR_LOUNGE,
+        startDay = 2,
+        repeatDays = 3,
+        openMinute = 18 * 60,
+        closeMinute = 23 * 60 + 30,
+        markerAsset = "runtime/events/marker_poker_night_32.png",
+        isCoastEvent = true
+    ),
+    HARBOR_FAIR(
+        id = "harbor_fair",
+        title = "Harbor Fair",
+        announcement = "Tidewater Wharf pays +20% for seafood, Silas docks with valley parts, and Mayor Arthur posts bonus contracts!",
+        location = LocationId.TIDEWATER_WHARF,
+        startDay = 3,
+        repeatDays = 3,
+        openMinute = 9 * 60,
+        closeMinute = 17 * 60,
+        markerAsset = "runtime/events/marker_harbor_fair_32.png",
+        isCoastEvent = true
     );
 
     fun isScheduledDay(day: Int): Boolean =
@@ -756,13 +1065,20 @@ enum class SfxCue(val asset: String) {
     MG_FISH_SPLASH("runtime/audio/sfx_mg_fish_splash.ogg"),
     MG_SWITCH_SNAP("runtime/audio/sfx_mg_switch_snap.ogg"),
     MG_STEW_BUBBLE("runtime/audio/sfx_mg_stew_bubble.ogg"),
-    GAME_START("runtime/audio/sfx_game_start.ogg")
+    GAME_START("runtime/audio/sfx_game_start.ogg"),
+    CARD_DEAL("runtime/audio/sfx_card_deal.ogg"),
+    CHIP_CLINK("runtime/audio/sfx_chip_clink.ogg"),
+    ROULETTE_SPIN("runtime/audio/sfx_roulette_spin.ogg"),
+    DICE_ROLL("runtime/audio/sfx_dice_roll.ogg"),
+    JACKPOT("runtime/audio/sfx_jackpot.ogg"),
+    SLOT_SPIN("runtime/audio/sfx_slot_spin.ogg")
 }
 
 enum class BgmTrack(val asset: String) {
     TITLE("runtime/audio/bgm_title_theme.ogg"),
     VALLEY_DAY("runtime/audio/bgm_valley_day.ogg"),
-    VALLEY_NIGHT("runtime/audio/bgm_valley_night.ogg")
+    VALLEY_NIGHT("runtime/audio/bgm_valley_night.ogg"),
+    HARBOR_LOUNGE("runtime/audio/bgm_harbor_lounge.ogg")
 }
 
 enum class MinigameGrade { PERFECT, GOOD, NORMAL, HAZARD }
@@ -786,6 +1102,9 @@ sealed class MinigameAction {
     data class RailLockpick(val fromBoxcar: Boolean, val spotIndex: Int) : MinigameAction()
     data object DamVoltage : MinigameAction()
     data class GarageCook(val recipe: CookRecipeId) : MinigameAction()
+    data object CoastalClamDig : MinigameAction()
+    data object ShipwreckSalvage : MinigameAction()
+    data class DeepSeaFishing(val targetSpecies: ItemId? = null) : MinigameAction()
 }
 
 enum class PromiseStatus { ACTIVE, KEPT, BROKEN }
@@ -852,7 +1171,9 @@ data class RouteEdge(
     val from: LocationId,
     val to: LocationId,
     val minutes: Int,
-    val requiresBridge: Boolean = false
+    val requiresBridge: Boolean = false,
+    val requiresTrestle: Boolean = false,
+    val requiresFerry: Boolean = false
 ) {
     fun connects(a: LocationId, b: LocationId): Boolean =
         (from == a && to == b) || (from == b && to == a)
@@ -866,7 +1187,10 @@ data class RoutePlan(
     val totalMinutes: Int,
     val totalStamina: Int,
     val usesBridge: Boolean,
-    val alternateNote: String? = null
+    val alternateNote: String? = null,
+    val crossesRegion: Boolean = false,
+    val usesFerry: Boolean = false,
+    val unreachable: Boolean = false
 )
 
 data class RescueLossPreview(
@@ -965,7 +1289,10 @@ data class GameState(
         NpcId.JUNE to 0,
         NpcId.ELI to 0,
         NpcId.MAE to 0,
-        NpcId.SILAS to 0
+        NpcId.SILAS to 0,
+        NpcId.ARTHUR to 0,
+        NpcId.NORA to 0,
+        NpcId.SAL to 0
     ),
     val flags: Set<String> = emptySet(),
     val cartLoanActiveDay: Int? = null,
@@ -994,7 +1321,35 @@ data class GameState(
     val completedEventKeys: Set<String> = emptySet(),
     val marketRunAcceptedDay: Int? = null,
     val quarryCallPromisedDay: Int? = null,
-    val lastSeenAppVersionCode: Int = 0
+    val lastSeenAppVersionCode: Int = 0,
+    // Map 2: Tidewater Coast persistence (safe defaults for legacy v1/v2 saves)
+    val trestleLumber: Int = 0,
+    val trestleIronBar: Int = 0,
+    val trestleScrap: Int = 0,
+    val trestleCash: Int = 0,
+    val beaconLens: Int = 0,
+    val beaconBrass: Int = 0,
+    val beaconGlass: Int = 0,
+    val beaconBattery: Int = 0,
+    val beaconSailcloth: Int = 0,
+    val beaconCash: Int = 0,
+    val civicXp: Int = 0,
+    val civicRank: Int = 1,
+    val civicContractDoneDay: Int = 0,
+    val civicContractsCompletedCount: Int = 0,
+    val crabPotSetDay: Int = 0,
+    val crabPotReady: Boolean = false,
+    val saltRackCollectedDay: Int = 0,
+    val clamDigDay: Int = 0,
+    val clamDigsToday: Int = 0,
+    val saltHarvestDay: Int = 0,
+    val saltHarvestsToday: Int = 0,
+    val wreckSalvageWindowKey: String = "",
+    val wreckSalvagesInWindow: Int = 0,
+    val casinoRoundsDay: Int = 0,
+    val casinoRoundsToday: Int = 0,
+    val goodSpiritsUntilAbsMin: Int = 0,
+    val tideOverride: TideState? = null
 ) {
     companion object {
         const val CURRENT_SCHEMA_VERSION = 2

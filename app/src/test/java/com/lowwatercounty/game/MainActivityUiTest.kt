@@ -361,9 +361,9 @@ class MainActivityUiTest {
         assertNotNull(store.getBitmap("runtime/portraits/portrait_scavenger_neutral_96x112.png"))
         assertNotNull(store.getBitmap("runtime/portraits/portrait_scavenger_guarded_96x112.png"))
 
-        // Category C: World modular props layout & sprites
+        // Category C: World modular props layout & sprites (4 Valley + 2 Coast scenes = 6)
         val worldProps = store.worldPropLayers
-        assertEquals(4, worldProps.size)
+        assertEquals(6, worldProps.size)
         for ((sceneKey, layers) in worldProps) {
             assertEquals(layers.sortedBy { it.z }, layers)
             for (l in layers) {
@@ -538,8 +538,8 @@ class MainActivityUiTest {
         assertEquals(View.VISIBLE, modal.visibility)
         assertNotNull(findTextView(modal) { it.contains("Admin Book") })
         assertNotNull(findTextView(modal) { it == "Items (${ItemId.entries.size})" })
-        assertNotNull(findTextView(modal) { it == "Maps (6)" })
-        assertNotNull(findTextView(modal) { it == "NPCs (4)" })
+        assertNotNull(findTextView(modal) { it == "Maps (${LocationId.entries.size})" })
+        assertNotNull(findTextView(modal) { it == "NPCs (${com.lowwatercounty.game.sim.NpcId.entries.size})" })
 
         // Spawn +$100 via Admin Book
         val beforeCash = activity.testGameState().cash

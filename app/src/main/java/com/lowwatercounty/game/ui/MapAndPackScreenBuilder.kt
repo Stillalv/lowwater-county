@@ -20,6 +20,7 @@ import com.lowwatercounty.game.sim.ItemRarity
 import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.PackSlot
+import com.lowwatercounty.game.sim.RegionId
 import com.lowwatercounty.game.sim.SkillId
 
 enum class PackStorageTab { BACKPACK, STASH }
@@ -37,10 +38,11 @@ data class PackUiState(
 object MapAndPackScreenBuilder {
 
     /**
-     * Static Zero-Scroll County Map v2 Screen:
-     * - Persistent 6-location Valley Map Canvas (custom pins + player pin + 9 routes + all event markers)
-     * - Compact 2x3 Location Grid (all 6 locations fit cleanly without scrolling!)
-     * - Pinned Route Preview & Travel CTA
+     * Static Zero-Scroll Multi-Region County Map Screen:
+     * - Compact Valley / Coast switcher tabs
+     * - Persistent 6-location Regional Map Canvas (custom pins + player pin + routes + portal + event markers)
+     * - Compact 2x3 Location Grid (all 6 locations of viewingRegion fit cleanly without scrolling!)
+     * - Pinned Route Preview & Travel CTA (supports cross-region itineraries & locked Trestle state)
      */
     fun buildMapScreen(
         context: Context,
@@ -49,7 +51,9 @@ object MapAndPackScreenBuilder {
         state: GameState,
         selectedDest: LocationId,
         onSelectDestination: (LocationId) -> Unit,
-        onConfirmTravel: (LocationId) -> Unit
+        onConfirmTravel: (LocationId) -> Unit,
+        viewingRegion: RegionId = state.location.region,
+        onSelectRegion: (RegionId) -> Unit = {}
     ): View {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -59,7 +63,9 @@ object MapAndPackScreenBuilder {
             )
         }
 
-        // 1. Visual North-Up Valley Map v2
+        val trestleOpen = GameRules.isTrestleOpen(state)
+
+        // 1. Visual North-Up Regional Map Canvas with Valley / Coast segmented switcher
         root.addView(ui.panel(paddingH = 7, paddingV = 6, bottomMarginDp = 5).apply {
             val headRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -72,32 +78,54 @@ object MapAndPackScreenBuilder {
                     (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(6)
                 })
                 addView(TextView(context).apply {
-                    text = L10n.t("Valley Map (6 Locations)", "Peta Lembah (6 Lokasi)")
+                    text = "${L10n.regionName(viewingRegion)} (6)"
                     setTextColor(ui.amber)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
                     ui.applyFont(this, display = true)
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = ui.dp(4)
+                    }
                 })
-                val statusLabel = if (GameRules.isDamPowered(state)) {
-                    L10n.t("Dam Powered", "Listrik Hidup")
-                } else if (GameRules.isBridgeOpen(state)) {
-                    L10n.t("Bridge Open", "Jembatan Buka")
+                val (statusLabel, statusColor) = if (viewingRegion == RegionId.VALLEY) {
+                    val lbl = when {
+                        GameRules.isDamPowered(state) -> L10n.t("Dam Powered", "Listrik Hidup")
+                        GameRules.isBridgeOpen(state) -> L10n.t("Bridge Open", "Jembatan Buka")
+                        else -> L10n.t("Bridge Closed", "Jembatan Tutup")
+                    }
+                    lbl to if (GameRules.isBridgeOpen(state) || GameRules.isDamPowered(state)) ui.recovery else ui.amber
                 } else {
-                    L10n.t("Bridge Closed", "Jembatan Tutup")
+                    val tide = GameRules.currentTide(state)
+                    val beacon = if (GameRules.isCapeBeaconLit(state)) L10n.t("Beacon Lit", "Mercusuar ✓") else L10n.t("Beacon Off", "Mercusuar Off")
+                    "${L10n.tideName(tide)} · $beacon" to if (GameRules.isCapeBeaconLit(state)) ui.recovery else ui.amber
                 }
-                addView(ui.pillBadge(statusLabel, ui.deepSlot, if (GameRules.isBridgeOpen(state)) ui.recovery else ui.amber, ui.borderDim))
+                addView(ui.pillBadge(statusLabel, ui.deepSlot, statusColor, ui.borderDim))
             }
             addView(headRow)
 
+            addView(
+                ui.segmentedTabs(
+                    labels = listOf(
+                        "${L10n.regionName(RegionId.VALLEY)} (6)",
+                        L10n.regionName(RegionId.COAST) + (if (trestleOpen) " (6)" else " 🔒")
+                    ),
+                    selectedIndex = if (viewingRegion == RegionId.COAST) 1 else 0
+                ) { idx ->
+                    onSelectRegion(if (idx == 0) RegionId.VALLEY else RegionId.COAST)
+                }
+            )
+
             (mapCanvas.parent as? android.view.ViewGroup)?.removeView(mapCanvas)
-            mapCanvas.bind(state, selectedDest)
+            mapCanvas.bind(state, selectedDest, viewingRegion)
             addView(mapCanvas)
         })
 
-        // 2. Compact 2x3 Location Chip Grid (all 6 locations visible at once!)
+        // 2. Compact 2x3 Location Chip Grid (all 6 locations of viewingRegion visible at once!)
         val activeEventsByLoc = GameRules.allActiveEvents(state).associateBy { it.location }
-        val row1 = listOf(LocationId.GARAGE, LocationId.MARKET, LocationId.QUARRY)
-        val row2 = listOf(LocationId.RAIL_YARD, LocationId.WOODS, LocationId.DAM)
+        val regionLocs = LocationId.byRegion(viewingRegion)
+        val row1 = regionLocs.take(3)
+        val row2 = regionLocs.drop(3).take(3)
         root.addView(
             ui.threeColumnRow(
                 row1.map { loc -> buildMapLocationChip(context, ui, state, loc, selectedDest, activeEventsByLoc[loc], onSelectDestination) },
@@ -122,11 +150,43 @@ object MapAndPackScreenBuilder {
             if (selectedDest == state.location) {
                 addView(ui.iconTextRow(selectedDest.pinAsset, "${L10n.locationName(selectedDest)} (${L10n.t("You are here", "Posisi kamu")})", ui.recovery, bold = true))
                 addView(ui.smallText(L10n.t("Tap any location pin or box above to preview travel.", "Ketuk pin peta atau kotak lokasi di atas untuk jalan."), ui.paper))
+            } else if (plan.unreachable) {
+                addView(ui.iconTextRow(selectedDest.pinAsset, "${L10n.locationName(selectedDest)} · 🔒 ${L10n.t("Route Locked", "Rute Terkunci")}", ui.amber, bold = true))
+                addView(
+                    ui.smallText(
+                        plan.alternateNote ?: L10n.t(
+                            "South Rail Trestle is closed. Rebuild it at Lowwater Rail Yard first.",
+                            "Jembatan Rel Selatan masih tutup. Bangun dulu di Lowwater Rail Yard."
+                        ),
+                        ui.alert,
+                        bold = true
+                    )
+                )
+                addView(
+                    ui.smallText(
+                        L10n.t(
+                            "Hint: Visit Lowwater Rail Yard after opening County Footbridge or Old Hydro Dam to rebuild the South Rail Trestle.",
+                            "Tips: Kunjungi Lowwater Rail Yard setelah membuka Jembatan Lembah atau Bendungan Tua untuk membangun Jembatan Rel Selatan."
+                        ),
+                        ui.recovery
+                    )
+                )
+                addView(
+                    ui.primaryButton(
+                        L10n.t("South Rail Trestle Locked", "Jembatan Rel Selatan Terkunci"),
+                        enabled = false,
+                        compact = true
+                    ) {}
+                )
             } else {
                 val itinerary = plan.nodes.joinToString(" → ") { L10n.shortLocName(it) }
+                val routeBadges = buildString {
+                    if (plan.crossesRegion) append(" · ${L10n.t("Cross-Region", "Lintas Wilayah")}")
+                    if (plan.usesFerry) append(" · ${L10n.t("Ferry", "Feri")}")
+                }
                 addView(ui.iconTextRow(selectedDest.pinAsset, "${L10n.locationName(selectedDest)} · $itinerary", ui.amber, bold = true))
                 val stamOk = state.stamina >= plan.totalStamina
-                val statsLine = "${plan.totalMinutes}m (${GameClock.formatTime12h(etaMod)}) · ${plan.totalStamina}⚡ (${L10n.t("have", "punya")} ${state.stamina}⚡)"
+                val statsLine = "${plan.totalMinutes}m (${GameClock.formatTime12h(etaMod)}) · ${plan.totalStamina}⚡ (${L10n.t("have", "punya")} ${state.stamina}⚡)$routeBadges"
                 addView(ui.smallText(statsLine, if (stamOk) ui.recovery else ui.alert, bold = true))
 
                 if (plan.alternateNote != null) {
@@ -173,6 +233,7 @@ object MapAndPackScreenBuilder {
 
         val sub = when {
             isHere -> L10n.t("Here", "Di sini")
+            plan.unreachable -> "🔒"
             ev != null -> "${plan.totalMinutes}m ★"
             else -> "${plan.totalMinutes}m·${plan.totalStamina}⚡"
         }
@@ -493,8 +554,9 @@ object MapAndPackScreenBuilder {
             val homePlan = GameRules.walkPlan(state, LocationId.GARAGE)
             root.addView(
                 ui.secondaryButton(
-                    L10n.t("Return to Mercer Garage · ${homePlan.totalMinutes}m", "Pulang ke Mercer Garage · ${homePlan.totalMinutes}m"),
-                    enabled = state.stamina >= homePlan.totalStamina && state.health > 0,
+                    if (homePlan.unreachable) L10n.t("Mercer Garage (Trestle Locked)", "Mercer Garage (Jembatan Rel Tutup)")
+                    else L10n.t("Return to Mercer Garage · ${homePlan.totalMinutes}m", "Pulang ke Mercer Garage · ${homePlan.totalMinutes}m"),
+                    enabled = !homePlan.unreachable && state.stamina >= homePlan.totalStamina && state.health > 0,
                     compact = true
                 ) { cb.onReturnHome() }
             )
@@ -609,16 +671,16 @@ object MapAndPackScreenBuilder {
             if (eqItem == null) {
                 val hint = when (inspectedEqSlot) {
                     EquipSlot.RIDE -> L10n.t(
-                        "Empty Ride Slot — Craft a Wooden Hand Cart (Workbench Lv.2) or Iron Cargo Cart (Lv.3) and equip it here for +8 to +14 lb & +4 to +6 extra Pack slots!",
-                        "Slot Ride Kosong — Craft Gerobak Kayu (Meja Lv.2) atau Gerobak Besi (Lv.3) lalu pasang di sini untuk +8 s/d +14 lb & +4 s/d +6 kotak Tas!"
+                        "Empty Ride Slot — Craft a Wooden Hand Cart, Iron Cargo Cart, or Motor Skiff (Skiff Dock · Civic Lv.4, -35% coast travel & +20 lb / +6 slots) and equip it here!",
+                        "Slot Angkut Kosong — Craft Gerobak Kayu, Gerobak Besi, atau Perahu Motor (Galangan · Sipil Lv.4, -35% waktu pesisir & +20 lb / +6 kotak) lalu pasang di sini!"
                     )
                     EquipSlot.HAND -> L10n.t(
-                        "Empty Hand Slot — Equip Fishing Rod, Forged Hatchet, Hunting Bow, or Oil Lantern from Pack (also auto-equips during actions).",
-                        "Slot Tangan Kosong — Pasang Joran, Kapak, Busur, atau Lentera dari Tas (otomatis terpasang saat beraksi)."
+                        "Empty Hand Slot — Equip Fishing Rod, Forged Hatchet, Hunting Bow, Oil Lantern, Clam Rake, or Salvage Wrench from Pack (also auto-equips during actions).",
+                        "Slot Tangan Kosong — Pasang Joran, Kapak, Busur, Lentera, Garukan Kerang, atau Kunci Laut dari Tas (otomatis terpasang saat beraksi)."
                     )
                     EquipSlot.BODY -> L10n.t(
-                        "Empty Body Slot — Equip Yellow Oilskin Coat (Rain immunity) or Leather Hunter Vest (-50% Boar & combat damage).",
-                        "Slot Tubuh Kosong — Pasang Jas Hujan Kuning (kebal hujan) atau Rompi Kulit (-50% damage Babi & konflik)."
+                        "Empty Body Slot — Equip Yellow Oilskin Coat (Rain immunity), Leather Hunter Vest (-50% Boar & combat damage), or Storm Parka (both Rain immunity & -50% hazard/combat damage!).",
+                        "Slot Badan Kosong — Pasang Jas Hujan Kuning (kebal hujan), Rompi Kulit (-50% damage Babi & konflik), atau Parka Badai (kebal hujan sekaligus -50% damage bahaya/konflik!)."
                     )
                     EquipSlot.BACKPACK -> ""
                 }
@@ -635,7 +697,10 @@ object MapAndPackScreenBuilder {
             })
             if (inspectedEqSlot == EquipSlot.BACKPACK) {
                 addView(ui.smallText(
-                    L10n.t("Backpack slot stays equipped. Select a bigger Backpack in Pack/Stash and tap Equip to upgrade!", "Slot Tas selalu terpasang. Pilih tas yang lebih besar di Tas/Gudang lalu ketuk Pasang!"),
+                    L10n.t(
+                        "Backpack slot stays equipped. Upgrade to Leather Field Pack, Expedition Pack, or Seafarer Pack (20 slots / 44 lb at Skiff Dock · Civic Lv.3) and tap Equip!",
+                        "Slot Ransel selalu terpasang. Upgrade ke Ransel Kulit, Ransel Ekspedisi, atau Ransel Pelaut (20 kotak / 44 lb di Galangan · Sipil Lv.3) lalu ketuk Pasang!"
+                    ),
                     ui.recovery
                 ))
             } else {

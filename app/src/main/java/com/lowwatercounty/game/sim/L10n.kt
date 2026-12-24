@@ -25,6 +25,12 @@ object L10n {
         LocationId.RAIL_YARD -> "Lowwater Rail Yard"
         LocationId.WOODS -> t("Pine Ridge Woods", "Hutan Pine Ridge")
         LocationId.DAM -> t("Old Hydro Dam", "Bendungan Tua")
+        LocationId.TOWN_HALL -> t("Tidewater Town Hall", "Balai Kota Tidewater")
+        LocationId.HARBOR_LOUNGE -> "Driftwood Lounge"
+        LocationId.TIDEWATER_WHARF -> t("Tidewater Wharf", "Dermaga Tidewater")
+        LocationId.SALTMARSH_FLATS -> t("Saltmarsh Flats", "Rawa Garam")
+        LocationId.BARNACLE_COVE -> t("Barnacle Cove", "Teluk Teritip")
+        LocationId.CAPE_BEACON -> t("Cape Beacon", "Mercusuar Cape Beacon")
     }
 
     fun shortLocName(loc: LocationId): String = when (loc) {
@@ -34,6 +40,22 @@ object L10n {
         LocationId.RAIL_YARD -> "Rail Yard"
         LocationId.WOODS -> t("Woods", "Hutan")
         LocationId.DAM -> t("Old Dam", "Bendungan")
+        LocationId.TOWN_HALL -> t("Town Hall", "Balai Kota")
+        LocationId.HARBOR_LOUNGE -> "Lounge"
+        LocationId.TIDEWATER_WHARF -> t("Wharf", "Dermaga")
+        LocationId.SALTMARSH_FLATS -> t("Saltmarsh", "Rawa Garam")
+        LocationId.BARNACLE_COVE -> t("Cove", "Teluk")
+        LocationId.CAPE_BEACON -> t("Beacon", "Mercusuar")
+    }
+
+    fun regionName(region: RegionId): String = when (region) {
+        RegionId.VALLEY -> t("Lowwater Valley", "Lembah Lowwater")
+        RegionId.COAST -> t("Tidewater Coast", "Pesisir Tidewater")
+    }
+
+    fun tideName(tide: TideState): String = when (tide) {
+        TideState.LOW -> t("Low Tide", "Air Surut")
+        TideState.HIGH -> t("High Tide", "Air Pasang")
     }
 
     fun itemName(item: ItemId): String = if (lang == AppLang.EN) item.displayName else when (item) {
@@ -92,6 +114,36 @@ object L10n {
         ItemId.IRON_CARGO_CART -> "Gerobak Kargo Besi"
         ItemId.HUNTING_BOW -> "Busur Berburu"
         ItemId.LEATHER_HUNTER_VEST -> "Rompi Pemburu Kulit"
+        ItemId.SEA_SALT -> "Garam Laut"
+        ItemId.KELP_BUNDLE -> "Ikat Rumput Laut"
+        ItemId.DRIFTWOOD_BEAM -> "Balok Kayu Apung"
+        ItemId.TAR_PITCH -> "Aspal Ter"
+        ItemId.MARINE_BRASS -> "Kuningan Kapal"
+        ItemId.SAILCLOTH -> "Kain Layar"
+        ItemId.RAZOR_CLAM -> "Kerang Bambu"
+        ItemId.COASTAL_OYSTER -> "Tiram Pesisir"
+        ItemId.ROCK_CRAB -> "Kepiting Karang"
+        ItemId.SEA_URCHIN -> "Bulu Babi"
+        ItemId.PACIFIC_SALMON -> "Salmon Pasifik"
+        ItemId.PACIFIC_HALIBUT -> "Halibut Pasifik"
+        ItemId.SEA_PEARL -> "Mutiara Laut"
+        ItemId.SALTED_SALMON -> "Salmon Asin"
+        ItemId.CRAB_CHOWDER -> "Sup Krim Kepiting"
+        ItemId.OYSTER_PLATTER -> "Sajian Tiram"
+        ItemId.GRILLED_HALIBUT -> "Halibut Bakar"
+        ItemId.HARBOR_KELP_BROTH -> "Kaldu Rumput Laut"
+        ItemId.HARBOR_COFFEE -> "Kopi Pelabuhan"
+        ItemId.SPICED_GINGER_ALE -> "Bir Jahe Rempah"
+        ItemId.CRAB_POT -> "Bubu Kepiting"
+        ItemId.CLAM_RAKE -> "Garukan Kerang"
+        ItemId.SALVAGE_WRENCH -> "Kunci Inggris Laut"
+        ItemId.STORM_PARKA -> "Parka Badai"
+        ItemId.SEAFARER_PACK -> "Ransel Pelaut"
+        ItemId.MOTOR_SKIFF -> "Perahu Motor"
+        ItemId.BRASS_COMPASS -> "Kompas Kuningan"
+        ItemId.LIGHTHOUSE_LENS -> "Lensa Mercusuar"
+        ItemId.HARBOR_CHARTER -> "Piagam Pelabuhan"
+        ItemId.LUCKY_TOKEN -> "Koin Keberuntungan"
     }
 
     fun equipSlotLabel(slot: EquipSlot): String = when (slot) {
@@ -159,6 +211,36 @@ object L10n {
         ItemId.IRON_CARGO_CART -> "Iron Cart"
         ItemId.HUNTING_BOW -> "Bow"
         ItemId.LEATHER_HUNTER_VEST -> "Hunter Vest"
+        ItemId.SEA_SALT -> "Salt"
+        ItemId.KELP_BUNDLE -> "Kelp"
+        ItemId.DRIFTWOOD_BEAM -> "Driftwood"
+        ItemId.TAR_PITCH -> "Tar Pitch"
+        ItemId.MARINE_BRASS -> "Brass"
+        ItemId.SAILCLOTH -> "Sailcloth"
+        ItemId.RAZOR_CLAM -> "Clam"
+        ItemId.COASTAL_OYSTER -> "Oyster"
+        ItemId.ROCK_CRAB -> "Crab"
+        ItemId.SEA_URCHIN -> "Urchin"
+        ItemId.PACIFIC_SALMON -> "Salmon"
+        ItemId.PACIFIC_HALIBUT -> "Halibut"
+        ItemId.SEA_PEARL -> "Pearl"
+        ItemId.SALTED_SALMON -> "Salt Salmon"
+        ItemId.CRAB_CHOWDER -> "Chowder"
+        ItemId.OYSTER_PLATTER -> "Oysters"
+        ItemId.GRILLED_HALIBUT -> "Grill Halib."
+        ItemId.HARBOR_KELP_BROTH -> "Kelp Broth"
+        ItemId.HARBOR_COFFEE -> "Coffee"
+        ItemId.SPICED_GINGER_ALE -> "Ginger Ale"
+        ItemId.CRAB_POT -> "Crab Pot"
+        ItemId.CLAM_RAKE -> "Clam Rake"
+        ItemId.SALVAGE_WRENCH -> "Wrench"
+        ItemId.STORM_PARKA -> "Parka"
+        ItemId.SEAFARER_PACK -> "Sea Pack"
+        ItemId.MOTOR_SKIFF -> "Skiff"
+        ItemId.BRASS_COMPASS -> "Compass"
+        ItemId.LIGHTHOUSE_LENS -> "Lens"
+        ItemId.HARBOR_CHARTER -> "Charter"
+        ItemId.LUCKY_TOKEN -> "Token"
     } else when (item) {
         ItemId.LUMBER -> "Papan"
         ItemId.SCRAP -> "Rongsok"
@@ -215,6 +297,36 @@ object L10n {
         ItemId.IRON_CARGO_CART -> "Gerobak Besi"
         ItemId.HUNTING_BOW -> "Busur"
         ItemId.LEATHER_HUNTER_VEST -> "Rompi"
+        ItemId.SEA_SALT -> "Garam"
+        ItemId.KELP_BUNDLE -> "Rumput"
+        ItemId.DRIFTWOOD_BEAM -> "Kayu Apung"
+        ItemId.TAR_PITCH -> "Ter"
+        ItemId.MARINE_BRASS -> "Kuningan"
+        ItemId.SAILCLOTH -> "Kain Layar"
+        ItemId.RAZOR_CLAM -> "Kerang"
+        ItemId.COASTAL_OYSTER -> "Tiram"
+        ItemId.ROCK_CRAB -> "Kepiting"
+        ItemId.SEA_URCHIN -> "Bulu Babi"
+        ItemId.PACIFIC_SALMON -> "Salmon"
+        ItemId.PACIFIC_HALIBUT -> "Halibut"
+        ItemId.SEA_PEARL -> "Mutiara"
+        ItemId.SALTED_SALMON -> "Salmon Asin"
+        ItemId.CRAB_CHOWDER -> "Sup Kepiting"
+        ItemId.OYSTER_PLATTER -> "Sajian Tiram"
+        ItemId.GRILLED_HALIBUT -> "Halibut Bkr"
+        ItemId.HARBOR_KELP_BROTH -> "Kaldu Laut"
+        ItemId.HARBOR_COFFEE -> "Kopi"
+        ItemId.SPICED_GINGER_ALE -> "Bir Jahe"
+        ItemId.CRAB_POT -> "Bubu"
+        ItemId.CLAM_RAKE -> "Garukan"
+        ItemId.SALVAGE_WRENCH -> "Kunci Laut"
+        ItemId.STORM_PARKA -> "Parka"
+        ItemId.SEAFARER_PACK -> "Tas Pelaut"
+        ItemId.MOTOR_SKIFF -> "Perahu"
+        ItemId.BRASS_COMPASS -> "Kompas"
+        ItemId.LIGHTHOUSE_LENS -> "Lensa"
+        ItemId.HARBOR_CHARTER -> "Piagam"
+        ItemId.LUCKY_TOKEN -> "Koin"
     }
 
     fun itemDescription(item: ItemId): String = if (lang == AppLang.EN) item.description else when (item) {
@@ -273,6 +385,36 @@ object L10n {
         ItemId.IRON_CARGO_CART -> "Gerobak kargo rangka besi berat. Wajib dipasang di slot Angkut (Ride) untuk +20 lb & +6 kotak ekstra!"
         ItemId.HUNTING_BOW -> "Busur kayu & anak panah (1.5 lb). Bawa/pasang di slot Tangan untuk berburu Rusa & Babi Hutan di Hutan Pine Ridge."
         ItemId.LEATHER_HUNTER_VEST -> "Rompi kulit tebal pemburu (1.5 lb). Pakai di slot Badan untuk mengurangi luka serudukan Babi Hutan & konflik hingga -50%!"
+        ItemId.SEA_SALT -> "Kristal garam laut kasar hasil jemuran kolam pasang Rawa Garam. Bumbu masakan pesisir atau jual $4."
+        ItemId.KELP_BUNDLE -> "Ikat rumput laut gelap segar dari pesisir. Bahan Kaldu Rumput Laut, Halibut Bakar, atau jual $3."
+        ItemId.DRIFTWOOD_BEAM -> "Balok kayu apung awetan garam laut. Bahan bangunan pesisir, Bubu Kepiting, Garukan Kerang & Perahu Motor."
+        ItemId.TAR_PITCH -> "Aspal ter kedap air untuk mendempul lambung perahu, Parka Badai, Ransel Pelaut & Jalur Feri."
+        ItemId.MARINE_BRASS -> "Kuningan kapal tahan karat hasil salvage bangkai kapal. Penting untuk Mercusuar Cape Beacon, Kunci Laut & Perahu Motor."
+        ItemId.SAILCLOTH -> "Kain layar kanvas tebal berlapis lilin tahan badai. Bahan Rak Garam, Feri, Mercusuar, Parka Badai & Ransel Pelaut."
+        ItemId.RAZOR_CLAM -> "Kerang bambu segar dari gundukan pasir saat air surut. Masak Sup Krim Kepiting atau jual $4."
+        ItemId.COASTAL_OYSTER -> "Tiram pesisir gurih dari karang dangkal. Olah jadi Sajian Tiram (×2 + 1 Garam Laut) atau jual $5."
+        ItemId.ROCK_CRAB -> "Kepiting karang berdaging manis hasil Bubu Kepiting atau Air Surut. Bahan Sup Krim Kepiting atau jual $9."
+        ItemId.SEA_URCHIN -> "Bulu babi ungu bernilai tinggi ($12) buruan koki pesisir & kontrak Papan Proyek Sipil."
+        ItemId.PACIFIC_SALMON -> "Ikan salmon Pasifik liar dari arus laut dalam. Asinkan jadi Salmon Asin ($19) atau jual $14."
+        ItemId.PACIFIC_HALIBUT -> "Ikan halibut besar bernilai tinggi ($18) dari laut dalam Cape Beacon. Bakar jadi Halibut Bakar ($28)!"
+        ItemId.SEA_PEARL -> "Mutiara laut berkilau langka dari tiram teluk dalam — harta termahal pesisir Tidewater ($34)!"
+        ItemId.SALTED_SALMON -> "Potongan salmon asin asap ringan (0.5 lb) untuk perjalanan jauh (+55% Lapar, +18⚡ & Well Fed 3 jam). Jual $19."
+        ItemId.CRAB_CHOWDER -> "Semangkuk sup krim kepiting & kerang hangat (+80% Lapar, +25% Air, +25⚡, +20 HP & Well Fed 4 jam). Jual $26."
+        ItemId.OYSTER_PLATTER -> "Sajian tiram segar bertabur garam laut (+40% Lapar, +20% Air, +15⚡ & Well Fed 2 jam). Jual $16."
+        ItemId.GRILLED_HALIBUT -> "Fillet halibut bakar bungkus rumput laut (+85% Lapar, +30⚡, +15 HP & Well Fed 4.5 jam). Jual $28."
+        ItemId.HARBOR_KELP_BROTH -> "Kaldu rumput laut hangat (+65% Haus, +25% Lapar, +10⚡, +15 HP, hilangkan Soaked & Hydrated 3 jam). Kembali Botol Kosong. Jual $14."
+        ItemId.HARBOR_COFFEE -> "Kopi hitam pekat racikan pelabuhan (+55% Haus, +24⚡ & Hydrated 2 jam)."
+        ItemId.SPICED_GINGER_ALE -> "Minuman bir jahe rempah segar khas Driftwood Lounge (+60% Haus, +16⚡ & Hydrated 3 jam)."
+        ItemId.CRAB_POT -> "Bubu kepiting berpemberat (1.5 lb). Pasang di Dermaga Tidewater untuk panen Kepiting Karang besok pagi!"
+        ItemId.CLAM_RAKE -> "Garukan kerang besi tempa (1.5 lb). Bawa/pasang di slot Tangan untuk +1 hasil kerang & peluang Mutiara lebih besar."
+        ItemId.SALVAGE_WRENCH -> "Kunci inggris laut berat (2.0 lb). Bawa/pasang di slot Tangan untuk tambahan Kuningan Kapal saat salvage bangkai kapal."
+        ItemId.STORM_PARKA -> "Parka badai berlapis ter (1.5 lb). Pakai di slot Badan agar kebal Basah (Soaked) & kurangi luka badai/bahaya!"
+        ItemId.SEAFARER_PACK -> "Ransel pelaut kain layar & gesper kuningan. Pasang di slot Ransel untuk kapasitas tertinggi 20 kotak & 44 lb!"
+        ItemId.MOTOR_SKIFF -> "Perahu motor tempel pesisir. Pasang di slot Angkut (Ride) untuk +20 lb, +6 kotak & waktu tempuh pesisir -35%!"
+        ItemId.BRASS_COMPASS -> "Kompas kuningan laut presisi (0.5 lb). Bawa di Tas untuk navigasi pesisir lebih mantap & hoki salvage, atau jual $40."
+        ItemId.LIGHTHOUSE_LENS -> "Lensa prisma Fresnel utuh dari bangkai kapal Teluk Teritip. Komponen wajib menyalakan Mercusuar Cape Beacon!"
+        ItemId.HARBOR_CHARTER -> "Piagam resmi Pelabuhan Tidewater bertanda tangan Wali Kota Arthur Vance untuk hak dagang penuh pesisir."
+        ItemId.LUCKY_TOKEN -> "Koin hadiah kuningan dari meja permainan Driftwood Lounge (0 lb, tumpuk ×99). Tukarkan ke Sal!"
     }
 
     fun itemSource(item: ItemId): String = if (lang == AppLang.EN) item.sourceHint else when (item) {
@@ -331,6 +473,36 @@ object L10n {
         ItemId.IRON_CARGO_CART -> "Craft di Meja Kerja Lv.3 (5 Besi Bar, 2 Pelat Baja, 4 Papan, 1 Bearing, $32)."
         ItemId.HUNTING_BOW -> "Craft di Meja Kerja Lv.1 (2 Papan, 2 Rongsok, 1 Yarrow, $6)."
         ItemId.LEATHER_HUNTER_VEST -> "Craft di Meja Kerja Lv.3 (5 Kulit, 2 Besi Bar, 2 Yarrow, $20)."
+        ItemId.SEA_SALT -> "Panen tambak atau Rak Pengering Garam di Rawa Garam, atau beli di Dermaga Tidewater ($7)."
+        ItemId.KELP_BUNDLE -> "Forage di kolam pasang Rawa Garam dan Teluk Teritip."
+        ItemId.DRIFTWOOD_BEAM -> "Kumpulkan kayu apung di Teluk Teritip, Rawa Garam, atau Dermaga Tidewater."
+        ItemId.TAR_PITCH -> "Salvage bangkai kapal Teluk Teritip, kargo Dermaga, atau beli di Dermaga Tidewater ($12)."
+        ItemId.MARINE_BRASS -> "Salvage bangkai kapal Teluk Teritip (ekstra melimpah saat Low Tide Surge!)."
+        ItemId.SAILCLOTH -> "Salvage bangkai kapal Teluk Teritip, stok Dermaga, atau beli di Dermaga Tidewater ($14)."
+        ItemId.RAZOR_CLAM -> "Gali pasir di Rawa Garam (lebih banyak dengan Garukan Kerang & saat Air Surut)."
+        ItemId.COASTAL_OYSTER -> "Gali di Rawa Garam atau kumpulkan di karang dangkal Teluk Teritip."
+        ItemId.ROCK_CRAB -> "Panen Bubu Kepiting di Dermaga Tidewater atau cari saat Air Surut di Teluk Teritip."
+        ItemId.SEA_URCHIN -> "Cari di kolam karang Teluk Teritip atau Rawa Garam saat Air Surut."
+        ItemId.PACIFIC_SALMON -> "Mancing laut dalam di Dermaga Tidewater atau Cape Beacon (bawa Joran Pancing)."
+        ItemId.PACIFIC_HALIBUT -> "Mancing laut dalam di Cape Beacon atau Dermaga Tidewater (peluang naik saat PERFECT & Air Pasang)."
+        ItemId.SEA_PEARL -> "Temuan langka saat menggali kerang di Rawa Garam atau salvage Teluk Teritip saat Low Tide Surge."
+        ItemId.SALTED_SALMON -> "Masak di Rumah Asap Pelabuhan atau Kompor Kayu (1 Salmon Pasifik + 1 Garam Laut)."
+        ItemId.CRAB_CHOWDER -> "Masak di Rumah Asap Pelabuhan atau Kompor Kayu (1 Kepiting Karang + 1 Kerang Bambu + 1 Garam Laut)."
+        ItemId.OYSTER_PLATTER -> "Masak di Rumah Asap Pelabuhan atau Kompor Kayu (2 Tiram Pesisir + 1 Garam Laut)."
+        ItemId.GRILLED_HALIBUT -> "Masak di Rumah Asap Pelabuhan atau Kompor Kayu (1 Halibut Pasifik + 1 Garam Laut + 1 Rumput Laut)."
+        ItemId.HARBOR_KELP_BROTH -> "Masak di Rumah Asap Pelabuhan atau Kompor Kayu (2 Rumput Laut + 1 Garam Laut + 1 Air Bersih)."
+        ItemId.HARBOR_COFFEE -> "Beli di Driftwood Lounge atau Dermaga Tidewater ($11)."
+        ItemId.SPICED_GINGER_ALE -> "Beli di Driftwood Lounge ($16)."
+        ItemId.CRAB_POT -> "Craft di Galangan Perahu atau Meja Kerja (3 Kayu Apung, 2 Rongsok, 1 Aspal Ter, $10)."
+        ItemId.CLAM_RAKE -> "Craft di Galangan Perahu atau Meja Kerja (2 Besi Bar, 2 Kayu Apung, $15)."
+        ItemId.SALVAGE_WRENCH -> "Craft di Galangan Perahu atau Meja Kerja (3 Besi Bar, 2 Kuningan Kapal, $18)."
+        ItemId.STORM_PARKA -> "Craft di Galangan Perahu atau Meja Kerja (3 Kain Layar, 2 Aspal Ter, 2 Kulit Mentah, $30)."
+        ItemId.SEAFARER_PACK -> "Craft di Galangan Perahu atau Meja Kerja (4 Kain Layar, 4 Kulit Mentah, 3 Kuningan, 2 Ter, $55)."
+        ItemId.MOTOR_SKIFF -> "Craft di Galangan Perahu atau Meja Kerja (6 Kayu Apung, 6 Kuningan, 4 Pelat Baja, 3 Baterai, 3 Ter, $95)."
+        ItemId.BRASS_COMPASS -> "Tukar Koin Keberuntungan di Driftwood Lounge atau capai tonggak misi Pesisir Tidewater."
+        ItemId.LIGHTHOUSE_LENS -> "Temukan dari bangkai kapal Teluk Teritip saat salvage Air Surut."
+        ItemId.HARBOR_CHARTER -> "Hadiah dari Wali Kota Arthur Vance di Balai Kota Tidewater saat Peringkat Sipil meningkat."
+        ItemId.LUCKY_TOKEN -> "Menangkan ronde permainan di Driftwood Lounge (bonus ekstra saat Poker Night!)."
     }
 
     fun weatherName(w: WeatherType): String = when (w) {
@@ -354,6 +526,13 @@ object L10n {
         FacilityId.VALLEY_CLINIC -> "Klinik Lembah"
         FacilityId.RADIO_TOWER -> "Menara Radio Pine Ridge"
         FacilityId.MERCER_PICKUP -> "Truk Pikap Mercer"
+        FacilityId.SOUTH_RAIL_TRESTLE -> "Jembatan Rel Selatan"
+        FacilityId.CIVIC_BOARD -> "Papan Proyek Sipil"
+        FacilityId.SALT_DRYING_RACK -> "Rak Pengering Garam"
+        FacilityId.HARBOR_SMOKEHOUSE -> "Rumah Asap Pelabuhan"
+        FacilityId.SKIFF_REPAIR_DOCK -> "Galangan Perahu Skiff"
+        FacilityId.CAPE_BEACON -> "Mercusuar Cape Beacon"
+        FacilityId.HARBOR_FERRY -> "Jalur Feri Pelabuhan"
     }
 
     fun facilityEffect(fac: FacilityId): String = if (lang == AppLang.EN) fac.effectSummary else when (fac) {
@@ -371,6 +550,13 @@ object L10n {
         FacilityId.VALLEY_CLINIC -> "Proyek Endgame: diskon -20% medis Bell's Market & tidur pulihkan +45 HP (+1 Rested ekstra)."
         FacilityId.RADIO_TOWER -> "Proyek Endgame: Radio tampilkan ramalan cuaca besok & +15% peluang drop langka seluruh lembah!"
         FacilityId.MERCER_PICKUP -> "Proyek Puncak: potong waktu tempuh -40% & biaya jalan -1⚡ antar semua 6 lokasi secara permanen!"
+        FacilityId.SOUTH_RAIL_TRESTLE -> "Membangun kembali jembatan rel selatan di Rail Yard, membuka akses ke Pesisir Tidewater!"
+        FacilityId.CIVIC_BOARD -> "Menampilkan kontrak sipil lintas wilayah Tidewater & mempercepat kenaikan Peringkat Sipil."
+        FacilityId.SALT_DRYING_RACK -> "Menguapkan air laut di Rawa Garam: hasilkan 2–3 Garam Laut gratis tiap fajar Cerah!"
+        FacilityId.HARBOR_SMOKEHOUSE -> "Membuka masakan & pengasapan hasil laut pesisir langsung di Dermaga Tidewater."
+        FacilityId.SKIFF_REPAIR_DOCK -> "Craft Bubu Kepiting, Garukan Kerang, Kunci Laut, Parka Badai, Ransel Pelaut & Perahu Motor!"
+        FacilityId.CAPE_BEACON -> "Menyalakan lampu Mercusuar Cape Beacon permanen, membuka Feri Pelabuhan & harga hasil laut +15%!"
+        FacilityId.HARBOR_FERRY -> "Membuka jalan pintas laut 10 menit antara Dermaga Tidewater dan Mercusuar Cape Beacon!"
     }
 
     fun npcRole(npc: NpcId): String = if (lang == AppLang.EN) npc.role else when (npc) {
@@ -378,6 +564,9 @@ object L10n {
         NpcId.ELI -> "Mandor tambang"
         NpcId.MAE -> "Penjaga kios & medis"
         NpcId.SILAS -> "Pedagang keliling sungai"
+        NpcId.ARTHUR -> "Wali Kota Tidewater"
+        NpcId.NORA -> "Syahbandar pelabuhan"
+        NpcId.SAL -> "Tuan rumah Driftwood Lounge"
     }
 
     fun questBadgeLabel(ind: NpcQuestIndicator): String = when (ind) {

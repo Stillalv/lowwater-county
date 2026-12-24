@@ -34,6 +34,16 @@
     12,
     22
   ],
+  "portal": {
+    "targetRegion": "coast",
+    "fromLocation": "rail_yard",
+    "toLocation": "town_hall",
+    "pos": [
+      160,
+      302
+    ],
+    "edgeId": "rail_yard_south_portal"
+  },
   "routes_added": {
     "market_woods": {
       "points": [

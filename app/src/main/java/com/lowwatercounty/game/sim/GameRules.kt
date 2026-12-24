@@ -18,6 +18,11 @@ object GameRules {
     fun soakedRemainingMin(state: GameState): Int =
         (state.soakedUntilAbsMin - nowAbsMin(state)).coerceAtLeast(0)
 
+    fun isGoodSpirits(state: GameState): Boolean = nowAbsMin(state) < state.goodSpiritsUntilAbsMin
+
+    fun goodSpiritsRemainingMin(state: GameState): Int =
+        (state.goodSpiritsUntilAbsMin - nowAbsMin(state)).coerceAtLeast(0)
+
     fun isRested(state: GameState): Boolean = state.restedCharges > 0
 
     fun isHungry(state: GameState): Boolean = state.hunger <= 30
@@ -157,8 +162,20 @@ object GameRules {
         EquipSlot.BODY -> state.equippedBody
     }
 
+    fun hasStormParka(state: GameState): Boolean =
+        state.equippedBody == ItemId.STORM_PARKA
+
+    fun hasMotorSkiff(state: GameState): Boolean =
+        state.equippedRide == ItemId.MOTOR_SKIFF
+
+    fun hasBrassCompass(state: GameState): Boolean =
+        hasTool(state, ItemId.BRASS_COMPASS)
+
+    fun hasHarborCharter(state: GameState): Boolean =
+        state.civicRank >= 2 || hasTool(state, ItemId.HARBOR_CHARTER) || "harbor_charter_earned" in state.flags
+
     fun hasHunterVest(state: GameState): Boolean =
-        state.equippedBody == ItemId.LEATHER_HUNTER_VEST
+        state.equippedBody == ItemId.LEATHER_HUNTER_VEST || hasStormParka(state)
 
     fun isBridgeOpen(state: GameState): Boolean =
         FacilityId.COUNTY_FOOTBRIDGE in state.facilities || "footbridge_complete" in state.flags
@@ -168,6 +185,51 @@ object GameRules {
 
     fun isDamPowered(state: GameState): Boolean =
         FacilityId.HYDRO_DAM in state.facilities || "hydro_dam_powered" in state.flags
+
+    fun isTrestleOpen(state: GameState): Boolean =
+        FacilityId.SOUTH_RAIL_TRESTLE in state.facilities || "south_rail_trestle_open" in state.flags
+
+    fun isTrestleUnlocked(state: GameState): Boolean =
+        isBridgeOpen(state) || isDamPowered(state) || isTrestleOpen(state)
+
+    fun trestleRemaining(state: GameState): Map<String, Int> = mapOf(
+        "lumber" to (10 - state.trestleLumber).coerceAtLeast(0),
+        "iron" to (6 - state.trestleIronBar).coerceAtLeast(0),
+        "scrap" to (6 - state.trestleScrap).coerceAtLeast(0),
+        "cash" to (60 - state.trestleCash).coerceAtLeast(0)
+    )
+
+    fun isTrestleReadyToComplete(state: GameState): Boolean =
+        !isTrestleOpen(state) &&
+            isTrestleUnlocked(state) &&
+            state.trestleLumber >= 10 &&
+            state.trestleIronBar >= 6 &&
+            state.trestleScrap >= 6 &&
+            state.trestleCash >= 60
+
+    fun isCapeBeaconLit(state: GameState): Boolean =
+        FacilityId.CAPE_BEACON in state.facilities || "cape_beacon_lit" in state.flags
+
+    fun capeBeaconRemaining(state: GameState): Map<String, Int> = mapOf(
+        "lens" to (1 - state.beaconLens).coerceAtLeast(0),
+        "brass" to (8 - state.beaconBrass).coerceAtLeast(0),
+        "glass" to (8 - state.beaconGlass).coerceAtLeast(0),
+        "battery" to (6 - state.beaconBattery).coerceAtLeast(0),
+        "sailcloth" to (6 - state.beaconSailcloth).coerceAtLeast(0),
+        "cash" to (180 - state.beaconCash).coerceAtLeast(0)
+    )
+
+    fun isCapeBeaconReadyToRestore(state: GameState): Boolean =
+        !isCapeBeaconLit(state) &&
+            state.beaconLens >= 1 &&
+            state.beaconBrass >= 8 &&
+            state.beaconGlass >= 8 &&
+            state.beaconBattery >= 6 &&
+            state.beaconSailcloth >= 6 &&
+            state.beaconCash >= 180
+
+    fun isHarborFerryOpen(state: GameState): Boolean =
+        FacilityId.HARBOR_FERRY in state.facilities || isCapeBeaconLit(state) || "harbor_ferry_open" in state.flags
 
     fun hasClinicAnnex(state: GameState): Boolean =
         FacilityId.VALLEY_CLINIC in state.facilities
@@ -299,7 +361,7 @@ object GameRules {
         return !hasBlueprintLearned(state, target) && !ownsBlueprintItem(state, bpItem)
     }
 
-    fun hasRainProtection(state: GameState): Boolean = hasTool(state, ItemId.RAINCOAT)
+    fun hasRainProtection(state: GameState): Boolean = hasTool(state, ItemId.RAINCOAT) || hasStormParka(state)
 
     fun hasPersonalCart(state: GameState): Boolean =
         state.equippedRide != null || FacilityId.FIELD_CART in state.facilities
@@ -313,12 +375,18 @@ object GameRules {
     fun hasQuestProtectedFuseInPack(state: GameState): Boolean =
         !isDamPowered(state) && (state.pack[ItemId.TURBINE_FUSE] ?: 0) > 0
 
+    fun hasQuestProtectedLensInPack(state: GameState): Boolean =
+        !isCapeBeaconLit(state) && (state.pack[ItemId.LIGHTHOUSE_LENS] ?: 0) > 0
+
     fun bestEdibleItem(state: GameState): ItemId? {
         // Never auto-suggest rare gourmet/high-value items unless hunger <= 40%!
         val priority = buildList {
+            add(ItemId.CRAB_CHOWDER)
             add(ItemId.BOAR_HUNTER_STEW)
             add(ItemId.CAMP_STEW)
+            add(ItemId.SALTED_SALMON)
             add(ItemId.ROASTED_VENISON)
+            add(ItemId.OYSTER_PLATTER)
             add(ItemId.SMOKED_FISH)
             add(ItemId.SMOKED_BOAR_JERKY)
             add(ItemId.GRILLED_BLUEGILL)
@@ -326,6 +394,7 @@ object GameRules {
             add(ItemId.BERRIES)
             add(ItemId.PRODUCE)
             if (state.hunger <= 40) {
+                add(ItemId.GRILLED_HALIBUT)
                 add(ItemId.GOLDEN_PERCH_FILLET)
                 add(ItemId.CHANTERELLE_VENISON_SKILLET)
                 add(ItemId.CHANTERELLE)
@@ -343,7 +412,10 @@ object GameRules {
         val priority = buildList {
             add(ItemId.CLEAN_WATER_BOTTLE)
             add(ItemId.WILD_BERRY_JUICE)
+            add(ItemId.HARBOR_COFFEE)
+            add(ItemId.SPICED_GINGER_ALE)
             if (state.water <= 40 || isSoaked(state) || state.health <= 75) {
+                add(ItemId.HARBOR_KELP_BROTH)
                 add(ItemId.BERRY_HERBAL_TONIC)
             }
         }
@@ -495,6 +567,7 @@ object GameRules {
         val slots = mutableListOf<PackSlot>()
         var protectedBearingMarked = false
         var protectedFuseMarked = false
+        var protectedLensMarked = false
         for ((item, totalQty) in ordered) {
             var remaining = totalQty
             while (remaining > 0) {
@@ -506,6 +579,10 @@ object GameRules {
                     }
                     item == ItemId.TURBINE_FUSE && !isDamPowered(state) && !protectedFuseMarked -> {
                         protectedFuseMarked = true
+                        true
+                    }
+                    item == ItemId.LIGHTHOUSE_LENS && !isCapeBeaconLit(state) && !protectedLensMarked -> {
+                        protectedLensMarked = true
                         true
                     }
                     isUnlearnedBlueprint(state, item) -> true
@@ -621,7 +698,12 @@ object GameRules {
 
     fun canBuildOrUpgradeFacility(state: GameState, facility: FacilityId): Boolean {
         if (state.location != LocationId.GARAGE) return false
-        if (facility == FacilityId.COUNTY_FOOTBRIDGE || facility == FacilityId.HYDRO_DAM || facility.isEndgameProject) return false
+        if (facility == FacilityId.COUNTY_FOOTBRIDGE ||
+            facility == FacilityId.HYDRO_DAM ||
+            facility == FacilityId.SOUTH_RAIL_TRESTLE ||
+            facility.isEndgameProject ||
+            facility.isCoastFacility
+        ) return false
         val level = facilityLevel(state, facility)
         if (level >= facility.maxLevel) return false
         if (level == 0) {
@@ -648,7 +730,12 @@ object GameRules {
 
     fun canBuildFacilityAfterUnload(state: GameState, facility: FacilityId, useJuneService: Boolean = false): Boolean {
         if (state.location != LocationId.GARAGE || facility in state.facilities) return false
-        if (facility == FacilityId.COUNTY_FOOTBRIDGE || facility == FacilityId.HYDRO_DAM) return false
+        if (facility == FacilityId.COUNTY_FOOTBRIDGE ||
+            facility == FacilityId.HYDRO_DAM ||
+            facility == FacilityId.SOUTH_RAIL_TRESTLE ||
+            facility.isEndgameProject ||
+            facility.isCoastFacility
+        ) return false
         if ((facility == FacilityId.IRRIGATION_PUMP || facility == FacilityId.FIELD_CART || facility == FacilityId.SOLAR_LAMP) &&
             FacilityId.WORKBENCH !in state.facilities
         ) return false
@@ -680,13 +767,262 @@ object GameRules {
     }
 
     fun activeEvent(state: GameState): EventId? =
-        EventId.entries.firstOrNull { !it.isValleyEvent && it.isActive(state.day, state.minuteOfDay) }
+        EventId.entries.firstOrNull { !it.isValleyEvent && !it.isCoastEvent && it.isActive(state.day, state.minuteOfDay) }
 
     fun activeValleyEvent(state: GameState): EventId? =
         EventId.entries.firstOrNull { it.isValleyEvent && it.isActive(state.day, state.minuteOfDay) }
 
+    fun activeCoastEvent(state: GameState): EventId? =
+        EventId.entries.firstOrNull { it.isCoastEvent && it.isActive(state.day, state.minuteOfDay) }
+
     fun allActiveEvents(state: GameState): List<EventId> =
         EventId.entries.filter { it.isActive(state.day, state.minuteOfDay) }
+
+    fun isLowTideEventActive(state: GameState): Boolean =
+        EventId.LOW_TIDE.isActive(state.day, state.minuteOfDay)
+
+    fun isPokerNightActive(state: GameState): Boolean =
+        EventId.POKER_NIGHT.isActive(state.day, state.minuteOfDay)
+
+    fun isHarborFairActive(state: GameState): Boolean =
+        EventId.HARBOR_FAIR.isActive(state.day, state.minuteOfDay)
+
+    private fun lowTideWindowsForDay(day: Int): Pair<Int, Int> {
+        val shift = ((day - 1).coerceAtLeast(0) % 12) * 60
+        val w1 = (7 * 60 + shift) % GameClock.MINUTES_PER_DAY
+        val w2 = (19 * 60 + shift) % GameClock.MINUTES_PER_DAY
+        return w1 to w2
+    }
+
+    private fun formatTideWindowRange(startMin: Int): String =
+        "${GameClock.formatTime12h(startMin)}–${GameClock.formatTime12h((startMin + 240) % GameClock.MINUTES_PER_DAY)}"
+
+    fun currentTide(state: GameState): TideState {
+        state.tideOverride?.let { return it }
+        if (EventId.LOW_TIDE.isActive(state.day, state.minuteOfDay)) return TideState.LOW
+        val (w1, w2) = lowTideWindowsForDay(state.day)
+        val m = state.minuteOfDay
+        val inW1 = ((m - w1) + GameClock.MINUTES_PER_DAY) % GameClock.MINUTES_PER_DAY < 240
+        val inW2 = ((m - w2) + GameClock.MINUTES_PER_DAY) % GameClock.MINUTES_PER_DAY < 240
+        return if (inW1 || inW2) TideState.LOW else TideState.HIGH
+    }
+
+    fun isLowTide(state: GameState): Boolean = currentTide(state) == TideState.LOW
+
+    fun tideWindowKey(state: GameState): String {
+        if (state.tideOverride != null) return "override"
+        if (EventId.LOW_TIDE.isActive(state.day, state.minuteOfDay)) return "event_d${state.day}"
+        val (w1, w2) = lowTideWindowsForDay(state.day)
+        val m = state.minuteOfDay
+        if (((m - w1) + GameClock.MINUTES_PER_DAY) % GameClock.MINUTES_PER_DAY < 240) return "d${state.day}_w1"
+        if (((m - w2) + GameClock.MINUTES_PER_DAY) % GameClock.MINUTES_PER_DAY < 240) return "d${state.day}_w2"
+        return "d${state.day}_high"
+    }
+
+    fun tideScheduleSummary(state: GameState): String {
+        val (w1, w2) = lowTideWindowsForDay(state.day)
+        val today = L10n.t(
+            "Low Tide today: ${formatTideWindowRange(w1)} & ${formatTideWindowRange(w2)}",
+            "Air Surut hari ini: ${formatTideWindowRange(w1)} & ${formatTideWindowRange(w2)}"
+        )
+        val surge = if (state.tideOverride == null && EventId.LOW_TIDE.isScheduledDay(state.day)) {
+            L10n.t(" · Surge 7:00 AM–12:00 PM", " · Surut Besar 7:00 AM–12:00 PM")
+        } else ""
+        val ov = state.tideOverride?.let {
+            L10n.t(" [Override: ${L10n.tideName(it)}]", " [Override: ${L10n.tideName(it)}]")
+        } ?: ""
+        val tomorrow = if (hasBrassCompass(state) || hasRadioTower(state)) {
+            val (tw1, tw2) = lowTideWindowsForDay(state.day + 1)
+            L10n.t(
+                "\nTomorrow: ${formatTideWindowRange(tw1)} & ${formatTideWindowRange(tw2)}",
+                "\nBesok: ${formatTideWindowRange(tw1)} & ${formatTideWindowRange(tw2)}"
+            )
+        } else ""
+        return "$today$surge$ov$tomorrow"
+    }
+
+    fun casinoDailyLimit(state: GameState): Int = if (isPokerNightActive(state)) 12 else 8
+
+    fun casinoRoundsUsedToday(state: GameState): Int =
+        if (state.casinoRoundsDay == state.day) state.casinoRoundsToday else 0
+
+    fun casinoRoundsRemaining(state: GameState): Int =
+        (casinoDailyLimit(state) - casinoRoundsUsedToday(state)).coerceAtLeast(0)
+
+    fun allowedCasinoBets(state: GameState): List<Int> =
+        if (hasHarborCharter(state)) listOf(5, 10, 25, 50, 100) else listOf(5, 10, 25)
+
+    val CIVIC_RANK_THRESHOLDS = intArrayOf(0, 100, 250, 450, 700)
+
+    fun civicRankForXp(xp: Int): Int {
+        var rank = 1
+        for (i in CIVIC_RANK_THRESHOLDS.indices) {
+            if (xp >= CIVIC_RANK_THRESHOLDS[i]) rank = i + 1
+        }
+        return rank.coerceIn(1, CIVIC_RANK_THRESHOLDS.size)
+    }
+
+    fun nextCivicRankXp(rank: Int): Int? =
+        if (rank >= CIVIC_RANK_THRESHOLDS.size) null else CIVIC_RANK_THRESHOLDS[rank.coerceAtLeast(1)]
+
+    fun civicContractForDay(worldSeed: Long, day: Int): CivicContractData {
+        val pool = listOf(
+            CivicContractData(day, ItemId.PACIFIC_SALMON, 2, 36, 60, "Harbor Salmon Shipment", "Kirim 2 Salmon Pasifik"),
+            CivicContractData(day, ItemId.ROCK_CRAB, 2, 24, 50, "Pier Rock Crab Crate", "Kirim 2 Kepiting Karang"),
+            CivicContractData(day, ItemId.RAZOR_CLAM, 3, 18, 45, "Saltmarsh Razor Clams", "Kirim 3 Kerang Bambu"),
+            CivicContractData(day, ItemId.COASTAL_OYSTER, 3, 22, 50, "Fresh Oyster Basket", "Kirim 3 Tiram Pesisir"),
+            CivicContractData(day, ItemId.IRON_BAR, 2, 32, 60, "Valley Iron Bars for Dock", "Kirim 2 Batangan Besi Lembah"),
+            CivicContractData(day, ItemId.LUMBER, 3, 16, 45, "Pine Planks for Town Hall", "Kirim 3 Papan Pinus Lembah"),
+            CivicContractData(day, ItemId.PRODUCE, 3, 18, 45, "Fresh Valley Tomatoes", "Kirim 3 Tomat Lembah"),
+            CivicContractData(day, ItemId.MARINE_BRASS, 2, 28, 55, "Salvaged Marine Brass", "Kirim 2 Kuningan Kapal"),
+            CivicContractData(day, ItemId.SALTED_SALMON, 2, 46, 65, "Cured Salted Salmon Stock", "Kirim 2 Salmon Asin"),
+            CivicContractData(day, ItemId.DRIFTWOOD_BEAM, 2, 14, 40, "Seasoned Driftwood Beams", "Kirim 2 Balok Kayu Apung")
+        )
+        val idx = deterministicRollPercent(worldSeed, day * 677L + 23L) % pool.size
+        return pool[idx]
+    }
+
+    fun effectiveCivicContractCash(state: GameState, c: CivicContractData): Int {
+        val pct = 100 +
+            (if (state.civicRank >= 5) 10 else 0) +
+            (if ((state.skills[SkillId.INSIGHT] ?: 1) >= 5) 15 else 0)
+        return if (pct == 100) c.cashReward else (c.cashReward * pct + 50) / 100
+    }
+
+    fun bargeCourierFee(state: GameState): Int = when {
+        state.civicRank >= 5 || (state.npcTrust[NpcId.SILAS] ?: 0) >= 2 -> 0
+        hasHarborCharter(state) -> 4
+        else -> 8
+    }
+
+    fun isCoastalSeafood(item: ItemId): Boolean = item in setOf(
+        ItemId.RAZOR_CLAM,
+        ItemId.COASTAL_OYSTER,
+        ItemId.ROCK_CRAB,
+        ItemId.SEA_URCHIN,
+        ItemId.PACIFIC_SALMON,
+        ItemId.PACIFIC_HALIBUT,
+        ItemId.SEA_PEARL,
+        ItemId.SALTED_SALMON,
+        ItemId.CRAB_CHOWDER,
+        ItemId.OYSTER_PLATTER,
+        ItemId.GRILLED_HALIBUT,
+        ItemId.HARBOR_KELP_BROTH
+    )
+
+    fun effectiveWharfSellTotal(state: GameState, item: ItemId, qty: Int): Int {
+        val base = (item.sellPrice ?: 0) * qty
+        if (base <= 0) return 0
+        if (!isCoastalSeafood(item)) return base
+        val pct = 100 +
+            (if (isCapeBeaconLit(state)) 15 else 0) +
+            (if (isHarborFairActive(state)) 20 else 0)
+        return if (pct == 100) base else (base * pct + 50) / 100
+    }
+
+    fun clamDigStaminaCost(state: GameState): Int {
+        var cost = 5
+        if (isRested(state)) cost -= 2
+        if (isGoodSpirits(state)) cost -= 1
+        if (isHungry(state)) cost += 1
+        if (isThirsty(state)) cost += 1
+        return cost.coerceAtLeast(1)
+    }
+
+    fun saltHarvestStaminaCost(state: GameState): Int {
+        var cost = 4
+        if (isRested(state)) cost -= 2
+        if (isGoodSpirits(state)) cost -= 1
+        if (isHungry(state)) cost += 1
+        return cost.coerceAtLeast(1)
+    }
+
+    fun wreckSalvageStaminaCost(state: GameState): Int {
+        var cost = 6
+        if (isRested(state)) cost -= 2
+        if (hasTool(state, ItemId.SALVAGE_WRENCH)) cost -= 2
+        if (isGoodSpirits(state)) cost -= 1
+        if (isSoaked(state)) cost += 1
+        if (isHungry(state)) cost += 1
+        return cost.coerceAtLeast(1)
+    }
+
+    fun deepSeaFishStaminaCost(state: GameState): Int =
+        (fishStaminaCost(state) - if (isGoodSpirits(state)) 1 else 0).coerceAtLeast(1)
+
+    fun rollDeepSeaSpecies(state: GameState, isPerfect: Boolean = false): ItemId {
+        val countToday = if (state.fishedDay == state.day) state.fishCountToday else 0
+        val highTide = !isLowTide(state)
+        val compass = hasBrassCompass(state)
+        val weights: List<Pair<ItemId, Int>> = if (state.location == LocationId.CAPE_BEACON) {
+            val halibut = 35 + (if (highTide || isPerfect) 15 else 0) + (if (compass) 10 else 0)
+            listOf(
+                ItemId.PACIFIC_HALIBUT to halibut,
+                ItemId.PACIFIC_SALMON to 40,
+                ItemId.SEA_URCHIN to 15,
+                ItemId.ROCK_CRAB to 10
+            )
+        } else {
+            val halibut = 15 + (if (highTide || isPerfect) 10 else 0)
+            listOf(
+                ItemId.PACIFIC_SALMON to 45,
+                ItemId.ROCK_CRAB to 25,
+                ItemId.PACIFIC_HALIBUT to halibut,
+                ItemId.KELP_BUNDLE to 15
+            )
+        }
+        val total = weights.sumOf { it.second }
+        val roll = deterministicRollPercent(
+            state.worldSeed,
+            state.day * 911L + countToday * 47L + state.location.rngOrdinal * 11L + (if (isPerfect) 3L else 0L)
+        )
+        val scaled = (roll * total) / 100
+        var acc = 0
+        for ((item, w) in weights) {
+            acc += w
+            if (scaled < acc) return item
+        }
+        return weights.first().first
+    }
+
+    fun coastGearRankRequirement(recipe: WorkbenchGearRecipe): Int = when (recipe) {
+        WorkbenchGearRecipe.SEAFARER_PACK -> 3
+        WorkbenchGearRecipe.MOTOR_SKIFF -> 4
+        else -> 1
+    }
+
+    fun canCraftCoastGear(state: GameState, recipe: WorkbenchGearRecipe): Boolean {
+        if (!recipe.isCoastal) return false
+        if (state.location != LocationId.TIDEWATER_WHARF) return false
+        if (FacilityId.SKIFF_REPAIR_DOCK !in state.facilities) return false
+        if (state.civicRank < coastGearRankRequirement(recipe)) return false
+        if (state.cash < recipe.cashCost) return false
+        return recipe.materials.all { (item, req) -> totalOwnedStock(state, item) >= req }
+    }
+
+    fun coastFacilityHome(facility: FacilityId): LocationId? = when (facility) {
+        FacilityId.CIVIC_BOARD -> LocationId.TOWN_HALL
+        FacilityId.SALT_DRYING_RACK -> LocationId.SALTMARSH_FLATS
+        FacilityId.HARBOR_SMOKEHOUSE,
+        FacilityId.SKIFF_REPAIR_DOCK,
+        FacilityId.HARBOR_FERRY -> LocationId.TIDEWATER_WHARF
+        else -> null
+    }
+
+    fun canBuildCoastFacility(state: GameState, facility: FacilityId): Boolean {
+        val home = coastFacilityHome(facility) ?: return false
+        if (state.location != home) return false
+        if (facility in state.facilities) return false
+        if (facility == FacilityId.HARBOR_FERRY && state.civicRank < 3) return false
+        val cashCost = effectiveBuildCashCost(state, facility.cashCost)
+        if (state.cash < cashCost) return false
+        return facility.materials.all { (item, req) -> totalOwnedStock(state, item) >= req }
+    }
+
+    fun isSaltRackReady(state: GameState): Boolean =
+        FacilityId.SALT_DRYING_RACK in state.facilities &&
+            state.weather == WeatherType.CLEAR &&
+            state.saltRackCollectedDay != state.day
 
     fun weatherForDay(worldSeed: Long, day: Int): WeatherType {
         if (day <= 2) return WeatherType.CLEAR
@@ -726,10 +1062,14 @@ object GameRules {
             NpcId.JUNE -> if (isLowWaterOpen(state)) return LocationId.RAIL_YARD
             NpcId.MAE -> if (isQuarryCallActive(state)) return LocationId.QUARRY
             NpcId.SILAS -> {
+                if (isHarborFairActive(state) && isTrestleOpen(state)) return LocationId.TIDEWATER_WHARF
                 if (isTraderVisitActive(state)) return LocationId.MARKET
                 if (isDamSurgeActive(state)) return LocationId.DAM
                 if (isStormSurgeActive(state)) return LocationId.WOODS
             }
+            NpcId.ARTHUR -> if (isPokerNightActive(state)) return LocationId.HARBOR_LOUNGE
+            NpcId.NORA -> if (isPokerNightActive(state)) return LocationId.HARBOR_LOUNGE
+            NpcId.SAL -> return LocationId.HARBOR_LOUNGE
             NpcId.ELI -> Unit
         }
         // Priority 2: Daily schedule
@@ -752,8 +1092,12 @@ object GameRules {
             NpcId.SILAS -> when {
                 min in (7 * 60) until (12 * 60) -> LocationId.WOODS
                 min in (12 * 60) until (17 * 60) -> LocationId.DAM
+                isTrestleOpen(state) && min in (17 * 60) until (19 * 60) -> LocationId.TIDEWATER_WHARF
                 else -> LocationId.MARKET
             }
+            NpcId.ARTHUR -> if (min in (8 * 60) until (18 * 60)) LocationId.TOWN_HALL else LocationId.HARBOR_LOUNGE
+            NpcId.NORA -> if (min in (7 * 60) until (19 * 60)) LocationId.TIDEWATER_WHARF else LocationId.HARBOR_LOUNGE
+            NpcId.SAL -> LocationId.HARBOR_LOUNGE
         }
     }
 
@@ -791,6 +1135,26 @@ object GameRules {
             state.silasQuestStage == 0 -> NpcQuestIndicator.NEW
             else -> NpcQuestIndicator.NONE
         }
+        NpcId.ARTHUR -> {
+            val contract = civicContractForDay(state.worldSeed, state.day)
+            when {
+                state.civicContractDoneDay != state.day && (state.pack[contract.item] ?: 0) >= contract.qty -> NpcQuestIndicator.TURN_IN
+                "arthur.intro_done" !in state.flags -> NpcQuestIndicator.NEW
+                state.civicContractDoneDay != state.day -> NpcQuestIndicator.ACTIVE
+                else -> NpcQuestIndicator.NONE
+            }
+        }
+        NpcId.NORA -> when {
+            isCapeBeaconReadyToRestore(state) -> NpcQuestIndicator.TURN_IN
+            "nora.intro_done" !in state.flags -> NpcQuestIndicator.NEW
+            !isCapeBeaconLit(state) -> NpcQuestIndicator.ACTIVE
+            else -> NpcQuestIndicator.NONE
+        }
+        NpcId.SAL -> when {
+            (state.pack[ItemId.LUCKY_TOKEN] ?: 0) >= 8 && !hasBrassCompass(state) -> NpcQuestIndicator.TURN_IN
+            "sal.intro_done" !in state.flags || isPokerNightActive(state) -> NpcQuestIndicator.NEW
+            else -> NpcQuestIndicator.NONE
+        }
     }
 
     fun residentsAt(state: GameState, location: LocationId): List<NpcId> =
@@ -814,6 +1178,7 @@ object GameRules {
     fun searchStaminaCost(state: GameState): Int {
         var cost = 6
         if (isRested(state)) cost -= 2
+        if (isGoodSpirits(state)) cost -= 1
         if (isSoaked(state)) cost += 2
         if (isHungry(state)) cost += 1
         if (isThirsty(state)) cost += 1
@@ -824,6 +1189,7 @@ object GameRules {
         var cost = 8
         if (isRested(state)) cost -= 2
         if (hasTool(state, ItemId.IRON_AXE)) cost -= 2
+        if (isGoodSpirits(state)) cost -= 1
         if (isHungry(state)) cost += 1
         if (isThirsty(state)) cost += 1
         return cost.coerceAtLeast(1)
@@ -833,6 +1199,7 @@ object GameRules {
         var cost = 7
         if (isRested(state)) cost -= 2
         if (hasTool(state, ItemId.IRON_AXE)) cost -= 2
+        if (isGoodSpirits(state)) cost -= 1
         if (isHungry(state)) cost += 1
         if (isThirsty(state)) cost += 1
         return cost.coerceAtLeast(1)
@@ -841,6 +1208,7 @@ object GameRules {
     fun huntStaminaCost(state: GameState): Int {
         var cost = 8
         if (isRested(state)) cost -= 2
+        if (isGoodSpirits(state)) cost -= 1
         if (isHungry(state)) cost += 1
         if (isThirsty(state)) cost += 1
         return cost.coerceAtLeast(2)
@@ -867,6 +1235,7 @@ object GameRules {
     fun forageStaminaCost(state: GameState): Int {
         var cost = 5
         if (isRested(state)) cost -= 2
+        if (isGoodSpirits(state)) cost -= 1
         if (isSoaked(state)) cost += 1
         if (isHungry(state)) cost += 1
         return cost.coerceAtLeast(1)
@@ -889,6 +1258,7 @@ object GameRules {
     fun salvageDamStaminaCost(state: GameState): Int {
         var cost = 7
         if (isRested(state)) cost -= 2
+        if (isGoodSpirits(state)) cost -= 1
         if (isSoaked(state)) cost += 2
         if (isHungry(state)) cost += 1
         return cost.coerceAtLeast(1)
@@ -900,11 +1270,18 @@ object GameRules {
             to = destination,
             bridgeOpen = isBridgeOpen(state),
             wellFed = isWellFed(state),
-            pickupRestored = hasMercerPickup(state)
+            pickupRestored = hasMercerPickup(state),
+            trestleOpen = isTrestleOpen(state),
+            ferryOpen = isHarborFerryOpen(state),
+            motorSkiffEquipped = hasMotorSkiff(state)
         )
 
     fun buildDurationMinutes(state: GameState, facility: FacilityId): Int {
-        if (facility == FacilityId.COUNTY_FOOTBRIDGE || facility == FacilityId.HYDRO_DAM) return facility.baseMinutes
+        if (facility == FacilityId.COUNTY_FOOTBRIDGE ||
+            facility == FacilityId.HYDRO_DAM ||
+            facility == FacilityId.SOUTH_RAIL_TRESTLE ||
+            facility == FacilityId.CAPE_BEACON
+        ) return facility.baseMinutes
         val mech = state.skills[SkillId.MECHANICS] ?: 1
         var mins = if (mech >= 3) facility.baseMinutes - 10 else facility.baseMinutes
         if (isDamPowered(state)) mins -= 5
@@ -943,12 +1320,18 @@ object GameRules {
     fun canAffordWalkHome(state: GameState): Boolean {
         if (state.location == LocationId.GARAGE) return true
         val homePlan = walkPlan(state, LocationId.GARAGE)
+        if (homePlan.unreachable) return false
         return state.stamina >= homePlan.totalStamina
     }
 
     fun needsRescue(state: GameState): Boolean {
         if (state.health <= 0) return true
-        if (state.location == LocationId.GARAGE) return false
+        if (state.location == LocationId.GARAGE || state.location == LocationId.TIDEWATER_WHARF) return false
+        if (state.location.region == RegionId.COAST) {
+            val wharfPlan = walkPlan(state, LocationId.TIDEWATER_WHARF)
+            val canReachWharf = !wharfPlan.unreachable && state.stamina >= wharfPlan.totalStamina
+            return !canAffordWalkHome(state) && !canReachWharf
+        }
         return !canAffordWalkHome(state)
     }
 
@@ -957,6 +1340,7 @@ object GameRules {
         val protectedLabels = mutableListOf("Wallet ($${state.cash})", "Basic Tools")
         var protectedBearingUsed = false
         var protectedFuseUsed = false
+        var protectedLensUsed = false
 
         for ((item, qty) in state.pack) {
             if (qty <= 0) continue
@@ -972,6 +1356,16 @@ object GameRules {
                 if (qty > 1) {
                     eligible[item] = qty - 1
                 }
+            } else if (item == ItemId.LIGHTHOUSE_LENS && !isCapeBeaconLit(state) && !protectedLensUsed) {
+                protectedLensUsed = true
+                protectedLabels.add("Lighthouse Lens (quest item)")
+                if (qty > 1) {
+                    eligible[item] = qty - 1
+                }
+            } else if (item == ItemId.HARBOR_CHARTER) {
+                protectedLabels.add("Harbor Charter (quest item)")
+            } else if (item == ItemId.LUCKY_TOKEN) {
+                protectedLabels.add("Lucky Token (lounge prize)")
             } else if (isUnlearnedBlueprint(state, item)) {
                 protectedLabels.add("${item.displayName} (blueprint)")
                 if (qty > 1) {
@@ -1235,6 +1629,52 @@ object GameRules {
             MapDropEntry(ItemId.TURBINE_FUSE, "Turbine Salvage", "Salvage Turbin", "100% 1st salvage / Dam Surge", "100% salvage ke-1 / Dam Surge"),
             MapDropEntry(ItemId.BP_LANTERN, "Rare Blueprint", "Blueprint Langka", "12% Normal · 30% Dam Surge", "12% Biasa · 30% Dam Surge")
         )
+        LocationId.TOWN_HALL -> listOf(
+            MapDropEntry(ItemId.HARBOR_CHARTER, "Civic Rank Lv.2 Reward", "Hadiah Peringkat Sipil Lv.2", "100% at 100 Civic XP (High-Roller & $4 Barge)", "100% saat 100 XP Sipil (High-Roller & Barge $4)"),
+            MapDropEntry(ItemId.PACIFIC_SALMON, "Daily Civic Contracts", "Kontrak Sipil Harian", "Deliver cross-region orders for Cash + Civic XP", "Antar kontrak lintas wilayah demi Uang + XP Sipil"),
+            MapDropEntry(ItemId.DRIFTWOOD_BEAM, "Civic Project Board", "Papan Proyek Sipil", "Build Board for +15 bonus Civic XP per contract", "Bangun Papan untuk +15 XP Sipil bonus per kontrak")
+        )
+        LocationId.HARBOR_LOUNGE -> listOf(
+            MapDropEntry(ItemId.LUCKY_TOKEN, "5 Lounge Tables (8/d · 12 Poker Night)", "5 Meja Lounge (8/h · 12 Poker Night)", "Win big hands / Jackpots (+1 Tkn Poker Night)", "Menang besar / Jackpot (+1 Koin Poker Night)"),
+            MapDropEntry(ItemId.BRASS_COMPASS, "Prize Counter", "Konter Hadiah", "Redeem 8 Lucky Tokens (+Tide forecast & luck)", "Tukar 8 Koin (+Ramalan pasang & hoki)"),
+            MapDropEntry(ItemId.HARBOR_CHARTER, "Prize Counter (Alt)", "Konter Hadiah (Alt)", "Redeem 12 Lucky Tokens (or Civic Rank 2)", "Tukar 12 Koin (atau Peringkat Sipil 2)"),
+            MapDropEntry(ItemId.SEA_PEARL, "Prize Counter", "Konter Hadiah", "Redeem 4 Lucky Tokens (sells $34+)", "Tukar 4 Koin (jual $34+)"),
+            MapDropEntry(ItemId.HARBOR_COFFEE, "Lounge Bar", "Bar Lounge", "Buy $11 (+55% Water, +24⚡, Hydrated 2h)", "Beli $11 (+55% Air, +24⚡, Segar 2 jam)"),
+            MapDropEntry(ItemId.SPICED_GINGER_ALE, "Lounge Bar / Prize", "Bar Lounge / Hadiah", "Buy $16 or 1 Token (+Good Spirits 3h: -1⚡ work)", "Beli $16 atau 1 Koin (+Semangat 3j: -1⚡ kerja)")
+        )
+        LocationId.TIDEWATER_WHARF -> listOf(
+            MapDropEntry(ItemId.PACIFIC_SALMON, "Pier Deep-Sea Fish (6/d)", "Mancing Laut Dermaga (6/h)", "45% Base (High Tide/★ shifts toward Halibut)", "45% Dasar (Pasang/★ naikkan peluang Halibut)"),
+            MapDropEntry(ItemId.ROCK_CRAB, "Pier Deep-Sea Fish (6/d)", "Mancing Laut Dermaga (6/h)", "25% Base (or 70% Crab Pot @ Saltmarsh)", "25% Dasar (atau 70% Bubu di Rawa Garam)"),
+            MapDropEntry(ItemId.PACIFIC_HALIBUT, "Pier Deep-Sea Fish (6/d)", "Mancing Laut Dermaga (6/h)", "15% Normal · +10% High Tide or ★ PERFECT", "15% Biasa · +10% Air Pasang atau ★ PERFECT"),
+            MapDropEntry(ItemId.KELP_BUNDLE, "Pier Deep-Sea Fish", "Mancing Laut Dermaga", "15% Catch + 15% Dredge side-drop", "15% Tangkapan + 15% Sampingan"),
+            MapDropEntry(ItemId.SEA_SALT, "Wharf Supply Market", "Pasar Dermaga", "Buy $7 · Sell seafood (+15% Beacon, +20% Fair)", "Beli $7 · Jual hasil laut (+15% Mercusuar, +20% Fair)"),
+            MapDropEntry(ItemId.TAR_PITCH, "Wharf Supply Market", "Pasar Dermaga", "Buy $12 (hull sealant & storm gear)", "Beli $12 (dempul kapal & perlengkapan badai)"),
+            MapDropEntry(ItemId.SAILCLOTH, "Wharf Supply Market", "Pasar Dermaga", "Buy $14 (Beacon, Ferry & Parka/Pack)", "Beli $14 (Mercusuar, Feri & Parka/Tas)")
+        )
+        LocationId.SALTMARSH_FLATS -> listOf(
+            MapDropEntry(ItemId.RAZOR_CLAM, "Clam & Pearl Dig (5/d)", "Gali Kerang (5/h)", "55% Primary (+1 Rake, +1 Low Tide, +1★)", "55% Utama (+1 Garukan, +1 Surut, +1★)"),
+            MapDropEntry(ItemId.COASTAL_OYSTER, "Clam & Pearl Dig (5/d)", "Gali Kerang (5/h)", "30% Primary (+1 Rake, +1 Low Tide, +1★)", "30% Utama (+1 Garukan, +1 Surut, +1★)"),
+            MapDropEntry(ItemId.KELP_BUNDLE, "Clam & Pearl Dig (5/d)", "Gali Kerang (5/h)", "15% Combined with Razor Clam", "15% Gabungan bersama Kerang Bambu"),
+            MapDropEntry(ItemId.SEA_PEARL, "Rare Pearl Glint", "Kilau Mutiara Langka", "5% Base +10% Low Tide +8% Rake +8% Compass +★", "5% Dasar +10% Surut +8% Garukan +8% Kompas +★"),
+            MapDropEntry(ItemId.SEA_SALT, "Salt Pan (4/d) / Drying Rack", "Tambak (4/h) / Rak Garam", "2–3× Salt Pan (+1 Clear) · 2–3× free Clear Rack", "2–3× Tambak (+1 Cerah) · 2–3× gratis Rak Cerah"),
+            MapDropEntry(ItemId.DRIFTWOOD_BEAM, "Salt Pan Side-drop", "Sampingan Tambak", "30% chance (+1 Driftwood Beam)", "30% peluang (+1 Balok Kayu Apung)"),
+            MapDropEntry(ItemId.ROCK_CRAB, "Overnight Crab Pot", "Bubu Kepiting Semalam", "70% Crab · 20% Clams · 10% Urchin", "70% Kepiting · 20% Kerang · 10% Bulu Babi")
+        )
+        LocationId.BARNACLE_COVE -> listOf(
+            MapDropEntry(ItemId.LIGHTHOUSE_LENS, "Low-Tide Wreck Salvage", "Salvage Bangkai Surut", "100% guaranteed on 1st Low-Tide salvage!", "100% pasti pada salvage Air Surut pertama!"),
+            MapDropEntry(ItemId.MARINE_BRASS, "Wreck Salvage (3/window)", "Salvage Kapal (3/sesi)", "100% (1–3× +Wrench +Low Tide Surge +★)", "100% (1–3× +Kunci Laut +Surut Besar +★)"),
+            MapDropEntry(ItemId.SAILCLOTH, "Wreck Salvage (3/window)", "Salvage Kapal (3/sesi)", "30% Primary (1–3×)", "30% Utama (1–3×)"),
+            MapDropEntry(ItemId.TAR_PITCH, "Wreck Salvage (3/window)", "Salvage Kapal (3/sesi)", "25% Primary (1–3×)", "25% Utama (1–3×)"),
+            MapDropEntry(ItemId.DRIFTWOOD_BEAM, "Wreck Salvage (3/window)", "Salvage Kapal (3/sesi)", "45% Side-drop (1×)", "45% Sampingan (1×)"),
+            MapDropEntry(ItemId.SEA_PEARL, "Low-Tide Surge / Compass", "Surut Besar / Kompas", "15% Surge +10% Compass +10%★", "15% Surut Besar +10% Kompas +10%★"),
+            MapDropEntry(ItemId.PACIFIC_HALIBUT, "Cliff Deep-Sea Fish (6/d)", "Mancing Tebing (6/h)", "15% Base · +10% High Tide or ★ PERFECT", "15% Dasar · +10% Air Pasang atau ★ PERFECT")
+        )
+        LocationId.CAPE_BEACON -> listOf(
+            MapDropEntry(ItemId.PACIFIC_HALIBUT, "Prime Deep-Sea Fish (6/d)", "Mancing Laut Utama (6/h)", "35% Base · +15% High Tide/★ · +10% Compass!", "35% Dasar · +15% Pasang/★ · +10% Kompas!"),
+            MapDropEntry(ItemId.PACIFIC_SALMON, "Prime Deep-Sea Fish (6/d)", "Mancing Laut Utama (6/h)", "40% Base weight (normalized)", "40% Bobot dasar (dinormalisasi)"),
+            MapDropEntry(ItemId.SEA_URCHIN, "Prime Deep-Sea Fish (6/d)", "Mancing Laut Utama (6/h)", "15% Base weight (delicacy $12+)", "15% Bobot dasar (hidangan $12+)"),
+            MapDropEntry(ItemId.ROCK_CRAB, "Prime Deep-Sea Fish (6/d)", "Mancing Laut Utama (6/h)", "10% Base weight ($9+)", "10% Bobot dasar ($9+)")
+        )
     }
 
     fun selectDialogueNode(
@@ -1242,8 +1682,12 @@ object GameRules {
         npc: NpcId,
         allNodes: List<DialogueNodeData>
     ): DialogueNodeData {
-        if (npc == NpcId.SILAS) {
-            return buildSilasDialogue(state)
+        when (npc) {
+            NpcId.SILAS -> return buildSilasDialogue(state)
+            NpcId.ARTHUR -> return buildArthurDialogue(state)
+            NpcId.NORA -> return buildNoraDialogue(state)
+            NpcId.SAL -> return buildSalDialogue(state)
+            else -> Unit
         }
         val byNpc = allNodes.filter { it.speaker == npc }
         fun byId(id: String) = byNpc.firstOrNull { it.id == id }
@@ -1274,7 +1718,129 @@ object GameRules {
                 else -> byId("mae_default")
             }
             NpcId.SILAS -> buildSilasDialogue(state)
+            NpcId.ARTHUR -> buildArthurDialogue(state)
+            NpcId.NORA -> buildNoraDialogue(state)
+            NpcId.SAL -> buildSalDialogue(state)
         } ?: byNpc.first { it.condition == "always" }
+    }
+
+    private fun buildArthurDialogue(state: GameState): DialogueNodeData {
+        val contract = civicContractForDay(state.worldSeed, state.day)
+        val contractReady = state.civicContractDoneDay != state.day && (state.pack[contract.item] ?: 0) >= contract.qty
+        val introDone = "arthur.intro_done" in state.flags
+        val nextXp = nextCivicRankXp(state.civicRank)
+        val rankNote = if (nextXp != null) {
+            L10n.t("Civic Rank Lv.${state.civicRank} (${state.civicXp}/$nextXp XP).", "Peringkat Sipil Lv.${state.civicRank} (${state.civicXp}/$nextXp XP).")
+        } else {
+            L10n.t("Civic Rank MAX Lv.5 — full harbor honors!", "Peringkat Sipil MAX Lv.5 — kehormatan penuh pelabuhan!")
+        }
+        val line = when {
+            !introDone -> L10n.t(
+                "Welcome to Tidewater Coast! I'm Mayor Arthur Vance. Now that the South Rail Trestle is open, cross-region deliveries between Valley and Coast build your Civic Rank — reach Rank 2 for your official Harbor Charter!",
+                "Selamat datang di Pesisir Tidewater! Saya Wali Kota Arthur Vance. Karena Jembatan Rel Selatan sudah terbuka, pengiriman lintas wilayah menaikkan Peringkat Sipilmu — capai Lv.2 untuk meraih Piagam Pelabuhan!"
+            )
+            contractReady -> L10n.t(
+                "Splendid timing! You brought ${contract.qty}× ${contract.item.displayName} for today's civic ledger. $rankNote",
+                "Tepat waktu! Kamu membawa ${contract.qty}× ${L10n.itemName(contract.item)} untuk kontrak sipil hari ini. $rankNote"
+            )
+            isPokerNightActive(state) -> L10n.t(
+                "Even a mayor unwinds on Poker Night! Stop by Town Hall tomorrow for fresh civic contracts. $rankNote",
+                "Wali kota juga butuh santai saat Poker Night! Mampir ke Balai Kota besok untuk kontrak baru. $rankNote"
+            )
+            else -> L10n.t(
+                "Tidewater thrives on steady trade with Lowwater Valley. Check today's civic board: ${contract.qty}× ${contract.item.displayName} for $${effectiveCivicContractCash(state, contract)}. $rankNote",
+                "Tidewater maju berkat perdagangan dengan Lembah Lowwater. Kontrak hari ini: ${contract.qty}× ${L10n.itemName(contract.item)} berhadiah $${effectiveCivicContractCash(state, contract)}. $rankNote"
+            )
+        }
+        return DialogueNodeData(
+            id = if (introDone) "arthur_default" else "arthur_intro",
+            speaker = NpcId.ARTHUR,
+            expression = if (contractReady || state.civicRank >= 2) "relieved" else "neutral",
+            condition = "always",
+            line = line,
+            choices = buildList {
+                if (!introDone) {
+                    add(DialogueChoiceData(L10n.t("Pleased to meet you, Mayor (+Trust)", "Salam kenal, Wali Kota (+Trust)"), "arthur.greet"))
+                }
+                if (contractReady && state.location == LocationId.TOWN_HALL) {
+                    add(DialogueChoiceData(L10n.t("Deliver ${contract.qty}× ${contract.item.displayName}", "Serahkan ${contract.qty}× ${L10n.itemName(contract.item)}"), "arthur.deliver_contract"))
+                }
+                add(DialogueChoiceData(L10n.t("Ask about Civic Rank & Charter", "Tanya Peringkat Sipil & Piagam"), "arthur.civic_info"))
+                add(DialogueChoiceData(L10n.t("Goodbye", "Sampai jumpa"), "dialogue.close"))
+            }
+        )
+    }
+
+    private fun buildNoraDialogue(state: GameState): DialogueNodeData {
+        val introDone = "nora.intro_done" in state.flags
+        val beaconLit = isCapeBeaconLit(state)
+        val line = when {
+            !introDone -> L10n.t(
+                "Harbormaster Nora Sato. You can bunk at our Wharf Outpost cabin anytime and ship loot home on the river barge. If you want to relight Cape Beacon, watch Low Tide at Barnacle Cove for the Fresnel Lighthouse Lens!",
+                "Syahbandar Nora Sato. Kamu bisa menginap di kabin Dermaga Tidewater kapan saja dan kirim barang lewat tongkang ke garasi. Untuk menyalakan Mercusuar Cape Beacon, cari Lensa Mercusuar di Teluk Teritip saat Air Surut!"
+            )
+            beaconLit -> L10n.t(
+                "Cape Beacon's beam cuts straight through the fog! The Harbor Ferry is running, and every seafood buyer on the wharf is paying +15% extra.",
+                "Sorot Mercusuar Cape Beacon menembus kabut! Feri Pelabuhan sudah beroperasi dan harga jual hasil laut naik +15%."
+            )
+            isCapeBeaconReadyToRestore(state) -> L10n.t(
+                "Every single part for Cape Beacon is staged at the lighthouse! Head up to Cape Beacon and light that Fresnel lamp!",
+                "Semua bahan Mercusuar Cape Beacon sudah terkumpul! Pergi ke Cape Beacon dan nyalakan lampunya!"
+            )
+            else -> L10n.t(
+                "Keep an eye on the tide chart — Barnacle Cove's wreck only drains at Low Tide, while Pacific Halibut bite best off Cape Beacon at High Tide!",
+                "Perhatikan jadwal pasang surut — bangkai kapal Teluk Teritip hanya bisa disalvage saat Air Surut, sedangkan Halibut paling ramai saat Air Pasang!"
+            )
+        }
+        return DialogueNodeData(
+            id = if (introDone) "nora_default" else "nora_intro",
+            speaker = NpcId.NORA,
+            expression = if (beaconLit || isCapeBeaconReadyToRestore(state)) "relieved" else "neutral",
+            condition = "always",
+            line = line,
+            choices = buildList {
+                if (!introDone) {
+                    add(DialogueChoiceData(L10n.t("Thanks Nora! Any starter supplies? (+Trust)", "Terima kasih Nora! Ada tips awal? (+Trust)"), "nora.greet"))
+                }
+                add(DialogueChoiceData(L10n.t("Check Tide & Cape Beacon tips", "Info Pasang Surut & Mercusuar"), "nora.beacon_tip"))
+                add(DialogueChoiceData(L10n.t("Ask about Wharf Outpost & Barge", "Info Kabin Dermaga & Tongkang"), "nora.barge_tip"))
+                add(DialogueChoiceData(L10n.t("Goodbye", "Sampai jumpa"), "dialogue.close"))
+            }
+        )
+    }
+
+    private fun buildSalDialogue(state: GameState): DialogueNodeData {
+        val introDone = "sal.intro_done" in state.flags
+        val tokens = totalOwnedStock(state, ItemId.LUCKY_TOKEN)
+        val line = when {
+            !introDone -> L10n.t(
+                "Step right in — I'm Sal Kowalski, host of Driftwood Lounge! Play up to 8 friendly rounds a day (12 on Poker Night) for Good Spirits (-1⚡ work & +10% XP for 3h), and trade Lucky Tokens at my Prize Counter for a Brass Compass!",
+                "Masuklah — saya Sal Kowalski, tuan rumah Driftwood Lounge! Main hingga 8 ronde/hari (12 saat Poker Night) untuk buff Semangat (-1⚡ kerja & +10% XP selama 3 jam), dan tukar Koin Keberuntungan dengan Kompas Kuningan!"
+            )
+            isPokerNightActive(state) -> L10n.t(
+                "Poker Night is rocking! 12 rounds open tonight and every winning token hand pays +1 bonus Lucky Token! You're holding $tokens Lucky Tokens.",
+                "Poker Night sedang ramai! 12 ronde dibuka malam ini dan tiap kemenangan koin dapat +1 Koin ekstra! Kamu punya $tokens Koin Keberuntungan."
+            )
+            else -> L10n.t(
+                "Welcome back to Driftwood Lounge! Grab a Spiced Ginger Ale for 3 hours of Good Spirits, or test your nerve at our five coastal tables. Lucky Tokens: $tokens.",
+                "Selamat datang kembali di Driftwood Lounge! Pesan Bir Jahe Rempah untuk buff Semangat 3 jam, atau coba keberuntungan di 5 meja kami. Koin Keberuntungan: $tokens."
+            )
+        }
+        return DialogueNodeData(
+            id = if (introDone) "sal_default" else "sal_intro",
+            speaker = NpcId.SAL,
+            expression = if (isPokerNightActive(state) || tokens >= 8) "relieved" else "neutral",
+            condition = "always",
+            line = line,
+            choices = buildList {
+                if (!introDone) {
+                    add(DialogueChoiceData(L10n.t("Nice to meet you, Sal! (+Trust)", "Salam kenal, Sal! (+Trust)"), "sal.greet"))
+                }
+                add(DialogueChoiceData(L10n.t("Buy Harbor Coffee ($11 · +24⚡)", "Beli Kopi Pelabuhan ($11 · +24⚡)"), "sal.buy.coffee"))
+                add(DialogueChoiceData(L10n.t("Buy Spiced Ginger Ale ($16 · Good Spirits)", "Beli Bir Jahe Rempah ($16 · Semangat)"), "sal.buy.ginger_ale"))
+                add(DialogueChoiceData(L10n.t("Back to Lounge", "Kembali ke Lounge"), "dialogue.close"))
+            }
+        )
     }
 
     private fun buildSilasDialogue(state: GameState): DialogueNodeData {

@@ -1,0 +1,273 @@
+{
+  "units": "source pixels",
+  "origin": "top-left",
+  "route_rail_yard_south_portal": {
+    "canvas": [
+      320,
+      320
+    ],
+    "base": "county_terrain_v2_320.png",
+    "points": [
+      [
+        254,
+        239
+      ],
+      [
+        254,
+        247
+      ],
+      [
+        248,
+        255
+      ],
+      [
+        231,
+        264
+      ],
+      [
+        219,
+        274
+      ],
+      [
+        210,
+        277
+      ],
+      [
+        182,
+        277
+      ],
+      [
+        174,
+        280
+      ],
+      [
+        164,
+        290
+      ],
+      [
+        160,
+        302
+      ],
+      [
+        160,
+        319
+      ]
+    ],
+    "coast_entry": [
+      160,
+      0
+    ],
+    "portal": [
+      160,
+      14
+    ]
+  },
+  "roulette": {
+    "center": [
+      64,
+      64
+    ],
+    "pointer_top_left": [
+      56,
+      -4
+    ],
+    "clockwise_from_north": [
+      {
+        "degrees": 0,
+        "color": "green",
+        "label": "0"
+      },
+      {
+        "degrees": 15,
+        "color": "red"
+      },
+      {
+        "degrees": 30,
+        "color": "black"
+      },
+      {
+        "degrees": 45,
+        "color": "red"
+      },
+      {
+        "degrees": 60,
+        "color": "black"
+      },
+      {
+        "degrees": 75,
+        "color": "red"
+      },
+      {
+        "degrees": 90,
+        "color": "black"
+      },
+      {
+        "degrees": 105,
+        "color": "red"
+      },
+      {
+        "degrees": 120,
+        "color": "black"
+      },
+      {
+        "degrees": 135,
+        "color": "red"
+      },
+      {
+        "degrees": 150,
+        "color": "black"
+      },
+      {
+        "degrees": 165,
+        "color": "red"
+      },
+      {
+        "degrees": 180,
+        "color": "gold",
+        "label": "00"
+      },
+      {
+        "degrees": 195,
+        "color": "black"
+      },
+      {
+        "degrees": 210,
+        "color": "red"
+      },
+      {
+        "degrees": 225,
+        "color": "black"
+      },
+      {
+        "degrees": 240,
+        "color": "red"
+      },
+      {
+        "degrees": 255,
+        "color": "black"
+      },
+      {
+        "degrees": 270,
+        "color": "red"
+      },
+      {
+        "degrees": 285,
+        "color": "black"
+      },
+      {
+        "degrees": 300,
+        "color": "red"
+      },
+      {
+        "degrees": 315,
+        "color": "black"
+      },
+      {
+        "degrees": 330,
+        "color": "red"
+      },
+      {
+        "degrees": 345,
+        "color": "black"
+      }
+    ]
+  },
+  "slot": {
+    "windows_xywh": [
+      [
+        26,
+        32,
+        26,
+        34
+      ],
+      [
+        59,
+        32,
+        26,
+        34
+      ],
+      [
+        92,
+        32,
+        26,
+        34
+      ]
+    ],
+    "symbol_top_left": [
+      [
+        27,
+        37
+      ],
+      [
+        60,
+        37
+      ],
+      [
+        93,
+        37
+      ]
+    ]
+  },
+  "wreck": {
+    "bolt_centers": [
+      [
+        28,
+        35
+      ],
+      [
+        64,
+        35
+      ],
+      [
+        100,
+        35
+      ]
+    ],
+    "wave_frame_xywh": [
+      [
+        0,
+        0,
+        128,
+        72
+      ],
+      [
+        128,
+        0,
+        128,
+        72
+      ],
+      [
+        256,
+        0,
+        128,
+        72
+      ],
+      [
+        384,
+        0,
+        128,
+        72
+      ]
+    ]
+  },
+  "sand": {
+    "tile": [
+      48,
+      48
+    ],
+    "overlay_top_left": [
+      0,
+      0
+    ]
+  },
+  "tools": {
+    "clam_rake_tip": [
+      26,
+      5
+    ],
+    "salvage_wrench_tip": [
+      6,
+      6
+    ]
+  }
+}

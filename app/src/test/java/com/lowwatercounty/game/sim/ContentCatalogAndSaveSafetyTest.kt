@@ -30,11 +30,12 @@ class ContentCatalogAndSaveSafetyTest {
     fun catalogSchemaIntegrityRngOrdinalsAndZeroEconomyArbitrage() {
         val baseline = loadBaselineFixture()
         val expectedItems = baseline.getJSONArray("items")
-        assertEquals("3.1.0", ContentCatalog.contentVersion)
-        assertEquals(expectedItems.length(), ItemId.entries.size)
-        assertEquals(expectedItems.length(), ContentCatalog.items.size)
+        assertEquals("3.2.0", ContentCatalog.contentVersion)
+        assertEquals(85, ItemId.entries.size)
+        assertEquals(ItemId.entries.size, ContentCatalog.items.size)
+        assertTrue(ItemId.entries.size >= expectedItems.length())
 
-        // 1. Structural ID, enum order, rngOrdinal & sprite stability vs historical baseline
+        // 1. Structural ID, enum order, rngOrdinal & sprite stability vs historical 55-item baseline (0..54)
         for (i in 0 until expectedItems.length()) {
             val exp = expectedItems.getJSONObject(i)
             val item = ItemId.entries[i]
@@ -50,7 +51,12 @@ class ContentCatalogAndSaveSafetyTest {
                 if (exp.isNull("blueprintForTool")) null else exp.getString("blueprintForTool"),
                 item.blueprintForTool?.id
             )
-            // Buy price must NEVER be <= Sell price (zero trivial shop flip arbitrage)
+        }
+
+        // 1b. Every single one of all 85 items (Valley 0..54 + Coast 55..84): lookup, rngOrdinal & zero arbitrage
+        for ((idx, item) in ItemId.entries.withIndex()) {
+            assertEquals("fromId lookup failed for ${item.id}", item, ItemId.fromId(item.id))
+            assertEquals("rngOrdinal mismatch for ${item.id}", idx, item.rngOrdinal)
             if (item.buyPrice != null && item.sellPrice != null) {
                 assertTrue(
                     "Shop arbitrage detected on ${item.id}: buy=$${item.buyPrice} <= sell=$${item.sellPrice}",
@@ -76,13 +82,15 @@ class ContentCatalogAndSaveSafetyTest {
         val bpSprites = ItemId.entries.filter { it.isBlueprint }.map { it.iconAsset }.toSet()
         assertEquals(setOf("runtime/items/item_blueprint_32.png"), bpSprites)
 
-        // 2. Verify all 28 recipes preserve structural IDs, rngOrdinals & zero buy-ingredients-and-sell-output arbitrage
+        // 2. Verify all 28 baseline recipes remain exact + 11 Map 2 coastal recipes (39 total) have sound economy
         val expectedRecipes = baseline.getJSONArray("recipes")
         assertEquals(
-            expectedRecipes.length(),
+            expectedRecipes.length() + 11,
             CookRecipeId.entries.size + SmeltRecipeId.entries.size +
                 WorkbenchGearRecipe.entries.size + CraftToolRecipe.entries.size
         )
+        assertEquals(17, CookRecipeId.entries.size)
+        assertEquals(13, WorkbenchGearRecipe.entries.size)
 
         var cookIdx = 0
         var smeltIdx = 0

@@ -29,6 +29,7 @@ import com.lowwatercounty.game.media.PixelAssetStore
 import com.lowwatercounty.game.media.SoundController
 import com.lowwatercounty.game.media.UiSfx
 import com.lowwatercounty.game.sim.ActionOutcome
+import com.lowwatercounty.game.sim.CasinoGameId
 import com.lowwatercounty.game.sim.CookRecipeId
 import com.lowwatercounty.game.sim.CraftToolRecipe
 import com.lowwatercounty.game.sim.EquipSlot
@@ -46,10 +47,13 @@ import com.lowwatercounty.game.sim.MinigameAction
 import com.lowwatercounty.game.sim.MinigameResult
 import com.lowwatercounty.game.sim.NpcId
 import com.lowwatercounty.game.sim.ObjectiveTracker
+import com.lowwatercounty.game.sim.RegionId
 import com.lowwatercounty.game.sim.SfxCue
 import com.lowwatercounty.game.sim.SmeltRecipeId
+import com.lowwatercounty.game.sim.TideState
 import com.lowwatercounty.game.sim.WorkbenchGearRecipe
 import com.lowwatercounty.game.ui.AdminBookBuilder
+import com.lowwatercounty.game.ui.CasinoOverlayBuilder
 import com.lowwatercounty.game.ui.CountyMapCanvasView
 import com.lowwatercounty.game.ui.GuideAndTutorialBuilder
 import com.lowwatercounty.game.ui.LocationScreenBuilder
@@ -86,6 +90,7 @@ class MainActivity : AppCompatActivity() {
         data object Settings : OverlayScreen()
         data class AdminBook(val tab: Int = 0, val itemFilter: ItemCategory? = null) : OverlayScreen()
         data class Minigame(val action: MinigameAction) : OverlayScreen()
+        data class Casino(val game: CasinoGameId) : OverlayScreen()
     }
 
     private lateinit var prefs: UserPrefs
@@ -104,6 +109,7 @@ class MainActivity : AppCompatActivity() {
     private var migrationError: SaveLoadResult.MigrationFailed? = null
     private var currentTab: MainTab = MainTab.AREA
     private var currentOverlay: OverlayScreen = OverlayScreen.None
+    private var viewingMapRegion: RegionId = RegionId.VALLEY
     private var selectedMapDest: LocationId = LocationId.RAIL_YARD
     private var areaUiState: LocationScreenBuilder.AreaUiState = LocationScreenBuilder.AreaUiState()
     private var packUiState: PackUiState = PackUiState()
@@ -179,11 +185,24 @@ class MainActivity : AppCompatActivity() {
         sound = SoundController(this, prefs)
         ui = UiKit(this, assetsStore) { kind -> sound.playUiSfx(kind) }
         persistentSceneView = SceneCanvasView(this, assetsStore)
-        persistentMapView = CountyMapCanvasView(this, assetsStore) { loc ->
-            sound.playUiSfx(UiSfx.SELECT)
-            selectedMapDest = loc
-            renderContentOnly(preserveScroll = true)
-        }
+        persistentMapView = CountyMapCanvasView(
+            context = this,
+            assets = assetsStore,
+            onNodeTapped = { loc ->
+                sound.playUiSfx(UiSfx.SELECT)
+                selectedMapDest = loc
+                renderContentOnly(preserveScroll = true)
+            },
+            onPortalTapped = { targetRegion ->
+                sound.playUiSfx(UiSfx.TAB)
+                viewingMapRegion = targetRegion
+                val regionLocs = LocationId.byRegion(targetRegion)
+                if (selectedMapDest.region != targetRegion) {
+                    selectedMapDest = regionLocs.firstOrNull { it != gameState.location } ?: regionLocs.first()
+                }
+                renderContentOnly(preserveScroll = true)
+            }
+        )
         updater = GitHubApkUpdater(this, prefs) { newState ->
             val prevAvail = updateUiState is UpdateUiState.Available || updateUiState is UpdateUiState.ReadyToInstall
             updateUiState = newState
@@ -281,6 +300,8 @@ class MainActivity : AppCompatActivity() {
         val prevSoaked = GameRules.isSoaked(prev)
         val prevWellFed = GameRules.isWellFed(prev)
         val prevHydrated = GameRules.isHydrated(prev)
+        val prevTide = GameRules.currentTide(prev)
+        val prevGoodSpirits = GameRules.isGoodSpirits(prev)
 
         totalPassiveTicks++
         val next = GameEngine.advancePassiveMinute(prev, totalPassiveTicks)
@@ -310,6 +331,8 @@ class MainActivity : AppCompatActivity() {
                 GameRules.isSoaked(next) != prevSoaked ||
                 GameRules.isWellFed(next) != prevWellFed ||
                 GameRules.isHydrated(next) != prevHydrated ||
+                GameRules.currentTide(next) != prevTide ||
+                GameRules.isGoodSpirits(next) != prevGoodSpirits ||
                 (currentTab == MainTab.MAP && next.minuteOfDay % 5 == 0)
 
         if (structuralChange) {
@@ -495,6 +518,7 @@ class MainActivity : AppCompatActivity() {
         if (createFresh) {
             migrationError = null
             gameState = saveRepo.createNewGame(activeSlotId, skipTutorial = false)
+            viewingMapRegion = RegionId.VALLEY
             selectedMapDest = LocationId.RAIL_YARD
             currentTab = MainTab.AREA
             areaUiState = LocationScreenBuilder.AreaUiState()
@@ -507,7 +531,13 @@ class MainActivity : AppCompatActivity() {
             is SaveLoadResult.Loaded -> {
                 migrationError = null
                 gameState = res.state
-                selectedMapDest = if (gameState.location == LocationId.RAIL_YARD) LocationId.GARAGE else LocationId.RAIL_YARD
+                viewingMapRegion = gameState.location.region
+                val regLocs = LocationId.byRegion(viewingMapRegion)
+                selectedMapDest = if (viewingMapRegion == RegionId.VALLEY) {
+                    if (gameState.location == LocationId.RAIL_YARD) LocationId.GARAGE else LocationId.RAIL_YARD
+                } else {
+                    regLocs.firstOrNull { it != gameState.location } ?: LocationId.TOWN_HALL
+                }
                 currentTab = MainTab.AREA
                 areaUiState = LocationScreenBuilder.AreaUiState()
                 packUiState = PackUiState()
@@ -817,9 +847,15 @@ class MainActivity : AppCompatActivity() {
             val bgmChanged = SoundController.bgmTrackForState(gameState) != prevBgm
             if (prevLoc != gameState.location) {
                 locChanged = true
+                viewingMapRegion = gameState.location.region
                 sound.syncAudio(isInTitleOrLoading = false, state = gameState)
                 if (selectedMapDest == gameState.location) {
-                    selectedMapDest = if (gameState.location == LocationId.GARAGE) LocationId.RAIL_YARD else LocationId.GARAGE
+                    val regLocs = LocationId.byRegion(viewingMapRegion)
+                    selectedMapDest = if (viewingMapRegion == RegionId.VALLEY) {
+                        if (gameState.location == LocationId.GARAGE) LocationId.RAIL_YARD else LocationId.GARAGE
+                    } else {
+                        regLocs.firstOrNull { it != gameState.location } ?: LocationId.TOWN_HALL
+                    }
                 }
             } else if (bgmChanged) {
                 sound.syncAudio(isInTitleOrLoading = false, state = gameState)
@@ -1140,6 +1176,8 @@ class MainActivity : AppCompatActivity() {
             if (GameRules.isRested(gameState)) add("Rested(${gameState.restedCharges})")
             if (GameRules.isWellFed(gameState)) add("Well Fed ${GameRules.wellFedRemainingMin(gameState)}m")
             if (GameRules.isHydrated(gameState)) add("Hydrated ${GameRules.hydratedRemainingMin(gameState)}m")
+            if (GameRules.isGoodSpirits(gameState)) add("Good Spirits ${GameRules.goodSpiritsRemainingMin(gameState)}m")
+            if (gameState.location.region == RegionId.COAST) add(L10n.tideName(GameRules.currentTide(gameState)))
             if (GameRules.isDehydrated(gameState)) add(L10n.t("Dehydrated!", "Dehidrasi!"))
             if (GameRules.isSoaked(gameState)) add("Soaked ${GameRules.soakedRemainingMin(gameState)}m")
             if (gameState.bruised) add("Bruised -2lb")
@@ -1551,6 +1589,16 @@ class MainActivity : AppCompatActivity() {
                         mapCanvas = persistentMapView,
                         state = gameState,
                         selectedDest = selectedMapDest,
+                        viewingRegion = viewingMapRegion,
+                        onSelectRegion = { nextRegion ->
+                            sound.playUiSfx(UiSfx.TAB)
+                            viewingMapRegion = nextRegion
+                            val regLocs = LocationId.byRegion(nextRegion)
+                            if (selectedMapDest.region != nextRegion) {
+                                selectedMapDest = regLocs.firstOrNull { it != gameState.location } ?: regLocs.first()
+                            }
+                            renderContentOnly(preserveScroll = true)
+                        },
                         onSelectDestination = { loc ->
                             sound.playUiSfx(UiSfx.SELECT)
                             selectedMapDest = loc
@@ -1660,6 +1708,7 @@ class MainActivity : AppCompatActivity() {
                         },
                         onJumpToLocation = { loc ->
                             sound.playSfx(SfxCue.UI_CONFIRM)
+                            viewingMapRegion = loc.region
                             selectedMapDest = loc
                             currentTab = MainTab.MAP
                             renderScreen(preserveScroll = false)
@@ -1719,6 +1768,7 @@ class MainActivity : AppCompatActivity() {
             currentOverlay is OverlayScreen.None -> null
             currentOverlay is OverlayScreen.AdminBook -> "AdminBook_${(currentOverlay as OverlayScreen.AdminBook).tab}"
             currentOverlay is OverlayScreen.SaveSlots -> "SaveSlots_${(currentOverlay as OverlayScreen.SaveSlots).mode}"
+            currentOverlay is OverlayScreen.Casino -> "Casino_${(currentOverlay as OverlayScreen.Casino).game.id}"
             else -> currentOverlay::class.simpleName
         }
         val reuseScroll = modalKey != null && modalKey == lastRenderedModalKey && activeModalScroll != null && modalBackdrop.childCount > 0
@@ -1748,7 +1798,7 @@ class MainActivity : AppCompatActivity() {
             modalBody = mandatoryView
             dismissible = false
         } else {
-            dismissible = currentOverlay !is OverlayScreen.Minigame
+            dismissible = currentOverlay !is OverlayScreen.Minigame && currentOverlay !is OverlayScreen.Casino
             modalBody = when (val ov = currentOverlay) {
                 OverlayScreen.None -> null
                 is OverlayScreen.SaveSlots -> TitleAndLoadingScreenBuilder.buildSaveSlotsModal(
@@ -1814,6 +1864,7 @@ class MainActivity : AppCompatActivity() {
                     },
                     onJumpToLocation = { loc ->
                         sound.playSfx(SfxCue.UI_CONFIRM)
+                        viewingMapRegion = loc.region
                         selectedMapDest = loc
                         currentOverlay = OverlayScreen.None
                         currentTab = MainTab.MAP
@@ -2035,6 +2086,24 @@ class MainActivity : AppCompatActivity() {
                             sound.playSfx(SfxCue.UI_BACK)
                             currentOverlay = OverlayScreen.None
                             updateModalOnly()
+                        },
+                        onUnlockCoastRegion = {
+                            applyOutcome(GameEngine.adminUnlockCoastRegion(gameState), "admin_unlock_coast")
+                        },
+                        onUnlockCapeBeaconAndFerry = {
+                            applyOutcome(GameEngine.adminUnlockCapeBeaconAndFerry(gameState), "admin_unlock_beacon")
+                        },
+                        onAdjustCivicRank = { delta ->
+                            applyOutcome(GameEngine.adminAdjustCivicRank(gameState, delta), "admin_civic_$delta")
+                        },
+                        onSetTideOverride = { tide ->
+                            applyOutcome(GameEngine.adminSetTideOverride(gameState, tide), "admin_tide_${tide?.id ?: "auto"}")
+                        },
+                        onGrantLuckyTokens = { qty ->
+                            applyOutcome(GameEngine.adminGrantLuckyTokens(gameState, qty), "admin_tokens_$qty")
+                        },
+                        onResetCasinoCap = {
+                            applyOutcome(GameEngine.adminResetCasinoCap(gameState), "admin_reset_casino")
                         }
                     )
                 )
@@ -2054,6 +2123,44 @@ class MainActivity : AppCompatActivity() {
                             openLootIfAvailable = openLoot
                         )
                     }
+                )
+                is OverlayScreen.Casino -> CasinoOverlayBuilder.build(
+                    context = this,
+                    ui = ui,
+                    assets = assetsStore,
+                    initialState = gameState,
+                    game = ov.game,
+                    cb = CasinoOverlayBuilder.Callbacks(
+                        onStartWager = { game, bet ->
+                            val out = GameEngine.startCasinoWager(gameState, game, bet)
+                            if (out.success) {
+                                gameState = out.state
+                                saveRepo.commitState(gameState, "casino_wager_${game.id}_$bet", activeSlotId)
+                                renderTopBar()
+                                gameState
+                            } else {
+                                sound.playSfx(out.sfxCue ?: SfxCue.WARNING)
+                                showToast(out.message, null, isWarning = true)
+                                null
+                            }
+                        },
+                        onSettlePayout = { game, payoutCash, tokensWon, summary ->
+                            val out = GameEngine.settleCasinoPayout(gameState, game, payoutCash, tokensWon, summary)
+                            gameState = out.state
+                            saveRepo.commitState(gameState, "casino_settle_${game.id}", activeSlotId)
+                            out.sfxCue?.let { sound.playSfx(it) }
+                            renderTopBar()
+                            renderBottomNav()
+                            showToast(out.message, null, isWarning = false)
+                            gameState
+                        },
+                        onPlaySfx = { cue -> sound.playSfx(cue) },
+                        onClose = {
+                            sound.playSfx(SfxCue.UI_BACK)
+                            currentOverlay = OverlayScreen.None
+                            renderScreen(preserveScroll = true)
+                        }
+                    )
                 )
             }
         }
@@ -2217,7 +2324,9 @@ class MainActivity : AppCompatActivity() {
                 nextUi.garageCookCraftMode != areaUiState.garageCookCraftMode ||
                 nextUi.marketSubTab != areaUiState.marketSubTab ||
                 nextUi.railSubTab != areaUiState.railSubTab ||
-                nextUi.damSubTab != areaUiState.damSubTab
+                nextUi.damSubTab != areaUiState.damSubTab ||
+                nextUi.wharfSubTab != areaUiState.wharfSubTab ||
+                nextUi.loungeSubTab != areaUiState.loungeSubTab
             areaUiState = nextUi
             sound.playUiSfx(if (isTabSwitch) UiSfx.TAB else UiSfx.SELECT)
             renderContentOnly(preserveScroll = true)
@@ -2324,7 +2433,33 @@ class MainActivity : AppCompatActivity() {
             applyOutcome(GameEngine.completeSupplyOrder(gameState, choice), "supply_order_${choice.name}")
         },
         onReturnHome = { applyOutcome(GameEngine.travelTo(gameState, LocationId.GARAGE), "travel_garage") },
-        onRescue = { applyOutcome(GameEngine.executeRescue(gameState), "rescue") }
+        onRescue = { applyOutcome(GameEngine.executeRescue(gameState), "rescue") },
+        onContributeTrestle = { applyOutcome(GameEngine.contributeSouthRailTrestle(gameState), "contribute_trestle") },
+        onCompleteTrestle = { applyOutcome(GameEngine.completeSouthRailTrestle(gameState), "complete_trestle") },
+        onContributeBeacon = { applyOutcome(GameEngine.contributeCapeBeacon(gameState), "contribute_beacon") },
+        onCompleteBeacon = { applyOutcome(GameEngine.completeCapeBeacon(gameState), "complete_beacon") },
+        onBuildCoastFacility = { fac -> applyOutcome(GameEngine.buildCoastFacility(gameState, fac), "build_coast_${fac.id}") },
+        onSleepWharfOutpost = { applyOutcome(GameEngine.sleepAtWharfOutpost(gameState), "sleep_wharf") },
+        onSendBargeToGarage = { applyOutcome(GameEngine.sendBargeToGarage(gameState), "send_barge") },
+        onCookCoastRecipe = { recipe -> launchOrRunMinigame(MinigameAction.GarageCook(recipe)) },
+        onCraftCoastGear = { recipe -> applyOutcome(GameEngine.craftCoastGear(gameState, recipe), "craft_coast_${recipe.id}") },
+        onBuyWharfItem = { item, qty -> applyOutcome(GameEngine.buyWharfItem(gameState, item, qty), "buy_wharf_${item.id}") },
+        onSellWharfItem = { item, qty -> applyOutcome(GameEngine.sellWharfItem(gameState, item, qty), "sell_wharf_${item.id}") },
+        onHarvestSalt = { applyOutcome(GameEngine.harvestSaltmarshSalt(gameState), "harvest_salt") },
+        onCollectSaltRack = { applyOutcome(GameEngine.collectSaltRack(gameState), "collect_salt_rack") },
+        onSetCrabPot = { applyOutcome(GameEngine.setCrabPot(gameState), "set_crab_pot") },
+        onCheckCrabPot = { applyOutcome(GameEngine.checkCrabPot(gameState), "check_crab_pot") },
+        onDigClams = { launchOrRunMinigame(MinigameAction.CoastalClamDig) },
+        onSalvageWreck = { launchOrRunMinigame(MinigameAction.ShipwreckSalvage) },
+        onFishDeepSea = { launchOrRunMinigame(MinigameAction.DeepSeaFishing(GameRules.rollDeepSeaSpecies(gameState))) },
+        onCompleteCivicContract = { applyOutcome(GameEngine.completeCivicContract(gameState), "civic_contract") },
+        onRedeemLuckyToken = { prize, cost -> applyOutcome(GameEngine.redeemLuckyTokenPrize(gameState, prize, cost), "redeem_token_${prize.id}") },
+        onOpenCasinoGame = { game ->
+            sound.playSfx(SfxCue.UI_CONFIRM)
+            currentOverlay = OverlayScreen.Casino(game)
+            updateModalOnly()
+        },
+        onReturnWharf = { applyOutcome(GameEngine.travelTo(gameState, LocationId.TIDEWATER_WHARF), "travel_wharf") }
     )
 
     // Package-internal test inspection helpers (never surfaced in UI)
@@ -2341,6 +2476,7 @@ class MainActivity : AppCompatActivity() {
         loadingToken++
         appMode = AppMode.PLAYING
         gameState = state
+        viewingMapRegion = state.location.region
         renderScreen(preserveScroll = false)
     }
 }

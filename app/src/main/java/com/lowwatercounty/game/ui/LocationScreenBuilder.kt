@@ -11,6 +11,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.lowwatercounty.game.media.PixelAssetStore
+import com.lowwatercounty.game.sim.CasinoGameId
 import com.lowwatercounty.game.sim.CookRecipeId
 import com.lowwatercounty.game.sim.CraftToolRecipe
 import com.lowwatercounty.game.sim.DialogueNodeData
@@ -24,9 +25,11 @@ import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.NpcId
 import com.lowwatercounty.game.sim.NpcQuestIndicator
+import com.lowwatercounty.game.sim.RegionId
 import com.lowwatercounty.game.sim.SkillId
 import com.lowwatercounty.game.sim.SmeltRecipeId
 import com.lowwatercounty.game.sim.SupplyRewardChoice
+import com.lowwatercounty.game.sim.TideState
 import com.lowwatercounty.game.sim.WorkbenchGearRecipe
 
 object LocationScreenBuilder {
@@ -42,7 +45,12 @@ object LocationScreenBuilder {
         val marketSubTab: Int = 0, // 0 = Buy & Aid, 1 = Sell, 2 = Jobs & Bridge
         val selectedSellItem: ItemId? = null,
         val railSubTab: Int = 0, // 0 = Search, 1 = Fish
-        val damSubTab: Int = 0 // 0 = Salvage & Fish, 1 = Hydro Power
+        val damSubTab: Int = 0, // 0 = Salvage & Fish, 1 = Hydro Power
+        val wharfSubTab: Int = 0, // 0 = Outpost, 1 = Market, 2 = Smoke/Dock
+        val wharfSelectedSellItem: ItemId? = null,
+        val loungeSubTab: Int = 0, // 0 = Tables (5), 1 = Bar & Prizes
+        val selectedCoastCook: CookRecipeId = CookRecipeId.SALTED_SALMON,
+        val selectedCoastGear: WorkbenchGearRecipe = WorkbenchGearRecipe.CRAB_POT
     )
 
     data class Callbacks(
@@ -102,7 +110,29 @@ object LocationScreenBuilder {
         val onCompleteFootbridge: () -> Unit,
         val onCompleteSupplyOrder: (SupplyRewardChoice) -> Unit,
         val onReturnHome: () -> Unit,
-        val onRescue: () -> Unit
+        val onRescue: () -> Unit,
+        val onContributeTrestle: () -> Unit = {},
+        val onCompleteTrestle: () -> Unit = {},
+        val onContributeBeacon: () -> Unit = {},
+        val onCompleteBeacon: () -> Unit = {},
+        val onBuildCoastFacility: (FacilityId) -> Unit = {},
+        val onSleepWharfOutpost: () -> Unit = {},
+        val onSendBargeToGarage: () -> Unit = {},
+        val onCookCoastRecipe: (CookRecipeId) -> Unit = {},
+        val onCraftCoastGear: (WorkbenchGearRecipe) -> Unit = {},
+        val onBuyWharfItem: (ItemId, Int) -> Unit = { _, _ -> },
+        val onSellWharfItem: (ItemId, Int) -> Unit = { _, _ -> },
+        val onHarvestSalt: () -> Unit = {},
+        val onCollectSaltRack: () -> Unit = {},
+        val onSetCrabPot: () -> Unit = {},
+        val onCheckCrabPot: () -> Unit = {},
+        val onDigClams: () -> Unit = {},
+        val onSalvageWreck: () -> Unit = {},
+        val onFishDeepSea: () -> Unit = {},
+        val onCompleteCivicContract: () -> Unit = {},
+        val onRedeemLuckyToken: (ItemId, Int) -> Unit = { _, _ -> },
+        val onOpenCasinoGame: (CasinoGameId) -> Unit = {},
+        val onReturnWharf: () -> Unit = {}
     )
 
     /**
@@ -217,16 +247,23 @@ object LocationScreenBuilder {
             chipScroll.addView(chipStrip)
             row.addView(chipScroll)
 
-            // Pinned right quick button: Radio at Garage, Go Home elsewhere
+            // Pinned right quick button: Radio at Garage, Wharf Outpost on Coast (except Wharf), Home elsewhere
             if (state.location == LocationId.GARAGE) {
                 val radioNeeds = "tutorial.radio_heard" !in state.flags || GameRules.allActiveEvents(state).isNotEmpty()
                 row.addView(buildQuickActionBtn(context, ui, "runtime/ui/ic_radio_24.png", "Radio", highlight = radioNeeds, enabled = true) {
                     cb.onListenRadio()
                 })
+            } else if (state.location.region == RegionId.COAST && state.location != LocationId.TIDEWATER_WHARF) {
+                val wharfPlan = GameRules.walkPlan(state, LocationId.TIDEWATER_WHARF)
+                val canWharf = !wharfPlan.unreachable && state.stamina >= wharfPlan.totalStamina && state.health > 0
+                row.addView(buildQuickActionBtn(context, ui, "runtime/ui/ic_anchor_24.png", "${L10n.t("Wharf", "Dermaga")} ${wharfPlan.totalMinutes}m", highlight = false, enabled = canWharf) {
+                    cb.onReturnWharf()
+                })
             } else {
                 val homePlan = GameRules.walkPlan(state, LocationId.GARAGE)
-                val canHome = state.stamina >= homePlan.totalStamina && state.health > 0
-                row.addView(buildQuickActionBtn(context, ui, "runtime/ui/ic_base_24.png", "${L10n.t("Home", "Pulang")} ${homePlan.totalMinutes}m", highlight = false, enabled = canHome) {
+                val canHome = !homePlan.unreachable && state.stamina >= homePlan.totalStamina && state.health > 0
+                val label = if (homePlan.unreachable) L10n.t("Home 🔒", "Pulang 🔒") else "${L10n.t("Home", "Pulang")} ${homePlan.totalMinutes}m"
+                row.addView(buildQuickActionBtn(context, ui, "runtime/ui/ic_base_24.png", label, highlight = false, enabled = canHome) {
                     cb.onReturnHome()
                 })
             }
@@ -304,7 +341,7 @@ object LocationScreenBuilder {
             })
         }
 
-        // 3. Location-specific fixed-frame Action Dock
+        // 3. Location-specific fixed-frame Action Dock (all 12 locations)
         when (state.location) {
             LocationId.GARAGE -> buildGarageDock(context, ui, state, areaUi, cb, root)
             LocationId.MARKET -> buildMarketDock(context, ui, state, areaUi, cb, root)
@@ -312,6 +349,12 @@ object LocationScreenBuilder {
             LocationId.RAIL_YARD -> buildRailYardDock(ui, state, areaUi, cb, root)
             LocationId.WOODS -> buildWoodsDock(ui, state, cb, root)
             LocationId.DAM -> buildDamDock(ui, state, areaUi, cb, root)
+            LocationId.TOWN_HALL -> buildTownHallDock(context, ui, state, cb, root)
+            LocationId.HARBOR_LOUNGE -> buildHarborLoungeDock(context, ui, state, areaUi, cb, root)
+            LocationId.TIDEWATER_WHARF -> buildTidewaterWharfDock(context, ui, state, areaUi, cb, root)
+            LocationId.SALTMARSH_FLATS -> buildSaltmarshDock(context, ui, state, cb, root)
+            LocationId.BARNACLE_COVE -> buildBarnacleCoveDock(ui, state, cb, root)
+            LocationId.CAPE_BEACON -> buildCapeBeaconDock(ui, state, cb, root)
         }
 
         return root
@@ -704,9 +747,9 @@ object LocationScreenBuilder {
         cb: Callbacks,
         container: LinearLayout
     ) {
-        val selected = areaUi.selectedCookRecipe
-        val recipes = CookRecipeId.entries
-        // Static 4×3 Recipe Grid (all 12 food, fish, meat, berry drinks & gauze visible with zero horizontal slide!)
+        val recipes = CookRecipeId.entries.filter { !it.isCoastal }
+        val selected = areaUi.selectedCookRecipe.takeIf { !it.isCoastal } ?: CookRecipeId.CAMP_STEW
+        // Static 4×3 Recipe Grid (all 12 Valley food, fish, meat, berry drinks & gauze visible with zero horizontal slide!)
         var idx = 0
         while (idx < recipes.size) {
             val row = LinearLayout(context).apply {
@@ -1025,9 +1068,9 @@ object LocationScreenBuilder {
             val item: ItemId get() = bp?.tool ?: wb!!.outputItem
         }
         val entries = CraftToolRecipe.entries.map { CraftEntry(bp = it) } +
-            WorkbenchGearRecipe.entries.map { CraftEntry(wb = it) }
+            WorkbenchGearRecipe.entries.filter { !it.isCoastal }.map { CraftEntry(wb = it) }
 
-        val selWb = areaUi.selectedCraftWorkbench
+        val selWb = areaUi.selectedCraftWorkbench?.takeIf { !it.isCoastal }
         val selBp = areaUi.selectedCraftRecipe
 
         var idx = 0
@@ -1400,6 +1443,19 @@ object LocationScreenBuilder {
             "+${tool.healthRestore} HP · +${tool.staminaRestore}⚡ · Cures all",
             "+${tool.healthRestore} HP · +${tool.staminaRestore}⚡ · Sembuh total"
         )
+        ItemId.CRAB_POT -> L10n.t("Passive Saltmarsh crab trap", "Bubu kepiting pasif Rawa Garam")
+        ItemId.CLAM_RAKE -> L10n.t("+1 Clams & Pearl luck (Hand)", "+1 Kerang & hoki Mutiara (Tangan)")
+        ItemId.SALVAGE_WRENCH -> L10n.t("-2⚡ & +Brass at Wreck (Hand)", "-2⚡ & +Kuningan di Kapal (Tangan)")
+        ItemId.STORM_PARKA -> L10n.t("Rainproof & -50% hazard dmg (Body)", "Kebal hujan & -50% luka bahaya (Badan)")
+        ItemId.SEAFARER_PACK -> L10n.t(
+            "${tool.backpackBaseSlots} slots · ${GameClock.formatWeightHalfLb(tool.backpackBaseWeightHalfLb)} lb (Pack)",
+            "${tool.backpackBaseSlots} kotak · ${GameClock.formatWeightHalfLb(tool.backpackBaseWeightHalfLb)} lb (Ransel)"
+        )
+        ItemId.MOTOR_SKIFF -> L10n.t(
+            "-35% coast travel · +20 lb & +6 slots (Ride)",
+            "-35% jalan pesisir · +20 lb & +6 kotak (Angkut)"
+        )
+        ItemId.BRASS_COMPASS -> L10n.t("Tide forecast + rare coast luck", "Ramalan pasang + hoki pesisir")
         else -> ""
     }
 
@@ -1704,6 +1760,50 @@ object LocationScreenBuilder {
                 if (insight >= 3 && state.bestSpotRevealedDay != state.day) {
                     addView(ui.secondaryButton(L10n.t("Insight 3: Reveal Best Crate (Free)", "Insight 3: Cek Peti Terbaik (Gratis)"), compact = true) { cb.onInsightBestSpot() })
                 }
+
+                // South Rail Trestle Gateway -> Tidewater Coast
+                if (GameRules.isTrestleOpen(state)) {
+                    addView(ui.spacer(5))
+                    addView(ui.subCard(ui.deepSlot, ui.recovery, paddingH = 8, paddingV = 6, bottomMarginDp = 0).apply {
+                        addView(
+                            ui.iconTextRow(
+                                "runtime/map/pin_portal_24.png",
+                                L10n.t("South Rail Trestle Open → Tidewater Coast ✓", "Jembatan Rel Selatan Terbuka → Pesisir Tidewater ✓"),
+                                ui.recovery,
+                                bold = true,
+                                iconSizeDp = 18,
+                                textSizeSp = 12.5f
+                            )
+                        )
+                    })
+                } else if (GameRules.isTrestleUnlocked(state)) {
+                    addView(ui.spacer(5))
+                    val ready = GameRules.isTrestleReadyToComplete(state)
+                    addView(ui.subCard(ui.deepSlot, if (ready) ui.amber else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 0).apply {
+                        addView(
+                            ui.iconTextRow(
+                                "runtime/map/pin_portal_24.png",
+                                L10n.t("South Rail Trestle → Tidewater Coast", "Jembatan Rel Selatan → Pesisir Tidewater"),
+                                ui.amber,
+                                bold = true,
+                                iconSizeDp = 18,
+                                textSizeSp = 13f
+                            )
+                        )
+                        addView(
+                            ui.smallText(
+                                "${L10n.itemShortTag(ItemId.LUMBER)} ${state.trestleLumber}/10 · ${L10n.itemShortTag(ItemId.IRON_BAR)} ${state.trestleIronBar}/6 · ${L10n.itemShortTag(ItemId.SCRAP)} ${state.trestleScrap}/6 · $${state.trestleCash}/$60",
+                                ui.paper,
+                                bold = true
+                            )
+                        )
+                        if (ready) {
+                            addView(ui.primaryButton(L10n.t("Complete Trestle — Open Coast · 90m", "Selesaikan Jembatan — Buka Pesisir · 90m"), compact = true) { cb.onCompleteTrestle() })
+                        } else {
+                            addView(ui.primaryButton(L10n.t("Contribute Materials & Cash", "Setor Bahan & Uang"), compact = true) { cb.onContributeTrestle() })
+                        }
+                    })
+                }
             })
         } else {
             buildFishingPanel(ui, state, cb, root)
@@ -1954,6 +2054,914 @@ object LocationScreenBuilder {
                 )
             }
         })
+    }
+
+    // ==================== 7. TIDEWATER TOWN HALL ====================
+    private fun buildTownHallDock(
+        context: Context,
+        ui: UiKit,
+        state: GameState,
+        cb: Callbacks,
+        root: LinearLayout
+    ) {
+        val hasCharter = GameRules.hasHarborCharter(state)
+        val nextXp = GameRules.nextCivicRankXp(state.civicRank)
+        val prevXp = GameRules.CIVIC_RANK_THRESHOLDS.getOrElse((state.civicRank - 1).coerceIn(0, GameRules.CIVIC_RANK_THRESHOLDS.lastIndex)) { 0 }
+        val rankRatio = if (nextXp == null) 1f else ((state.civicXp - prevXp).toFloat() / (nextXp - prevXp).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+
+        // 1. Civic Rank Progress + Harbor Charter Status
+        root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+            val headRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = ui.dp(4) }
+                addView(ui.pixelIcon("runtime/ui/ic_town_hall_24.png", 20).apply {
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(6)
+                })
+                addView(TextView(context).apply {
+                    text = L10n.t("Civic Rank Lv.${state.civicRank}/5", "Peringkat Sipil Lv.${state.civicRank}/5")
+                    setTextColor(ui.amber)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    ui.applyFont(this, bold = true)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = ui.dp(4)
+                    }
+                })
+                addView(
+                    ui.pillBadge(
+                        if (hasCharter) L10n.t("Charter ✓", "Piagam ✓") else L10n.t("Charter Lv.2", "Piagam Lv.2"),
+                        ui.deepSlot,
+                        if (hasCharter) ui.recovery else ui.amber,
+                        if (hasCharter) ui.recovery else ui.borderDim
+                    )
+                )
+            }
+            addView(headRow)
+            addView(ui.progressBar(rankRatio, if (nextXp == null) ui.recovery else ui.amber, heightDp = 7))
+            addView(ui.spacer(3))
+            val xpLine = if (nextXp == null) {
+                L10n.t("MAX Civic Rank (${state.civicXp} XP) · Free Barge & +10% contracts!", "Peringkat Sipil MAKS (${state.civicXp} XP) · Tongkang Gratis & +10% kontrak!")
+            } else {
+                val perk = when (state.civicRank + 1) {
+                    2 -> L10n.t("Lv.2: Harbor Charter, High-Roller tables & $4 Barge", "Lv.2: Piagam, Taruhan Besar & Tongkang $4")
+                    3 -> L10n.t("Lv.3: Harbor Ferry & Seafarer Pack", "Lv.3: Feri Pelabuhan & Ransel Pelaut")
+                    4 -> L10n.t("Lv.4: Motor Skiff (-35% coast travel)", "Lv.4: Perahu Motor (-35% waktu pesisir)")
+                    else -> L10n.t("Lv.5: Free Barge Courier & +10% contracts", "Lv.5: Tongkang Gratis & kontrak +10%")
+                }
+                "${state.civicXp}/$nextXp XP · $perk"
+            }
+            addView(ui.smallText(xpLine, ui.recovery))
+        })
+
+        // 2. Daily Cross-Region Civic Contract + Civic Board Facility
+        val contract = GameRules.civicContractForDay(state.worldSeed, state.day)
+        val pay = GameRules.effectiveCivicContractCash(state, contract)
+        val doneToday = state.civicContractDoneDay == state.day
+        val have = state.pack[contract.item] ?: 0
+        val contractTitle = if (L10n.isId()) contract.titleId else contract.titleEn
+
+        root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+            addView(ui.subCard(ui.deepSlot, if (!doneToday && have >= contract.qty) ui.recovery else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 5).apply {
+                addView(ui.iconTextRow(contract.item.iconAsset, "${L10n.t("Civic Contract", "Kontrak Sipil")}: $contractTitle", ui.amber, bold = true))
+                addView(ui.smallText("${L10n.t("Reward", "Hadiah")}: +$$pay · +${contract.civicXpReward} Civic XP", ui.recovery, bold = true))
+                if (doneToday) {
+                    addView(ui.smallText(L10n.t("Completed today! Next contract tomorrow.", "Selesai hari ini! Kontrak baru besok."), ui.recovery))
+                } else {
+                    addView(
+                        ui.primaryButton(
+                            L10n.t("Deliver ${contract.qty}× ${L10n.itemShortTag(contract.item)} ($have/${contract.qty}) → +$$pay", "Serahkan ${contract.qty}× ${L10n.itemShortTag(contract.item)} ($have/${contract.qty}) → +$$pay"),
+                            enabled = have >= contract.qty,
+                            compact = true
+                        ) { cb.onCompleteCivicContract() }
+                    )
+                }
+            })
+
+            // Build Civic Project Board
+            if (FacilityId.CIVIC_BOARD !in state.facilities) {
+                addView(buildCoastFacilityCard(context, ui, state, FacilityId.CIVIC_BOARD, cb, bottomMarginDp = 5))
+            } else {
+                addView(ui.iconTextRow("runtime/ui/ic_check_24.png", L10n.t("Civic Project Board built ✓", "Papan Proyek Sipil aktif ✓"), ui.recovery, bold = true, iconSizeDp = 16, textSizeSp = 12f))
+            }
+
+            // Tide Schedule Card
+            val tide = GameRules.currentTide(state)
+            addView(ui.subCard(ui.deepSlot, ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 0).apply {
+                addView(ui.iconTextRow(tide.iconAsset, "${L10n.tideName(tide)} · ${L10n.t("Harbor Tide Table", "Jadwal Pasang Surut")}", ui.amber, bold = true, iconSizeDp = 18, textSizeSp = 12.5f))
+                addView(ui.smallText(GameRules.tideScheduleSummary(state), ui.paper))
+            })
+        })
+    }
+
+    // ==================== 8. DRIFTWOOD LOUNGE (MINI-CASINO & BAR) ====================
+    private fun buildHarborLoungeDock(
+        context: Context,
+        ui: UiKit,
+        state: GameState,
+        areaUi: AreaUiState,
+        cb: Callbacks,
+        root: LinearLayout
+    ) {
+        val rem = GameRules.casinoRoundsRemaining(state)
+        val limit = GameRules.casinoDailyLimit(state)
+        val tokens = GameRules.totalOwnedStock(state, ItemId.LUCKY_TOKEN)
+        val spirits = GameRules.goodSpiritsRemainingMin(state)
+        val charter = GameRules.hasHarborCharter(state)
+        val pokerNight = GameRules.isPokerNightActive(state)
+
+        root.addView(
+            ui.segmentedTabs(
+                labels = listOf(
+                    L10n.t("Tables (5)", "Meja (5)"),
+                    L10n.t("Bar & Prizes", "Bar & Hadiah") + if (tokens > 0) " ($tokens)" else ""
+                ),
+                selectedIndex = areaUi.loungeSubTab.coerceIn(0, 1)
+            ) { idx -> cb.onUpdateAreaUi(areaUi.copy(loungeSubTab = idx)) }
+        )
+
+        if (areaUi.loungeSubTab == 0) {
+            root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                // Status Banner
+                addView(ui.subCard(ui.deepSlot, if (pokerNight) ui.amber else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 5).apply {
+                    val pokerTag = if (pokerNight) L10n.t(" · ★ Poker Night!", " · ★ Malam Poker!") else ""
+                    addView(
+                        ui.iconTextRow(
+                            "runtime/ui/ic_chip_24.png",
+                            "${L10n.t("Rounds", "Ronde")} $rem/$limit · ${L10n.t("Tokens", "Koin")} $tokens$pokerTag",
+                            ui.amber,
+                            bold = true,
+                            iconSizeDp = 18,
+                            textSizeSp = 12.5f
+                        )
+                    )
+                    val spiritStr = if (spirits > 0) {
+                        L10n.t("Good Spirits ${spirits}m (-1⚡, +10% XP)", "Semangat ${spirits}m (-1⚡, +10% XP)")
+                    } else {
+                        L10n.t("Play 1 round for Good Spirits (3h)", "Main 1 ronde utk buff Semangat (3j)")
+                    }
+                    val stakesStr = if (charter) L10n.t("High-Roller $5–$100", "Taruhan $5–$100") else L10n.t("Stakes $5–$25", "Taruhan $5–$25")
+                    addView(ui.smallText("$spiritStr · $stakesStr", if (spirits > 0) ui.recovery else ui.paper))
+                })
+
+                fun gameTile(game: CasinoGameId, subEn: String, subId: String): View =
+                    ui.actionTile(
+                        iconAsset = game.iconAsset,
+                        title = L10n.t(game.titleEn, game.titleId),
+                        subtitle = L10n.t(subEn, subId),
+                        highlight = rem > 0,
+                        enabled = true
+                    ) { cb.onOpenCasinoGame(game) }.apply {
+                        contentDescription = "Open Casino ${game.id}"
+                    }
+
+                addView(
+                    ui.twoColumnRow(
+                        gameTile(CasinoGameId.BLACKJACK, "21 · 3:2 Natural", "21 · Bayar 3:2"),
+                        gameTile(CasinoGameId.MINI_POKER, "5-Card · Up to 20×", "5 Kartu · Hingga 20×"),
+                        bottomMarginDp = 5
+                    )
+                )
+                addView(
+                    ui.twoColumnRow(
+                        gameTile(CasinoGameId.ROULETTE, "24-Pocket · 12× 0/00", "24 Lubang · 12× 0/00"),
+                        gameTile(CasinoGameId.HARBOR_DICE, "2d6 · 5× Lucky 7", "2 Dadu · 5× Angka 7"),
+                        bottomMarginDp = 5
+                    )
+                )
+                addView(
+                    ui.twoColumnRow(
+                        gameTile(CasinoGameId.LUCKY_REELS, "3-Reel · 25× Jackpot", "3 Gulungan · 25× Jackpot"),
+                        null,
+                        bottomMarginDp = 0
+                    )
+                )
+            })
+        } else {
+            root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                // Lounge Bar Drinks
+                addView(ui.sectionHeader(L10n.t("Lounge Bar", "Bar Driftwood")))
+                val coffeePrice = ItemId.HARBOR_COFFEE.buyPrice ?: 11
+                val alePrice = ItemId.SPICED_GINGER_ALE.buyPrice ?: 16
+                val coffeeOk = state.cash >= coffeePrice && GameRules.canFitInPack(state, ItemId.HARBOR_COFFEE, 1)
+                val aleOk = state.cash >= alePrice && GameRules.canFitInPack(state, ItemId.SPICED_GINGER_ALE, 1)
+                addView(
+                    ui.twoColumnRow(
+                        ui.actionTile(
+                            iconAsset = ItemId.HARBOR_COFFEE.iconAsset,
+                            title = "${L10n.itemShortTag(ItemId.HARBOR_COFFEE)} ($$coffeePrice)",
+                            subtitle = "+55% ${L10n.t("Water", "Air")} · +24⚡",
+                            highlight = coffeeOk,
+                            enabled = coffeeOk
+                        ) { cb.onBuyWharfItem(ItemId.HARBOR_COFFEE, 1) },
+                        ui.actionTile(
+                            iconAsset = ItemId.SPICED_GINGER_ALE.iconAsset,
+                            title = "${L10n.itemShortTag(ItemId.SPICED_GINGER_ALE)} ($$alePrice)",
+                            subtitle = L10n.t("+60% Water · Good Spirits", "+60% Air · Semangat 3j"),
+                            highlight = aleOk,
+                            enabled = aleOk
+                        ) { cb.onBuyWharfItem(ItemId.SPICED_GINGER_ALE, 1) },
+                        bottomMarginDp = 6
+                    )
+                )
+
+                // Lucky Token Prize Counter
+                addView(ui.sectionHeader("${L10n.t("Lucky Token Prize Counter", "Tukar Koin Keberuntungan")} ($tokens ${L10n.t("owned", "dimiliki")})"))
+                data class PrizeEntry(val item: ItemId, val cost: Int, val noteEn: String, val noteId: String)
+                val prizes = buildList {
+                    add(PrizeEntry(ItemId.BRASS_COMPASS, 8, "Tide forecast + rare coast luck", "Ramalan pasang + hoki pesisir"))
+                    if (!charter) {
+                        add(PrizeEntry(ItemId.HARBOR_CHARTER, 12, "High-Roller $50/$100 & $4 Barge", "Taruhan $50/$100 & Tongkang $4"))
+                    }
+                    add(PrizeEntry(ItemId.SEA_PEARL, 4, "Rare coastal treasure ($34+)", "Harta langka pesisir ($34+)"))
+                    add(PrizeEntry(ItemId.FIRST_AID_KIT, 2, "+75 HP · +10⚡ · Cures all", "+75 HP · +10⚡ · Sembuh total"))
+                    add(PrizeEntry(ItemId.SPICED_GINGER_ALE, 1, "+60% Water · Good Spirits 3h", "+60% Air · Semangat 3j"))
+                }
+                for ((idx, prize) in prizes.withIndex()) {
+                    val canRedeem = tokens >= prize.cost
+                    addView(ui.subCard(ui.deepSlot, if (canRedeem) ui.amber else ui.borderDim, paddingH = 8, paddingV = 5, bottomMarginDp = if (idx < prizes.lastIndex) 4 else 0).apply {
+                        val row = LinearLayout(context).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT
+                            )
+                            addView(ui.pixelIcon(prize.item.iconAsset, 24).apply {
+                                (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(7)
+                            })
+                            addView(LinearLayout(context).apply {
+                                orientation = LinearLayout.VERTICAL
+                                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                    marginEnd = ui.dp(6)
+                                }
+                                addView(TextView(context).apply {
+                                    text = L10n.itemName(prize.item)
+                                    setTextColor(ui.paper)
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                                    ui.applyFont(this, bold = true)
+                                    maxLines = 1
+                                    ellipsize = TextUtils.TruncateAt.END
+                                })
+                                addView(TextView(context).apply {
+                                    text = ui.withStaminaIcons(L10n.t(prize.noteEn, prize.noteId), iconSizeDp = 10)
+                                    setTextColor(ui.recovery)
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                                    maxLines = 1
+                                    ellipsize = TextUtils.TruncateAt.END
+                                })
+                            })
+                            addView(TextView(context).apply {
+                                text = "${prize.cost} Tkn"
+                                gravity = Gravity.CENTER
+                                setTextColor(if (canRedeem) ui.riverInk else ui.disabledText)
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                                ui.applyFont(this, bold = true)
+                                background = ui.pixelButtonDrawable(isPrimary = canRedeem, enabled = canRedeem)
+                                minHeight = ui.dp(36)
+                                setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
+                                isClickable = canRedeem
+                                isFocusable = canRedeem
+                                isEnabled = canRedeem
+                                if (canRedeem) {
+                                    setOnClickListener {
+                                        ui.haptic(it)
+                                        cb.onRedeemLuckyToken(prize.item, prize.cost)
+                                    }
+                                }
+                            })
+                        }
+                        addView(row)
+                    })
+                }
+            })
+        }
+    }
+
+    // ==================== 9. TIDEWATER WHARF (OUTPOST, MARKET, SMOKE/DOCK) ====================
+    private fun buildTidewaterWharfDock(
+        context: Context,
+        ui: UiKit,
+        state: GameState,
+        areaUi: AreaUiState,
+        cb: Callbacks,
+        root: LinearLayout
+    ) {
+        root.addView(
+            ui.segmentedTabs(
+                labels = listOf(
+                    L10n.t("Outpost", "Pos"),
+                    L10n.t("Market", "Pasar"),
+                    L10n.t("Smoke/Dock", "Asap/Dok")
+                ),
+                selectedIndex = areaUi.wharfSubTab.coerceIn(0, 2)
+            ) { idx -> cb.onUpdateAreaUi(areaUi.copy(wharfSubTab = idx)) }
+        )
+
+        when (areaUi.wharfSubTab.coerceIn(0, 2)) {
+            0 -> {
+                root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                    val fee = GameRules.bargeCourierFee(state)
+                    val packLootUnits = state.pack.entries.filter { !it.key.isEquipTool }.sumOf { it.value }
+                    val canBarge = packLootUnits > 0 && state.cash >= fee
+
+                    val sleepTile = ui.actionTile(
+                        iconAsset = "runtime/ui/ic_sleep_24.png",
+                        title = L10n.t("Cabin Sleep · 7 AM", "Tidur Pos · 07:00"),
+                        subtitle = L10n.t("Full⚡ · +20HP · Rest×2", "Penuh⚡ · +20HP · Rest×2"),
+                        highlight = state.stamina <= 14 || state.health <= 60,
+                        onClick = cb.onSleepWharfOutpost
+                    )
+                    val feeStr = if (fee == 0) L10n.t("Free", "Gratis") else "$$fee"
+                    val bargeTile = ui.actionTile(
+                        iconAsset = "runtime/ui/ic_stash_24.png",
+                        title = L10n.t("Barge ($packLootUnits) · $feeStr", "Tongkang ($packLootUnits) · $feeStr"),
+                        subtitle = L10n.t("Ship Pack → Garage", "Kirim Tas → Garasi"),
+                        highlight = canBarge,
+                        enabled = canBarge,
+                        onClick = cb.onSendBargeToGarage
+                    )
+                    addView(ui.twoColumnRow(sleepTile, bargeTile, bottomMarginDp = 5))
+
+                    addView(buildDeepSeaFishTile(ui, state, cb, isCapePrime = false, highTideBonusNote = !GameRules.isLowTide(state)))
+                    addView(ui.spacer(6))
+
+                    addView(ui.sectionHeader(L10n.t("Wharf Outpost Builds", "Fasilitas Dermaga")))
+                    val wharfFacs = listOf(FacilityId.HARBOR_SMOKEHOUSE, FacilityId.SKIFF_REPAIR_DOCK, FacilityId.HARBOR_FERRY)
+                    for ((idx, fac) in wharfFacs.withIndex()) {
+                        val isDone = fac in state.facilities || (fac == FacilityId.HARBOR_FERRY && GameRules.isHarborFerryOpen(state))
+                        val margin = if (idx < wharfFacs.lastIndex) 5 else 0
+                        if (isDone) {
+                            addView(ui.subCard(ui.deepSlot, ui.recovery, paddingH = 8, paddingV = 5, bottomMarginDp = margin).apply {
+                                addView(ui.iconTextRow("runtime/ui/ic_check_24.png", "${L10n.facilityName(fac)} ✓", ui.recovery, bold = true, iconSizeDp = 16, textSizeSp = 12.5f))
+                            })
+                        } else {
+                            addView(buildCoastFacilityCard(context, ui, state, fac, cb, bottomMarginDp = margin))
+                        }
+                    }
+                })
+            }
+
+            1 -> {
+                root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                    addView(ui.sectionHeader(L10n.t("Buy Wharf Supplies", "Beli Stok Dermaga")))
+                    val buyTiles = listOf(ItemId.SEA_SALT, ItemId.TAR_PITCH, ItemId.SAILCLOTH).map { item ->
+                        val p = item.buyPrice ?: 0
+                        val ok = state.cash >= p && GameRules.canFitInPack(state, item, 1)
+                        ui.compactGridTile(item.iconAsset, L10n.itemShortTag(item), "$$p", enabled = ok) {
+                            cb.onBuyWharfItem(item, 1)
+                        }
+                    }
+                    addView(ui.threeColumnRow(buyTiles, bottomMarginDp = 6))
+
+                    addView(ui.sectionHeader(L10n.t("Sell from Pack", "Jual dari Tas")))
+                    val fairOn = GameRules.isHarborFairActive(state)
+                    val beaconOn = GameRules.isCapeBeaconLit(state)
+                    val bonusBanner = when {
+                        fairOn && beaconOn -> L10n.t("★ Harbor Fair (+20%) + Cape Beacon (+15%) active on seafood!", "★ Pasar Pelabuhan (+20%) + Mercusuar (+15%) aktif utk hasil laut!")
+                        fairOn -> L10n.t("★ Harbor Fair active: +20% bonus on all seafood!", "★ Pasar Pelabuhan aktif: bonus +20% semua hasil laut!")
+                        beaconOn -> L10n.t("★ Cape Beacon Lit: +15% bonus on all seafood!", "★ Mercusuar Menyala: bonus +15% semua hasil laut!")
+                        else -> L10n.t("Light Cape Beacon (+15%) or visit during Harbor Fair (+20%) for seafood bonus!", "Nyalakan Mercusuar (+15%) atau Pasar Pelabuhan (+20%) utk bonus hasil laut!")
+                    }
+                    addView(ui.smallText(bonusBanner, if (fairOn || beaconOn) ui.amber else ui.recovery, bold = fairOn || beaconOn))
+
+                    val sellables = ItemId.entries.filter {
+                        it.sellPrice != null && (state.pack[it] ?: 0) > 0 && !GameRules.isUnlearnedBlueprint(state, it)
+                    }
+                    if (sellables.isEmpty()) {
+                        addView(ui.bodyText(L10n.t("Carry seafood, pearls, salt, kelp, or salvage in your Pack to sell at Tidewater Wharf.", "Bawa hasil laut, mutiara, garam, atau salvage di Tas untuk dijual di Dermaga."), ui.paper, sizeSp = 12.5f))
+                    } else {
+                        val selectedSell = areaUi.wharfSelectedSellItem?.takeIf { it in sellables } ?: sellables.first()
+                        var i = 0
+                        while (i < sellables.size) {
+                            val chunk = sellables.subList(i, minOf(i + 3, sellables.size))
+                            val tiles = chunk.map { item ->
+                                val qty = state.pack[item] ?: 0
+                                val p1 = GameRules.effectiveWharfSellTotal(state, item, 1)
+                                val isSel = item == selectedSell
+                                ui.compactGridTile(item.iconAsset, "${L10n.itemShortTag(item)} ×$qty", "$$p1/ea", highlight = isSel) {
+                                    cb.onUpdateAreaUi(areaUi.copy(wharfSelectedSellItem = item))
+                                }
+                            }
+                            addView(ui.threeColumnRow(tiles, bottomMarginDp = 4))
+                            i += 3
+                        }
+
+                        val selQty = state.pack[selectedSell] ?: 0
+                        val sell1Total = GameRules.effectiveWharfSellTotal(state, selectedSell, 1)
+                        val sellAllTotal = GameRules.effectiveWharfSellTotal(state, selectedSell, selQty)
+                        if (selQty > 0 && sell1Total > 0) {
+                            addView(ui.subCard(ui.deepSlot, ui.amber, paddingH = 8, paddingV = 6, bottomMarginDp = 0).apply {
+                                addView(ui.iconTextRow(selectedSell.iconAsset, "${L10n.itemName(selectedSell)} (×$selQty · $$sell1Total/ea)", ui.amber, bold = true, iconSizeDp = 20, textSizeSp = 13f))
+                                val sellOneBtn = ui.primaryButton(L10n.t("Sell 1 (+$$sell1Total)", "Jual 1 (+$$sell1Total)"), compact = true) {
+                                    cb.onSellWharfItem(selectedSell, 1)
+                                }
+                                if (selQty > 1) {
+                                    val sellAllBtn = ui.secondaryButton(L10n.t("Sell All ×$selQty (+$$sellAllTotal)", "Jual Semua ×$selQty (+$$sellAllTotal)"), compact = true) {
+                                        cb.onSellWharfItem(selectedSell, selQty)
+                                    }
+                                    addView(ui.twoColumnRow(sellOneBtn, sellAllBtn, bottomMarginDp = 0))
+                                } else {
+                                    addView(sellOneBtn)
+                                }
+                            })
+                        }
+                    }
+                })
+            }
+
+            else -> {
+                // Tab 2: Harbor Smokehouse (5 coastal cook recipes) + Skiff Repair Dock (6 coastal gear recipes)
+                val hasSmoke = FacilityId.HARBOR_SMOKEHOUSE in state.facilities
+                val hasDock = FacilityId.SKIFF_REPAIR_DOCK in state.facilities
+
+                // Smokehouse Panel
+                root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 5).apply {
+                    addView(ui.sectionHeader(L10n.t("Harbor Smokehouse (5 Coastal Dishes)", "Rumah Asap Pelabuhan (5 Resep Laut)")))
+                    val coastCook = CookRecipeId.entries.filter { it.isCoastal }
+                    val selCook = areaUi.selectedCoastCook.takeIf { it.isCoastal } ?: coastCook.first()
+                    var ci = 0
+                    while (ci < coastCook.size) {
+                        val chunk = coastCook.subList(ci, minOf(ci + 3, coastCook.size))
+                        val tiles = chunk.map { r ->
+                            val isSel = r == selCook
+                            val matsOk = r.ingredients.all { (it, q) -> GameRules.totalOwnedStock(state, it) >= q }
+                            val ready = hasSmoke && matsOk
+                            LinearLayout(context).apply {
+                                orientation = LinearLayout.VERTICAL
+                                gravity = Gravity.CENTER
+                                isClickable = true
+                                isFocusable = true
+                                minimumHeight = ui.dp(54)
+                                background = ui.pixelSubCardDrawable(selected = isSel, withRipple = true)
+                                setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
+                                addView(ui.pixelIcon(r.outputItem.iconAsset, 22).apply {
+                                    alpha = if (hasSmoke) 1f else 0.55f
+                                    (layoutParams as LinearLayout.LayoutParams).bottomMargin = ui.dp(2)
+                                })
+                                addView(TextView(context).apply {
+                                    text = L10n.itemShortTag(r.outputItem)
+                                    gravity = Gravity.CENTER
+                                    setTextColor(if (isSel) ui.amber else ui.paper)
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                                    ui.applyFont(this, bold = isSel || ready)
+                                    maxLines = 1
+                                    ellipsize = TextUtils.TruncateAt.END
+                                })
+                                addView(TextView(context).apply {
+                                    text = if (ready) "✓" else if (!hasSmoke) "🔒" else "·"
+                                    gravity = Gravity.CENTER
+                                    setTextColor(if (ready) ui.recovery else ui.disabledText)
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                                    ui.applyFont(this, bold = ready)
+                                    maxLines = 1
+                                })
+                                setOnClickListener {
+                                    ui.haptic(it)
+                                    cb.onUpdateAreaUi(areaUi.copy(selectedCoastCook = r))
+                                }
+                            }
+                        }
+                        addView(ui.threeColumnRow(tiles, bottomMarginDp = 4))
+                        ci += 3
+                    }
+
+                    val cookMatsOk = selCook.ingredients.all { (it, q) -> GameRules.totalOwnedStock(state, it) >= q }
+                    val ownedCook = GameRules.totalOwnedStock(state, selCook.outputItem)
+                    addView(ui.subCard(ui.deepSlot, if (hasSmoke && cookMatsOk) ui.amber else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 0).apply {
+                        addView(ui.iconTextRow(selCook.outputItem.iconAsset, "${L10n.itemName(selCook.outputItem)} (${L10n.t("Owned", "Punya")}: $ownedCook)", ui.amber, bold = true, iconSizeDp = 22, textSizeSp = 13f))
+                        addView(ui.smallText(cookEffectSummary(selCook.outputItem), ui.recovery))
+                        val ingScroll = HorizontalScrollView(context).apply {
+                            isHorizontalScrollBarEnabled = false
+                            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                                bottomMargin = ui.dp(4)
+                            }
+                        }
+                        val ingRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                        for ((ing, req) in selCook.ingredients) {
+                            val h = GameRules.totalOwnedStock(state, ing)
+                            ingRow.addView(buildIngredientChip(context, ui, ing.iconAsset, "${L10n.itemShortTag(ing)} $h/$req", h >= req))
+                        }
+                        ingScroll.addView(ingRow)
+                        addView(ingScroll)
+
+                        if (!hasSmoke) {
+                            addView(ui.secondaryButton(L10n.t("Build Harbor Smokehouse in Outpost tab →", "Bangun Rumah Asap di tab Pos →"), compact = true) {
+                                cb.onUpdateAreaUi(areaUi.copy(wharfSubTab = 0))
+                            })
+                        } else {
+                            addView(ui.primaryButton(
+                                if (cookMatsOk) L10n.t("Smoke / Cook ×${selCook.outputQty} · ${selCook.minutes}m", "Masak / Asap ×${selCook.outputQty} · ${selCook.minutes}m")
+                                else L10n.t("Need more coastal ingredients", "Bahan pesisir belum lengkap"),
+                                enabled = cookMatsOk,
+                                compact = true
+                            ) { cb.onCookCoastRecipe(selCook) })
+                        }
+                    })
+                })
+
+                // Skiff Repair Dock Panel
+                root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+                    addView(ui.sectionHeader(L10n.t("Skiff Repair Dock (6 Coastal Gear)", "Galangan Perahu (6 Alat Pesisir)")))
+                    val coastGear = WorkbenchGearRecipe.entries.filter { it.isCoastal }
+                    val selGear = areaUi.selectedCoastGear.takeIf { it.isCoastal } ?: coastGear.first()
+                    var gi = 0
+                    while (gi < coastGear.size) {
+                        val chunk = coastGear.subList(gi, minOf(gi + 3, coastGear.size))
+                        val tiles = chunk.map { r ->
+                            val isSel = r == selGear
+                            val reqRank = GameRules.coastGearRankRequirement(r)
+                            val rankOk = state.civicRank >= reqRank
+                            val ready = GameRules.canCraftCoastGear(state, r)
+                            LinearLayout(context).apply {
+                                orientation = LinearLayout.VERTICAL
+                                gravity = Gravity.CENTER
+                                isClickable = true
+                                isFocusable = true
+                                minimumHeight = ui.dp(54)
+                                background = ui.pixelSubCardDrawable(selected = isSel, withRipple = true)
+                                setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
+                                addView(ui.pixelIcon(r.outputItem.iconAsset, 22).apply {
+                                    alpha = if (hasDock && rankOk) 1f else 0.55f
+                                    (layoutParams as LinearLayout.LayoutParams).bottomMargin = ui.dp(2)
+                                })
+                                addView(TextView(context).apply {
+                                    text = L10n.itemShortTag(r.outputItem)
+                                    gravity = Gravity.CENTER
+                                    setTextColor(if (isSel) ui.amber else if (rankOk) ui.paper else ui.disabledText)
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                                    ui.applyFont(this, bold = isSel || ready)
+                                    maxLines = 1
+                                    ellipsize = TextUtils.TruncateAt.END
+                                })
+                                addView(TextView(context).apply {
+                                    text = when {
+                                        ready -> "✓"
+                                        !rankOk -> "CR $reqRank"
+                                        !hasDock -> "🔒"
+                                        else -> "·"
+                                    }
+                                    gravity = Gravity.CENTER
+                                    setTextColor(when {
+                                        ready -> ui.recovery
+                                        !rankOk -> ui.amber
+                                        else -> ui.disabledText
+                                    })
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                                    ui.applyFont(this, bold = ready || !rankOk)
+                                    maxLines = 1
+                                })
+                                setOnClickListener {
+                                    ui.haptic(it)
+                                    cb.onUpdateAreaUi(areaUi.copy(selectedCoastGear = r))
+                                }
+                            }
+                        }
+                        addView(ui.threeColumnRow(tiles, bottomMarginDp = 4))
+                        gi += 3
+                    }
+
+                    val reqRank = GameRules.coastGearRankRequirement(selGear)
+                    val rankOk = state.civicRank >= reqRank
+                    val canCraft = GameRules.canCraftCoastGear(state, selGear)
+                    val ownedGear = GameRules.totalOwnedStock(state, selGear.outputItem)
+                    addView(ui.subCard(ui.deepSlot, if (canCraft) ui.amber else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 0).apply {
+                        addView(ui.iconTextRow(selGear.outputItem.iconAsset, "${L10n.itemName(selGear.outputItem)} (${L10n.t("Owned", "Punya")}: $ownedGear)", ui.amber, bold = true, iconSizeDp = 22, textSizeSp = 13f))
+                        val rankTag = if (reqRank > 1) L10n.t("Requires Civic Rank $reqRank · ", "Butuh Peringkat Sipil $reqRank · ") else ""
+                        addView(ui.smallText("$rankTag${gearShortRole(selGear.outputItem)}", if (rankOk) ui.recovery else ui.amber))
+
+                        val matScroll = HorizontalScrollView(context).apply {
+                            isHorizontalScrollBarEnabled = false
+                            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                                bottomMargin = ui.dp(4)
+                            }
+                        }
+                        val matRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                        for ((mat, req) in selGear.materials) {
+                            val h = GameRules.totalOwnedStock(state, mat)
+                            matRow.addView(buildIngredientChip(context, ui, mat.iconAsset, "${L10n.itemShortTag(mat)} $h/$req", h >= req))
+                        }
+                        matRow.addView(buildIngredientChip(context, ui, "runtime/ui/ic_cash_24.png", "$${state.cash}/$${selGear.cashCost}", state.cash >= selGear.cashCost))
+                        matScroll.addView(matRow)
+                        addView(matScroll)
+
+                        when {
+                            !hasDock -> addView(ui.secondaryButton(L10n.t("Build Skiff Repair Dock in Outpost tab →", "Bangun Galangan Perahu di tab Pos →"), compact = true) {
+                                cb.onUpdateAreaUi(areaUi.copy(wharfSubTab = 0))
+                            })
+                            !rankOk -> addView(ui.primaryButton(L10n.t("Requires Civic Rank $reqRank (Now Lv.${state.civicRank})", "Butuh Peringkat Sipil $reqRank (Kini Lv.${state.civicRank})"), enabled = false, compact = true) {})
+                            else -> addView(ui.primaryButton(
+                                if (canCraft) "Craft ×1 · ${selGear.minutes}m ($${selGear.cashCost})"
+                                else L10n.t("Missing materials or cash", "Bahan atau uang belum cukup"),
+                                enabled = canCraft,
+                                compact = true
+                            ) { cb.onCraftCoastGear(selGear) })
+                        }
+                    })
+                })
+            }
+        }
+    }
+
+    // ==================== 10. SALTMARSH FLATS ====================
+    private fun buildSaltmarshDock(
+        context: Context,
+        ui: UiKit,
+        state: GameState,
+        cb: Callbacks,
+        root: LinearLayout
+    ) {
+        val tide = GameRules.currentTide(state)
+        val lowTide = tide == TideState.LOW
+        val digs = if (state.clamDigDay == state.day) state.clamDigsToday else 0
+        val digCost = GameRules.clamDigStaminaCost(state)
+        val salts = if (state.saltHarvestDay == state.day) state.saltHarvestsToday else 0
+        val saltCost = GameRules.saltHarvestStaminaCost(state)
+        val hasCrabPot = GameRules.hasTool(state, ItemId.CRAB_POT)
+        val potInStash = GameRules.hasToolInStash(state, ItemId.CRAB_POT)
+        val rackBuilt = FacilityId.SALT_DRYING_RACK in state.facilities
+        val rackReady = GameRules.isSaltRackReady(state)
+
+        root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+            val headRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = ui.dp(5) }
+                addView(ui.pixelIcon(tide.iconAsset, 18).apply {
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(6)
+                })
+                addView(TextView(context).apply {
+                    text = if (lowTide) L10n.t("Low Tide · Boosted Sea Pearl odds!", "Air Surut · Peluang Mutiara naik!")
+                    else L10n.t("High Tide · Salt pans & tide flats", "Air Pasang · Tambak garam & rawa")
+                    setTextColor(if (lowTide) ui.amber else ui.recovery)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    ui.applyFont(this, bold = true)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = ui.dp(4)
+                    }
+                })
+                addView(ui.pillBadge(L10n.tideName(tide), ui.deepSlot, if (lowTide) ui.amber else ui.recovery))
+            }
+            addView(headRow)
+
+            val clamTile = ui.actionTile(
+                iconAsset = ItemId.RAZOR_CLAM.iconAsset,
+                title = L10n.t("Dig Clams ($digs/5)", "Gali Kerang ($digs/5)"),
+                subtitle = "20m · $digCost⚡ · ${L10n.t("Clam/Pearl", "Kerang/Mutiara")}",
+                highlight = digs < 5,
+                enabled = digs < 5 && state.stamina >= digCost,
+                onClick = cb.onDigClams
+            )
+            val saltTile = ui.actionTile(
+                iconAsset = ItemId.SEA_SALT.iconAsset,
+                title = L10n.t("Salt Pan ($salts/4)", "Panen Garam ($salts/4)"),
+                subtitle = "15m · $saltCost⚡ · ${L10n.t("2–3 Sea Salt", "2–3 Garam")}",
+                highlight = salts < 4,
+                enabled = salts < 4 && state.stamina >= saltCost,
+                onClick = cb.onHarvestSalt
+            )
+            addView(ui.twoColumnRow(clamTile, saltTile, bottomMarginDp = 5))
+
+            // Check crabPotReady & crabPotSetDay BEFORE !hasCrabPot (pot deploys out of Pack!)
+            val crabTile = when {
+                state.crabPotReady -> ui.actionTile(
+                    iconAsset = ItemId.CRAB_POT.iconAsset,
+                    title = L10n.t("Check Crab Pot! ★", "Cek Bubu! ★"),
+                    subtitle = L10n.t("Crab + pot ready · 10m", "Kepiting + bubu siap · 10m"),
+                    highlight = true,
+                    onClick = cb.onCheckCrabPot
+                )
+                state.crabPotSetDay > 0 -> ui.actionTile(
+                    iconAsset = ItemId.CRAB_POT.iconAsset,
+                    title = L10n.t("Crab Pot Armed", "Bubu Terpasang"),
+                    subtitle = L10n.t("Check tomorrow dawn", "Cek besok pagi"),
+                    enabled = false
+                ) {}
+                !hasCrabPot -> ui.actionTile(
+                    iconAsset = ItemId.CRAB_POT.iconAsset,
+                    title = L10n.t("Crab Pot", "Bubu Kepiting"),
+                    subtitle = if (potInStash) L10n.t("In Stash! Pack first", "Di Gudang! Bawa dulu") else L10n.t("Craft at Skiff Dock", "Craft di Galangan"),
+                    enabled = true,
+                    onClick = cb.onSetCrabPot
+                )
+                else -> ui.actionTile(
+                    iconAsset = ItemId.CRAB_POT.iconAsset,
+                    title = L10n.t("Set Crab Pot · 10m", "Pasang Bubu · 10m"),
+                    subtitle = L10n.t("3⚡ · Deploys trap", "3⚡ · Pasang bubu"),
+                    enabled = state.stamina >= 3,
+                    onClick = cb.onSetCrabPot
+                )
+            }
+
+            val rackTile = when {
+                !rackBuilt -> {
+                    val canBuild = GameRules.canBuildCoastFacility(state, FacilityId.SALT_DRYING_RACK)
+                    ui.actionTile(
+                        iconAsset = FacilityId.SALT_DRYING_RACK.propAsset,
+                        title = L10n.t("Build Salt Rack", "Bangun Rak Garam"),
+                        subtitle = if (canBuild) L10n.t("Ready! 30m · $20", "Siap! 30m · $20") else L10n.t("4 Drift · 2 Sail · 2 Slate", "4 Kayu · 2 Layar · 2 Slate"),
+                        highlight = canBuild,
+                        enabled = canBuild,
+                        onClick = { cb.onBuildCoastFacility(FacilityId.SALT_DRYING_RACK) }
+                    )
+                }
+                rackReady -> ui.actionTile(
+                    iconAsset = ItemId.SEA_SALT.iconAsset,
+                    title = L10n.t("Collect Salt! ★", "Ambil Garam! ★"),
+                    subtitle = L10n.t("2–3 Sea Salt · 5m", "2–3 Garam Laut · 5m"),
+                    highlight = true,
+                    onClick = cb.onCollectSaltRack
+                )
+                else -> ui.actionTile(
+                    iconAsset = FacilityId.SALT_DRYING_RACK.propAsset,
+                    title = L10n.t("Salt Drying Rack", "Rak Pengering Garam"),
+                    subtitle = if (state.saltRackCollectedDay == state.day) L10n.t("Collected today", "Sudah diambil") else L10n.t("Clear dawn only", "Khusus fajar Cerah"),
+                    enabled = false
+                ) {}
+            }
+            addView(ui.twoColumnRow(crabTile, rackTile, bottomMarginDp = if (!rackBuilt) 5 else 0))
+
+            if (!rackBuilt) {
+                addView(buildCoastFacilityCard(context, ui, state, FacilityId.SALT_DRYING_RACK, cb, bottomMarginDp = 0))
+            }
+        })
+    }
+
+    // ==================== 11. BARNACLE COVE ====================
+    private fun buildBarnacleCoveDock(
+        ui: UiKit,
+        state: GameState,
+        cb: Callbacks,
+        root: LinearLayout
+    ) {
+        val tide = GameRules.currentTide(state)
+        val lowTide = tide == TideState.LOW
+        val winKey = GameRules.tideWindowKey(state)
+        val used = if (state.wreckSalvageWindowKey == winKey) state.wreckSalvagesInWindow else 0
+        val salvCost = GameRules.wreckSalvageStaminaCost(state)
+
+        root.addView(ui.panel(paddingH = 8, paddingV = 7, bottomMarginDp = 4).apply {
+            // Big Tide Status Banner
+            addView(ui.subCard(ui.deepSlot, if (lowTide) ui.amber else ui.borderDim, paddingH = 9, paddingV = 6, bottomMarginDp = 5).apply {
+                addView(
+                    ui.iconTextRow(
+                        tide.iconAsset,
+                        if (lowTide) L10n.t("LOW TIDE — Shipwreck Hull Exposed!", "AIR SURUT — Bangkai Kapal Terbuka!")
+                        else L10n.t("HIGH TIDE — Wreck Flooded (Prime Fishing!)", "AIR PASANG — Bangkai Tergenang (Mancing!)"),
+                        if (lowTide) ui.amber else ui.recovery,
+                        bold = true,
+                        iconSizeDp = 20,
+                        textSizeSp = 13f
+                    )
+                )
+                addView(ui.smallText(GameRules.tideScheduleSummary(state), ui.paper))
+            })
+
+            val wreckTile = ui.actionTile(
+                iconAsset = ItemId.MARINE_BRASS.iconAsset,
+                title = L10n.t("Wreck ($used/3)", "Salvage ($used/3)"),
+                subtitle = if (!lowTide) L10n.t("Needs Low Tide", "Butuh Air Surut") else "25m · $salvCost⚡ · Brass/Lens",
+                highlight = lowTide && used < 3,
+                enabled = lowTide && used < 3 && state.stamina >= salvCost,
+                onClick = cb.onSalvageWreck
+            )
+            val fishTile = buildDeepSeaFishTile(ui, state, cb, isCapePrime = false, highTideBonusNote = !lowTide)
+            addView(ui.twoColumnRow(wreckTile, fishTile, bottomMarginDp = 4))
+
+            val wrenchInStash = !GameRules.hasTool(state, ItemId.SALVAGE_WRENCH) && GameRules.hasToolInStash(state, ItemId.SALVAGE_WRENCH)
+            if (wrenchInStash) {
+                addView(ui.smallText(L10n.t("Tip: Salvage Wrench is in Garage Stash — pack it for -2⚡ & bonus Brass!", "Info: Kunci Laut ada di Gudang — bawa di Tas utk hemat -2⚡ & bonus Kuningan!"), ui.amber))
+            } else if (!GameRules.isCapeBeaconLit(state) && state.beaconLens == 0 && GameRules.totalOwnedStock(state, ItemId.LIGHTHOUSE_LENS) == 0) {
+                addView(ui.smallText(L10n.t("Salvage the shipwreck during Low Tide to recover the intact Lighthouse Lens!", "Salvage bangkai kapal saat Air Surut untuk menemukan Lensa Mercusuar!"), ui.recovery))
+            }
+        })
+    }
+
+    // ==================== 12. CAPE BEACON ====================
+    private fun buildCapeBeaconDock(
+        ui: UiKit,
+        state: GameState,
+        cb: Callbacks,
+        root: LinearLayout
+    ) {
+        val lit = GameRules.isCapeBeaconLit(state)
+        val ready = GameRules.isCapeBeaconReadyToRestore(state)
+
+        root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
+            if (lit) {
+                addView(ui.subCard(ui.deepSlot, ui.recovery, paddingH = 8, paddingV = 6, bottomMarginDp = 5).apply {
+                    addView(ui.iconTextRow("runtime/scenes/scene_cape_beacon_lit_320x240.png", L10n.t("Cape Beacon Lit! ★", "Mercusuar Cape Beacon Menyala! ★"), ui.recovery, bold = true))
+                    addView(ui.smallText(L10n.t("+15% coastal seafood prices & Harbor Ferry (10m Wharf ↔ Cape Beacon) active permanently!", "Bonus +15% harga hasil laut & Feri Pelabuhan (10m Dermaga ↔ Mercusuar) aktif permanen!"), ui.paper))
+                })
+            } else {
+                addView(ui.subCard(ui.deepSlot, if (ready) ui.amber else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = 5).apply {
+                    addView(ui.iconTextRow(ItemId.LIGHTHOUSE_LENS.iconAsset, L10n.t("Restore Cape Beacon Lighthouse", "Restorasi Mercusuar Cape Beacon"), ui.amber, bold = true))
+                    addView(
+                        ui.smallText(
+                            "${L10n.itemShortTag(ItemId.LIGHTHOUSE_LENS)} ${state.beaconLens}/1 · ${L10n.itemShortTag(ItemId.MARINE_BRASS)} ${state.beaconBrass}/8 · ${L10n.itemShortTag(ItemId.CLEAR_GLASS)} ${state.beaconGlass}/8 · ${L10n.itemShortTag(ItemId.BATTERY_CELL)} ${state.beaconBattery}/6 · ${L10n.itemShortTag(ItemId.SAILCLOTH)} ${state.beaconSailcloth}/6 · $${state.beaconCash}/$180",
+                            ui.paper,
+                            bold = true
+                        )
+                    )
+                    if (ready) {
+                        addView(ui.primaryButton(L10n.t("Light Cape Beacon · 120m", "Nyalakan Mercusuar · 120m"), compact = true) { cb.onCompleteBeacon() })
+                    } else {
+                        addView(ui.primaryButton(L10n.t("Contribute Parts & Cash", "Setor Komponen & Uang"), compact = true) { cb.onContributeBeacon() })
+                    }
+                })
+            }
+
+            addView(buildDeepSeaFishTile(ui, state, cb, isCapePrime = true, highTideBonusNote = !GameRules.isLowTide(state)))
+            addView(ui.spacer(3))
+            addView(
+                ui.smallText(
+                    L10n.t(
+                        "Prime deep-sea ledges: highest Pacific Halibut ($18) odds — boosted during High Tide, PERFECT reel, or with Brass Compass!",
+                        "Tebing laut dalam terbaik: peluang Halibut Pasifik ($18) tertinggi — naik saat Air Pasang, PERFECT, atau bawa Kompas Kuningan!"
+                    ),
+                    ui.recovery
+                )
+            )
+        })
+    }
+
+    private fun buildDeepSeaFishTile(
+        ui: UiKit,
+        state: GameState,
+        cb: Callbacks,
+        isCapePrime: Boolean,
+        highTideBonusNote: Boolean
+    ): View {
+        val hasRod = GameRules.hasTool(state, ItemId.FISHING_ROD)
+        val rodInStash = GameRules.hasToolInStash(state, ItemId.FISHING_ROD)
+        val fishCount = if (state.fishedDay == state.day) state.fishCountToday else 0
+        val fishCost = GameRules.deepSeaFishStaminaCost(state)
+        val title = when {
+            !hasRod -> L10n.t("Need Rod", "Butuh Joran")
+            isCapePrime -> L10n.t("Deep-Sea Fish ($fishCount/6) ★", "Mancing Laut ($fishCount/6) ★")
+            else -> L10n.t("Deep-Sea Fish ($fishCount/6)", "Mancing Laut ($fishCount/6)")
+        }
+        val subtitle = when {
+            !hasRod && rodInStash -> L10n.t("Rod in Stash! Pack first", "Joran di Gudang! Bawa dulu")
+            !hasRod -> L10n.t("Need Rod in Pack", "Butuh Joran di Tas")
+            highTideBonusNote -> L10n.t("20m · $fishCost⚡ · High Tide ★", "20m · $fishCost⚡ · Pasang ★")
+            else -> L10n.t("20m · $fishCost⚡ · Salmon/Halibut", "20m · $fishCost⚡ · Salmon/Halibut")
+        }
+        return ui.actionTile(
+            iconAsset = "runtime/ui/ic_fish_24.png",
+            title = title,
+            subtitle = subtitle,
+            highlight = hasRod && fishCount < 6,
+            enabled = !hasRod || (fishCount < 6 && state.stamina >= fishCost),
+            onClick = cb.onFishDeepSea
+        )
+    }
+
+    private fun buildCoastFacilityCard(
+        context: Context,
+        ui: UiKit,
+        state: GameState,
+        fac: FacilityId,
+        cb: Callbacks,
+        bottomMarginDp: Int
+    ): View {
+        val canBuild = GameRules.canBuildCoastFacility(state, fac)
+        val needsRank3 = fac == FacilityId.HARBOR_FERRY && state.civicRank < 3
+        val cashCost = GameRules.effectiveBuildCashCost(state, fac.cashCost)
+        return ui.subCard(ui.deepSlot, if (canBuild) ui.amber else ui.borderDim, paddingH = 8, paddingV = 6, bottomMarginDp = bottomMarginDp).apply {
+            addView(ui.iconTextRow(fac.propAsset, "${L10n.facilityName(fac)} · ${fac.baseMinutes}m", if (canBuild) ui.amber else ui.paper, bold = true, iconSizeDp = 22, textSizeSp = 13f))
+            addView(ui.smallText(L10n.facilityEffect(fac), ui.recovery))
+            val matScroll = HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = ui.dp(4)
+                }
+            }
+            val matRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            for ((mat, req) in fac.materials) {
+                val h = GameRules.totalOwnedStock(state, mat)
+                matRow.addView(buildIngredientChip(context, ui, mat.iconAsset, "${L10n.itemShortTag(mat)} $h/$req", h >= req))
+            }
+            matRow.addView(buildIngredientChip(context, ui, "runtime/ui/ic_cash_24.png", "$${state.cash}/$$cashCost", state.cash >= cashCost))
+            matScroll.addView(matRow)
+            addView(matScroll)
+
+            val btnLbl = when {
+                needsRank3 -> L10n.t("Requires Civic Rank 3 (Now Lv.${state.civicRank})", "Butuh Peringkat Sipil 3 (Kini Lv.${state.civicRank})")
+                canBuild -> L10n.t("Build ${L10n.facilityName(fac)} · ${fac.baseMinutes}m ($$cashCost)", "Bangun ${L10n.facilityName(fac)} · ${fac.baseMinutes}m ($$cashCost)")
+                else -> L10n.t("Missing materials or cash", "Bahan atau uang belum cukup")
+            }
+            addView(ui.primaryButton(btnLbl, enabled = canBuild, compact = true) { cb.onBuildCoastFacility(fac) })
+        }
     }
 
     // ==================== MODALS (DIALOGUE, CONFLICT, SHARE, LOOT) ====================
