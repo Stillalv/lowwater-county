@@ -150,6 +150,35 @@ object GameStateCodec {
         if (state.quarryCallPromisedDay != null) obj.put("quarryCallPromisedDay", state.quarryCallPromisedDay)
         obj.put("lastSeenAppVersionCode", state.lastSeenAppVersionCode)
 
+        // Map 2: Tidewater Coast persistence
+        obj.put("trestleLumber", state.trestleLumber)
+        obj.put("trestleIronBar", state.trestleIronBar)
+        obj.put("trestleScrap", state.trestleScrap)
+        obj.put("trestleCash", state.trestleCash)
+        obj.put("beaconLens", state.beaconLens)
+        obj.put("beaconBrass", state.beaconBrass)
+        obj.put("beaconGlass", state.beaconGlass)
+        obj.put("beaconBattery", state.beaconBattery)
+        obj.put("beaconSailcloth", state.beaconSailcloth)
+        obj.put("beaconCash", state.beaconCash)
+        obj.put("civicXp", state.civicXp)
+        obj.put("civicRank", state.civicRank)
+        obj.put("civicContractDoneDay", state.civicContractDoneDay)
+        obj.put("civicContractsCompletedCount", state.civicContractsCompletedCount)
+        obj.put("crabPotSetDay", state.crabPotSetDay)
+        obj.put("crabPotReady", state.crabPotReady)
+        obj.put("saltRackCollectedDay", state.saltRackCollectedDay)
+        obj.put("clamDigDay", state.clamDigDay)
+        obj.put("clamDigsToday", state.clamDigsToday)
+        obj.put("saltHarvestDay", state.saltHarvestDay)
+        obj.put("saltHarvestsToday", state.saltHarvestsToday)
+        obj.put("wreckSalvageWindowKey", state.wreckSalvageWindowKey)
+        obj.put("wreckSalvagesInWindow", state.wreckSalvagesInWindow)
+        obj.put("casinoRoundsDay", state.casinoRoundsDay)
+        obj.put("casinoRoundsToday", state.casinoRoundsToday)
+        obj.put("goodSpiritsUntilAbsMin", state.goodSpiritsUntilAbsMin)
+        state.tideOverride?.let { obj.put("tideOverride", it.id) }
+
         return obj.toString()
     }
 
@@ -316,7 +345,38 @@ object GameStateCodec {
             completedEventKeys = decodeStringSet(obj.optJSONArray("completedEventKeys")),
             marketRunAcceptedDay = if (obj.has("marketRunAcceptedDay") && !obj.isNull("marketRunAcceptedDay")) obj.getInt("marketRunAcceptedDay") else null,
             quarryCallPromisedDay = if (obj.has("quarryCallPromisedDay") && !obj.isNull("quarryCallPromisedDay")) obj.getInt("quarryCallPromisedDay") else null,
-            lastSeenAppVersionCode = obj.optInt("lastSeenAppVersionCode", 0)
+            lastSeenAppVersionCode = obj.optInt("lastSeenAppVersionCode", 0),
+            trestleLumber = obj.optInt("trestleLumber", 0),
+            trestleIronBar = obj.optInt("trestleIronBar", 0),
+            trestleScrap = obj.optInt("trestleScrap", 0),
+            trestleCash = obj.optInt("trestleCash", 0),
+            beaconLens = obj.optInt("beaconLens", 0),
+            beaconBrass = obj.optInt("beaconBrass", 0),
+            beaconGlass = obj.optInt("beaconGlass", 0),
+            beaconBattery = obj.optInt("beaconBattery", 0),
+            beaconSailcloth = obj.optInt("beaconSailcloth", 0),
+            beaconCash = obj.optInt("beaconCash", 0),
+            civicXp = obj.optInt("civicXp", 0),
+            civicRank = obj.optInt("civicRank", 1),
+            civicContractDoneDay = obj.optInt("civicContractDoneDay", 0),
+            civicContractsCompletedCount = obj.optInt("civicContractsCompletedCount", 0),
+            crabPotSetDay = obj.optInt("crabPotSetDay", 0),
+            crabPotReady = obj.optBoolean("crabPotReady", false),
+            saltRackCollectedDay = obj.optInt("saltRackCollectedDay", 0),
+            clamDigDay = obj.optInt("clamDigDay", 0),
+            clamDigsToday = obj.optInt("clamDigsToday", 0),
+            saltHarvestDay = obj.optInt("saltHarvestDay", 0),
+            saltHarvestsToday = obj.optInt("saltHarvestsToday", 0),
+            wreckSalvageWindowKey = obj.optString("wreckSalvageWindowKey", ""),
+            wreckSalvagesInWindow = obj.optInt("wreckSalvagesInWindow", 0),
+            casinoRoundsDay = obj.optInt("casinoRoundsDay", 0),
+            casinoRoundsToday = obj.optInt("casinoRoundsToday", 0),
+            goodSpiritsUntilAbsMin = obj.optInt("goodSpiritsUntilAbsMin", 0),
+            tideOverride = if (obj.has("tideOverride") && !obj.isNull("tideOverride")) {
+                TideState.fromId(obj.optString("tideOverride", ""))
+            } else {
+                null
+            }
         )
     }
 

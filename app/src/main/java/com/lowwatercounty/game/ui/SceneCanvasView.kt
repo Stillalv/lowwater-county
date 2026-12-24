@@ -16,6 +16,7 @@ import com.lowwatercounty.game.sim.GameState
 import com.lowwatercounty.game.sim.L10n
 import com.lowwatercounty.game.sim.LocationId
 import com.lowwatercounty.game.sim.NpcId
+import com.lowwatercounty.game.sim.RegionId
 import com.lowwatercounty.game.sim.WeatherType
 
 class SceneCanvasView(
@@ -174,6 +175,10 @@ class SceneCanvasView(
                 "runtime/scenes/scene_rail_yard_high_water_320x240.png"
             state.location == LocationId.DAM && GameRules.isDamPowered(state) ->
                 "runtime/scenes/scene_old_dam_powered_320x240.png"
+            state.location == LocationId.BARNACLE_COVE && !GameRules.isLowTide(state) ->
+                "runtime/scenes/scene_barnacle_cove_high_tide_320x240.png"
+            state.location == LocationId.CAPE_BEACON && GameRules.isCapeBeaconLit(state) ->
+                "runtime/scenes/scene_cape_beacon_lit_320x240.png"
             else -> state.location.sceneAsset
         }
         assets.getBitmap(bgPath)?.let { bg ->
@@ -312,6 +317,35 @@ class SceneCanvasView(
                 drawWorldProps(canvas, "scene_old_dam_320x240", mapOf("trader" to traderHere), scaleX, scaleY)
             }
 
+            LocationId.SALTMARSH_FLATS -> {
+                val crabState = when {
+                    state.crabPotReady -> "caught"
+                    state.crabPotSetDay > 0 -> "armed"
+                    else -> null
+                }
+                drawWorldProps(canvas, "scene_saltmarsh_flats_320x240", mapOf("crab_pot" to crabState), scaleX, scaleY)
+                if (FacilityId.SALT_DRYING_RACK in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_salt_rack_64x48.png", android.graphics.Point(24, 168), scaleX, scaleY)
+                }
+            }
+
+            LocationId.TIDEWATER_WHARF -> {
+                val traderHere = if (GameRules.npcLocation(state, NpcId.SILAS) == LocationId.TIDEWATER_WHARF) "present" else null
+                drawWorldProps(canvas, "scene_tidewater_wharf_320x240", mapOf("trader" to traderHere), scaleX, scaleY)
+                if (FacilityId.HARBOR_SMOKEHOUSE in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_harbor_smokehouse_64x48.png", android.graphics.Point(18, 134), scaleX, scaleY)
+                }
+                if (FacilityId.SKIFF_REPAIR_DOCK in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_skiff_dock_64x48.png", android.graphics.Point(238, 152), scaleX, scaleY)
+                }
+            }
+
+            LocationId.TOWN_HALL -> {
+                if (FacilityId.CIVIC_BOARD in state.facilities) {
+                    drawProp(canvas, "runtime/facilities/prop_town_board_64x48.png", android.graphics.Point(224, 150), scaleX, scaleY)
+                }
+            }
+
             else -> Unit
         }
 
@@ -325,6 +359,7 @@ class SceneCanvasView(
             val lightOverlayPath = when (state.location) {
                 LocationId.GARAGE -> "runtime/lighting/overlay_garage_lights_320x240.png"
                 LocationId.MARKET -> "runtime/lighting/overlay_market_lights_320x240.png"
+                LocationId.HARBOR_LOUNGE -> "runtime/lighting/overlay_lounge_lights_320x240.png"
                 else -> null
             }
             if (lightOverlayPath != null) {
@@ -334,6 +369,13 @@ class SceneCanvasView(
                     dstRect.set(0f, 0f, drawW, drawH)
                     canvas.drawBitmap(lightBmp, srcRect, dstRect, alphaPixelPaint)
                 }
+            }
+        } else if (state.location == LocationId.HARBOR_LOUNGE && state.minuteOfDay >= 18 * 60) {
+            assets.getBitmap("runtime/lighting/overlay_lounge_lights_320x240.png")?.let { lightBmp ->
+                alphaPixelPaint.alpha = 200
+                srcRect.set(0, 0, lightBmp.width, lightBmp.height)
+                dstRect.set(0f, 0f, drawW, drawH)
+                canvas.drawBitmap(lightBmp, srcRect, dstRect, alphaPixelPaint)
             }
         }
 
@@ -454,5 +496,9 @@ class SceneCanvasView(
     }
 
     private fun buildSceneDescription(s: GameState): String =
-        "${L10n.locationName(s.location)} (${L10n.weatherName(s.weather)})."
+        if (s.location.region == RegionId.COAST) {
+            "${L10n.locationName(s.location)} (${L10n.weatherName(s.weather)}, ${L10n.tideName(GameRules.currentTide(s))})."
+        } else {
+            "${L10n.locationName(s.location)} (${L10n.weatherName(s.weather)})."
+        }
 }

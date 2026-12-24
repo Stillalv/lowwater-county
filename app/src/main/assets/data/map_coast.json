@@ -1,0 +1,385 @@
+{
+  "regionId": "coast",
+  "terrainAsset": "runtime/map/coast_terrain_320.png",
+  "canvas": [
+    320,
+    320
+  ],
+  "origin": "top-left",
+  "pin_anchor": [
+    12,
+    22
+  ],
+  "portal": {
+    "targetRegion": "valley",
+    "fromLocation": "town_hall",
+    "toLocation": "rail_yard",
+    "pos": [
+      160,
+      14
+    ],
+    "edgeId": "rail_yard_town_hall"
+  },
+  "nodes": {
+    "town_hall": [
+      160,
+      56
+    ],
+    "harbor_lounge": [
+      76,
+      118
+    ],
+    "tidewater_wharf": [
+      242,
+      124
+    ],
+    "saltmarsh_flats": [
+      68,
+      224
+    ],
+    "barnacle_cove": [
+      246,
+      226
+    ],
+    "cape_beacon": [
+      158,
+      282
+    ]
+  },
+  "routes": {
+    "town_hall_harbor_lounge": {
+      "from": "town_hall",
+      "to": "harbor_lounge",
+      "points": [
+        [
+          160,
+          56
+        ],
+        [
+          144,
+          61
+        ],
+        [
+          131,
+          72
+        ],
+        [
+          110,
+          75
+        ],
+        [
+          100,
+          89
+        ],
+        [
+          83,
+          97
+        ],
+        [
+          77,
+          107
+        ],
+        [
+          76,
+          118
+        ]
+      ],
+      "open": "route_town_hall_harbor_lounge_open.png",
+      "selected": "route_town_hall_harbor_lounge_selected.png"
+    },
+    "town_hall_tidewater_wharf": {
+      "from": "town_hall",
+      "to": "tidewater_wharf",
+      "points": [
+        [
+          160,
+          56
+        ],
+        [
+          172,
+          64
+        ],
+        [
+          178,
+          78
+        ],
+        [
+          201,
+          83
+        ],
+        [
+          216,
+          93
+        ],
+        [
+          232,
+          99
+        ],
+        [
+          241,
+          109
+        ],
+        [
+          242,
+          124
+        ]
+      ],
+      "open": "route_town_hall_tidewater_wharf_open.png",
+      "selected": "route_town_hall_tidewater_wharf_selected.png"
+    },
+    "harbor_lounge_tidewater_wharf": {
+      "from": "harbor_lounge",
+      "to": "tidewater_wharf",
+      "points": [
+        [
+          76,
+          118
+        ],
+        [
+          94,
+          118
+        ],
+        [
+          115,
+          111
+        ],
+        [
+          132,
+          114
+        ],
+        [
+          149,
+          123
+        ],
+        [
+          175,
+          124
+        ],
+        [
+          193,
+          116
+        ],
+        [
+          212,
+          117
+        ],
+        [
+          226,
+          124
+        ],
+        [
+          242,
+          124
+        ]
+      ],
+      "open": "route_harbor_lounge_tidewater_wharf_open.png",
+      "selected": "route_harbor_lounge_tidewater_wharf_selected.png"
+    },
+    "harbor_lounge_saltmarsh_flats": {
+      "from": "harbor_lounge",
+      "to": "saltmarsh_flats",
+      "points": [
+        [
+          76,
+          118
+        ],
+        [
+          69,
+          133
+        ],
+        [
+          52,
+          146
+        ],
+        [
+          50,
+          162
+        ],
+        [
+          61,
+          176
+        ],
+        [
+          65,
+          192
+        ],
+        [
+          59,
+          207
+        ],
+        [
+          68,
+          224
+        ]
+      ],
+      "open": "route_harbor_lounge_saltmarsh_flats_open.png",
+      "selected": "route_harbor_lounge_saltmarsh_flats_selected.png"
+    },
+    "tidewater_wharf_barnacle_cove": {
+      "from": "tidewater_wharf",
+      "to": "barnacle_cove",
+      "points": [
+        [
+          242,
+          124
+        ],
+        [
+          259,
+          136
+        ],
+        [
+          267,
+          149
+        ],
+        [
+          264,
+          167
+        ],
+        [
+          253,
+          181
+        ],
+        [
+          263,
+          199
+        ],
+        [
+          260,
+          215
+        ],
+        [
+          246,
+          226
+        ]
+      ],
+      "open": "route_tidewater_wharf_barnacle_cove_open.png",
+      "selected": "route_tidewater_wharf_barnacle_cove_selected.png"
+    },
+    "saltmarsh_flats_cape_beacon": {
+      "from": "saltmarsh_flats",
+      "to": "cape_beacon",
+      "points": [
+        [
+          68,
+          224
+        ],
+        [
+          79,
+          237
+        ],
+        [
+          93,
+          240
+        ],
+        [
+          103,
+          251
+        ],
+        [
+          125,
+          254
+        ],
+        [
+          139,
+          263
+        ],
+        [
+          145,
+          276
+        ],
+        [
+          158,
+          282
+        ]
+      ],
+      "open": "route_saltmarsh_flats_cape_beacon_open.png",
+      "selected": "route_saltmarsh_flats_cape_beacon_selected.png"
+    },
+    "barnacle_cove_cape_beacon": {
+      "from": "barnacle_cove",
+      "to": "cape_beacon",
+      "points": [
+        [
+          246,
+          226
+        ],
+        [
+          231,
+          235
+        ],
+        [
+          222,
+          248
+        ],
+        [
+          201,
+          252
+        ],
+        [
+          185,
+          265
+        ],
+        [
+          177,
+          277
+        ],
+        [
+          158,
+          282
+        ]
+      ],
+      "open": "route_barnacle_cove_cape_beacon_open.png",
+      "selected": "route_barnacle_cove_cape_beacon_selected.png"
+    },
+    "harbor_ferry": {
+      "from": "tidewater_wharf",
+      "to": "cape_beacon",
+      "requiresFerry": true,
+      "points": [
+        [
+          242,
+          124
+        ],
+        [
+          230,
+          139
+        ],
+        [
+          211,
+          150
+        ],
+        [
+          194,
+          167
+        ],
+        [
+          188,
+          189
+        ],
+        [
+          187,
+          213
+        ],
+        [
+          178,
+          232
+        ],
+        [
+          166,
+          247
+        ],
+        [
+          160,
+          265
+        ],
+        [
+          158,
+          282
+        ]
+      ],
+      "closed": "route_harbor_ferry_closed.png",
+      "open": "route_harbor_ferry_open.png",
+      "selected": "route_harbor_ferry_selected.png"
+    }
+  }
+}

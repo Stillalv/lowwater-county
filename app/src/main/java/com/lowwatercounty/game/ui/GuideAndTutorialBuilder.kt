@@ -222,7 +222,13 @@ object GuideAndTutorialBuilder {
                         LocationId.QUARRY,
                         LocationId.DAM,
                         LocationId.GARAGE,
-                        LocationId.MARKET
+                        LocationId.MARKET,
+                        LocationId.TOWN_HALL,
+                        LocationId.HARBOR_LOUNGE,
+                        LocationId.TIDEWATER_WHARF,
+                        LocationId.SALTMARSH_FLATS,
+                        LocationId.BARNACLE_COVE,
+                        LocationId.CAPE_BEACON
                     )
                     val mapScroll = HorizontalScrollView(context).apply {
                         isHorizontalScrollBarEnabled = false
@@ -401,8 +407,16 @@ object GuideAndTutorialBuilder {
                         bold = true,
                         sizeSp = 13.5f
                     ))
+                    val civicSuffix = if (GameRules.isTrestleOpen(state)) {
+                        L10n.t(" · Civic Lv.${state.civicRank}", " · Sipil Lv.${state.civicRank}")
+                    } else {
+                        ""
+                    }
                     addView(ui.smallText(
-                        L10n.t("Goals $doneCnt/$totalCnt · Gear ${GameRules.ownedToolCount(state)}/5 · Cash $${state.cash}", "Misi $doneCnt/$totalCnt · Alat ${GameRules.ownedToolCount(state)}/5 · Uang $${state.cash}"),
+                        L10n.t(
+                            "Goals $doneCnt/$totalCnt · Gear ${GameRules.ownedToolCount(state)}/5 · Cash $${state.cash}$civicSuffix",
+                            "Misi $doneCnt/$totalCnt · Alat ${GameRules.ownedToolCount(state)}/5 · Uang $${state.cash}$civicSuffix"
+                        ),
                         ui.recovery
                     ))
                 })
@@ -616,7 +630,7 @@ object GuideAndTutorialBuilder {
         root: LinearLayout
     ) {
         root.addView(ui.panel(paddingH = 9, paddingV = 7, bottomMarginDp = 5).apply {
-            addView(ui.sectionHeader(L10n.t("Valley Residents (4)", "Warga Lembah (4)")))
+            addView(ui.sectionHeader(L10n.t("County Residents (${NpcId.entries.size})", "Warga Wilayah (${NpcId.entries.size})")))
             for (npc in NpcId.entries) {
                 val trust = state.npcTrust[npc] ?: 0
                 val loc = GameRules.npcLocation(state, npc)

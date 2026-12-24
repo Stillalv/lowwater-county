@@ -453,11 +453,11 @@ class SoundController(
     companion object {
         private const val UI_SFX_MIN_INTERVAL_MS = 45L
 
-        fun bgmTrackForState(state: GameState): BgmTrack =
-            if (state.weather == WeatherType.RAIN || state.minuteOfDay >= 17 * 60 || state.minuteOfDay < 7 * 60) {
+        fun bgmTrackForState(state: GameState): BgmTrack = when {
+            state.location == LocationId.HARBOR_LOUNGE -> BgmTrack.HARBOR_LOUNGE
+            state.weather == WeatherType.RAIN || state.minuteOfDay >= 17 * 60 || state.minuteOfDay < 7 * 60 ->
                 BgmTrack.VALLEY_NIGHT
-            } else {
-                BgmTrack.VALLEY_DAY
-            }
+            else -> BgmTrack.VALLEY_DAY
+        }
     }
 }

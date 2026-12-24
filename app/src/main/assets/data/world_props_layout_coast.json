@@ -1,0 +1,39 @@
+{
+  "canvas": [
+    320,
+    240
+  ],
+  "origin": "top-left",
+  "units": "source pixels",
+  "file_paths_relative_to": "C_World_Props",
+  "scenes": {
+    "scene_saltmarsh_flats_320x240": [
+      {
+        "file": "crab_pot_armed.png",
+        "x": 184,
+        "y": 170,
+        "z": 20,
+        "group": "crab_pot",
+        "state": "armed"
+      },
+      {
+        "file": "crab_pot_caught.png",
+        "x": 184,
+        "y": 170,
+        "z": 20,
+        "group": "crab_pot",
+        "state": "caught"
+      }
+    ],
+    "scene_tidewater_wharf_320x240": [
+      {
+        "file": "silas_boat.png",
+        "x": 141,
+        "y": 157,
+        "z": 10,
+        "group": "trader",
+        "state": "present"
+      }
+    ]
+  }
+}

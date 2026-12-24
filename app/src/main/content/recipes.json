@@ -653,6 +653,277 @@
       "cashCost": 8,
       "minutes": 25,
       "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_salted_salmon",
+      "enumName": "SALTED_SALMON",
+      "type": "COOK",
+      "rngOrdinal": 12,
+      "outputItem": "salted_salmon",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "pacific_salmon",
+          "qty": 1
+        },
+        {
+          "itemId": "sea_salt",
+          "qty": 1
+        }
+      ],
+      "minutes": 15,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_crab_chowder",
+      "enumName": "CRAB_CHOWDER",
+      "type": "COOK",
+      "rngOrdinal": 13,
+      "outputItem": "crab_chowder",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "rock_crab",
+          "qty": 1
+        },
+        {
+          "itemId": "razor_clam",
+          "qty": 1
+        },
+        {
+          "itemId": "sea_salt",
+          "qty": 1
+        }
+      ],
+      "minutes": 20,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_oyster_platter",
+      "enumName": "OYSTER_PLATTER",
+      "type": "COOK",
+      "rngOrdinal": 14,
+      "outputItem": "oyster_platter",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "coastal_oyster",
+          "qty": 2
+        },
+        {
+          "itemId": "sea_salt",
+          "qty": 1
+        }
+      ],
+      "minutes": 10,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_grilled_halibut",
+      "enumName": "GRILLED_HALIBUT",
+      "type": "COOK",
+      "rngOrdinal": 15,
+      "outputItem": "grilled_halibut",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "pacific_halibut",
+          "qty": 1
+        },
+        {
+          "itemId": "sea_salt",
+          "qty": 1
+        },
+        {
+          "itemId": "kelp_bundle",
+          "qty": 1
+        }
+      ],
+      "minutes": 20,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "cook_harbor_kelp_broth",
+      "enumName": "HARBOR_KELP_BROTH",
+      "type": "COOK",
+      "rngOrdinal": 16,
+      "outputItem": "harbor_kelp_broth",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "kelp_bundle",
+          "qty": 2
+        },
+        {
+          "itemId": "sea_salt",
+          "qty": 1
+        },
+        {
+          "itemId": "clean_water_bottle",
+          "qty": 1
+        }
+      ],
+      "minutes": 15,
+      "requiresStove": true,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "wb_crab_pot",
+      "enumName": "CRAB_POT",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 7,
+      "outputItem": "crab_pot",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "driftwood_beam",
+          "qty": 3
+        },
+        {
+          "itemId": "scrap",
+          "qty": 2
+        },
+        {
+          "itemId": "tar_pitch",
+          "qty": 1
+        }
+      ],
+      "cashCost": 10,
+      "minutes": 20,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "wb_clam_rake",
+      "enumName": "CLAM_RAKE",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 8,
+      "outputItem": "clam_rake",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "iron_bar",
+          "qty": 2
+        },
+        {
+          "itemId": "driftwood_beam",
+          "qty": 2
+        }
+      ],
+      "cashCost": 15,
+      "minutes": 20,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "wb_salvage_wrench",
+      "enumName": "SALVAGE_WRENCH",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 9,
+      "outputItem": "salvage_wrench",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "iron_bar",
+          "qty": 3
+        },
+        {
+          "itemId": "marine_brass",
+          "qty": 2
+        }
+      ],
+      "cashCost": 18,
+      "minutes": 25,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "wb_storm_parka",
+      "enumName": "STORM_PARKA",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 10,
+      "outputItem": "storm_parka",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "sailcloth",
+          "qty": 3
+        },
+        {
+          "itemId": "tar_pitch",
+          "qty": 2
+        },
+        {
+          "itemId": "raw_leather",
+          "qty": 2
+        }
+      ],
+      "cashCost": 30,
+      "minutes": 30,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "wb_seafarer_pack",
+      "enumName": "SEAFARER_PACK",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 11,
+      "outputItem": "seafarer_pack",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "sailcloth",
+          "qty": 4
+        },
+        {
+          "itemId": "raw_leather",
+          "qty": 4
+        },
+        {
+          "itemId": "marine_brass",
+          "qty": 3
+        },
+        {
+          "itemId": "tar_pitch",
+          "qty": 2
+        }
+      ],
+      "cashCost": 55,
+      "minutes": 35,
+      "requiredFacilityLevel": 1
+    },
+    {
+      "id": "wb_motor_skiff",
+      "enumName": "MOTOR_SKIFF",
+      "type": "WORKBENCH_GEAR",
+      "rngOrdinal": 12,
+      "outputItem": "motor_skiff",
+      "outputQty": 1,
+      "ingredients": [
+        {
+          "itemId": "driftwood_beam",
+          "qty": 6
+        },
+        {
+          "itemId": "marine_brass",
+          "qty": 6
+        },
+        {
+          "itemId": "sheet_metal",
+          "qty": 4
+        },
+        {
+          "itemId": "battery_cell",
+          "qty": 3
+        },
+        {
+          "itemId": "tar_pitch",
+          "qty": 3
+        }
+      ],
+      "cashCost": 95,
+      "minutes": 45,
+      "requiredFacilityLevel": 1
     }
   ]
 }

@@ -65,41 +65,35 @@ object ObjectiveTracker {
         get() = tutorialPages()
 
     fun quickReferenceGuides(): List<Pair<String, String>> = listOf(
-        L10n.t("Events & Weather", "Event & Cuaca") to L10n.t(
-            "• Day 1/4/7: Low Water (7–12 Rail Yard) & Dam Inspection (12–5 Old Dam).\n" +
-                "• Day 2/5/8: Quarry Call (9–3 Quarry) & River Trader Silas (1–6 Market).\n" +
-                "• Day 3/6/9: Market Run (8–4 Market) & Storm Driftwood (Pine Woods).\n" +
-                "• Rain auto-waters Garden & fills Rain Barrel; wear Raincoat to avoid Soaked.",
-            "• Hari 1/4/7: Low Water (7–12 Rail Yard) & Inspeksi Bendungan (12–5 Bendungan).\n" +
-                "• Hari 2/5/8: Quarry Call (9–3 Quarry) & Pedagang Silas (1–6 Market).\n" +
-                "• Hari 3/6/9: Market Run (8–4 Market) & Badai Kayu (Hutan Pine Ridge).\n" +
-                "• Hujan menyiram Kebun otomatis & isi Tong Air; pakai Jas Hujan agar tidak Basah."
+        L10n.t("Events, Weather & Tides", "Event, Cuaca & Pasang") to L10n.t(
+            "• Valley: Day 1/4/7 Low Water (7–12) & Dam Surge (12–5); Day 2/5/8 Quarry Call (9–3) & Silas (1–6); Day 3/6/9 Market Run (8–4) & Storm Driftwood.\n" +
+                "• Tidewater Coast: Day 1/4/7 Low Tide Surge (7–12 Cove); Day 2/5/8 Poker Night (6–11:30 PM Lounge, 12 rounds + bonus tokens); Day 3/6/9 Harbor Fair (9–5 Wharf, +20% seafood).\n" +
+                "• Tide Cycle: Two 4-hour Low Tide windows daily (+1h shift/day). Barnacle Cove wreck opens ONLY at Low Tide; Brass Compass forecasts tomorrow's tides!",
+            "• Lembah: Hari 1/4/7 Low Water (7–12) & Dam Surge (12–5); Hari 2/5/8 Quarry Call (9–3) & Silas (1–6); Hari 3/6/9 Market Run (8–4) & Badai Kayu.\n" +
+                "• Pesisir Tidewater: Hari 1/4/7 Surut Besar (7–12 Teluk); Hari 2/5/8 Poker Night (18:00–23:30 Lounge, 12 ronde + koin bonus); Hari 3/6/9 Harbor Fair (9–5 Dermaga, +20% hasil laut).\n" +
+                "• Siklus Pasang: Dua jendela Air Surut 4 jam per hari (geser +1 jam/hari). Bangkai kapal Teluk Teritip hanya buka saat Air Surut; Kompas Kuningan meramal pasang besok!"
         ),
-        L10n.t("Residents & Schedules", "Jadwal Warga") to L10n.t(
-            "• June Mercer: Rail Yard (Low Water & 12–6 PM), Garage morning/night.\n" +
-                "• Eli Reed: Quarry 7 AM–5 PM (lends +6 lb cart until 6 PM), Market 5–7 PM.\n" +
-                "• Mae Collins: Market 8 AM–6 PM (at Quarry during Quarry Call 9–3).\n" +
-                "• Silas Boone: Woods 7–12, Old Dam 12–5, Market evening (trades Dam parts!).",
-            "• June Mercer: Rail Yard (Low Water & 12–6 sore), Garasi pagi/malam.\n" +
-                "• Eli Reed: Quarry 7–5 sore (pinjam gerobak +6 lb s/d jam 6), Market 5–7.\n" +
-                "• Mae Collins: Market 8–6 sore (ke Quarry saat Quarry Call jam 9–3).\n" +
-                "• Silas Boone: Hutan 7–12, Bendungan 12–5, Market sore (tukar komponen Bendungan!)."
+        L10n.t("Residents & Civic Rank", "Warga & Peringkat Sipil") to L10n.t(
+            "• Valley: June (Garage/Rail Yard), Eli (Quarry 7–5, Market 5–7), Mae (Market 8–6 / Quarry Call), Silas (Woods 7–12, Dam 12–5, Wharf 5–7 once Trestle opens, Market).\n" +
+                "• Coast: Mayor Arthur Vance (Town Hall 8–6, Lounge evening — daily Civic Contracts raise Civic Rank Lv.1–5; Lv.2 awards Harbor Charter!), Harbormaster Nora Sato (Wharf 7–7, Lounge evening), Sal Kowalski (Driftwood Lounge).\n" +
+                "• Civic Perks: Lv.2 Harbor Charter ($50/$100 High-Roller bets & $4 Barge), Lv.3 Seafarer Pack & Ferry, Lv.4 Motor Skiff, Lv.5 FREE Barge & +10% Civic pay.",
+            "• Lembah: June (Garasi/Rail Yard), Eli (Quarry 7–5, Market 5–7), Mae (Market 8–6 / Quarry Call), Silas (Hutan 7–12, Bendungan 12–5, Dermaga 5–7 setelah Rel Selatan buka, Market).\n" +
+                "• Pesisir: Wali Kota Arthur Vance (Balai Kota 8–6, Lounge malam — Kontrak Sipil menaikkan Peringkat Sipil Lv.1–5; Lv.2 dapat Piagam Pelabuhan!), Syahbandar Nora Sato (Dermaga 7–7, Lounge malam), Sal Kowalski (Driftwood Lounge).\n" +
+                "• Bonus Sipil: Lv.2 Piagam Pelabuhan (High-Roller $50/$100 & Tongkang $4), Lv.3 Tas Pelaut & Feri, Lv.4 Perahu Motor, Lv.5 Tongkang GRATIS & +10% kontrak."
         ),
-        L10n.t("Pack, Gear & Rescue", "Tas, Alat & Rescue") to L10n.t(
-            "• Equipment Slots (Pack tab): Ride (Carts +8–14 lb), Backpack (Canvas → Leather → Expedition up to 30 lb / 16 slots), Hand (Rod/Hatchet/Bow/Lantern), Body (Oilskin Coat / Hunter Vest).\n" +
-                "• Ride & Backpack items MUST be equipped in their slot to grant capacity bonuses!\n" +
-                "• Rescue: Safe return home next dawn if 0 HP/stranded. Quest items, Gear, Blueprints & Cash stay safe.",
-            "• Slot Perlengkapan (tab Tas): Ride (Gerobak +8–14 lb), Tas (Kanvas → Kulit → Ekspedisi s/d 30 lb / 16 kotak), Tangan (Joran/Kapak/Busur/Lentera), Tubuh (Jas Hujan / Rompi Kulit).\n" +
-                "• Gerobak & Tas HARUS dipasang di slotnya agar bonus kapasitas aktif!\n" +
-                "• Rescue: Pulang aman besok pagi bila 0 HP/kehabisan stamina. Item quest, Alat, Blueprint & Uang aman."
+        L10n.t("Pack, Gear & Lounge", "Tas, Alat & Lounge") to L10n.t(
+            "• Equipment Slots: Ride (Carts / Motor Skiff -35% Coast travel), Backpack (up to Seafarer Pack 44 lb / 20 slots), Hand (Rod/Hatchet/Bow/Lantern/Clam Rake/Salvage Wrench), Body (Raincoat / Hunter Vest / Storm Parka).\n" +
+                "• Driftwood Lounge: Play 5 friendly tables (8 rounds/day, 12 on Poker Night) for 3h Good Spirits (-1⚡ work & +10% XP) & Lucky Tokens → redeem Brass Compass (8 Tkn)!\n" +
+                "• Rescue: Safe return if 0 HP/stranded. Quest items (Bearing, Fuse, Lens, Charter), Lucky Tokens, Gear, Blueprints & Cash stay safe.",
+            "• Slot Perlengkapan: Angkut (Gerobak / Perahu Motor -35% waktu Pesisir), Ransel (hingga Tas Pelaut 44 lb / 20 kotak), Tangan (Joran/Kapak/Busur/Lentera/Garukan/Kunci Laut), Badan (Jas Hujan / Rompi Kulit / Parka Badai).\n" +
+                "• Driftwood Lounge: Main 5 meja permainan (8 ronde/hari, 12 saat Poker Night) demi Semangat 3 jam (-1⚡ kerja & +10% XP) & Koin Keberuntungan → tukar Kompas Kuningan (8 Koin)!\n" +
+                "• Rescue: Pulang aman jika 0 HP/terjebak. Item quest (Bearing, Sekring, Lensa, Piagam), Koin Keberuntungan, Alat, Blueprint & Uang tetap aman."
         ),
-        L10n.t("Survival, Smelt & Hunt", "Survival, Tungku & Berburu") to L10n.t(
-            "• Hunger ≤30% or Water ≤25% adds +1 stamina cost. Tap Quick-Eat or Quick-Drink on top bar! Rain Barrel gives +50% Water & refills Empty Bottles for free.\n" +
-                "• Smelter Kiln (Lv.1–3): Mine Iron Ore at Quarry → Iron Bar; River Sand → Clear Glass → Empty Bottles & Greenhouse upgrades!\n" +
-                "• Woods Hunting: Craft Hunting Bow (Workbench Lv.1) to hunt Deer & Boar for Venison, Boar Meat & Raw Leather! Wear Hunter Vest to halve Boar damage.",
-            "• Lapar ≤30% atau Air ≤25% menambah +1 biaya stamina. Ketuk tombol cepat Makan/Minum di bar atas! Tong Air Hujan beri +50% Air & isi ulang Botol Kosong gratis.\n" +
-                "• Tungku Smelter (Lv.1–3): Tambang Bijih Besi di Quarry → Batangan Besi; Pasir Sungai → Kaca Bening → Botol Kosong & Greenhouse!\n" +
-                "• Berburu Hutan: Craft Busur (Meja Lv.1) untuk berburu Rusa & Babi demi Daging & Kulit Mentah! Pakai Rompi Kulit agar damage Babi berkurang 50%."
+        L10n.t("Survival, Smelt & Coast", "Survival, Tungku & Pesisir") to L10n.t(
+            "• Valley: Smelter Kiln turns Iron Ore → Iron Bar & River Sand → Clear Glass; Hunting Bow hunts Deer & Boar in Woods.\n" +
+                "• Tidewater Coast: Rebuild South Rail Trestle at Rail Yard to open 6 coastal maps! Sleep at Tidewater Wharf Outpost, ship loot home via River Barge, cook seafood at Harbor Smokehouse, and relight Cape Beacon (+15% seafood & Harbor Ferry!).",
+            "• Lembah: Tungku Smelter lebur Bijih Besi → Besi Bar & Pasir → Kaca Bening; Busur untuk berburu Rusa & Babi di Hutan.\n" +
+                "• Pesisir Tidewater: Bangun Jembatan Rel Selatan di Rail Yard untuk buka 6 lokasi pesisir! Tidur di Kabin Dermaga, kirim loot lewat Tongkang, masak hasil laut di Rumah Asap, dan nyalakan Mercusuar Cape Beacon (+15% hasil laut & Feri Pelabuhan!)."
         )
     )
 
@@ -118,6 +112,13 @@ object ObjectiveTracker {
             (state.pack[ItemId.TURBINE_FUSE] ?: 0) > 0 ||
             (state.stash[ItemId.TURBINE_FUSE] ?: 0) > 0 ||
             ItemId.TURBINE_FUSE in state.questStash
+
+    fun hasLighthouseLensOwned(state: GameState): Boolean =
+        GameRules.isCapeBeaconLit(state) ||
+            state.beaconLens >= 1 ||
+            (state.pack[ItemId.LIGHTHOUSE_LENS] ?: 0) > 0 ||
+            (state.stash[ItemId.LIGHTHOUSE_LENS] ?: 0) > 0 ||
+            ItemId.LIGHTHOUSE_LENS in state.questStash
 
     fun milestones(state: GameState): List<ObjectiveStep> {
         val radioDone = "tutorial.radio_heard" in state.flags
@@ -326,7 +327,7 @@ object ObjectiveTracker {
                 chapter = 2
             )
         )
-        // === CHAPTER 3 / POST-DAM ENDGAME COUNTY RESTORATION PROJECTS ===
+        // === POST-DAM VALLEY RESTORATION PROJECTS ===
         if (damPowered) {
             for (proj in listOf(FacilityId.VALLEY_CLINIC, FacilityId.RADIO_TOWER, FacilityId.MERCER_PICKUP)) {
                 val done = proj in state.facilities
@@ -347,6 +348,153 @@ object ObjectiveTracker {
                 )
             }
         }
+        // === TIDEWATER COAST OPEN-WORLD PROJECTS ===
+        val trestleUnlocked = GameRules.isTrestleUnlocked(state)
+        val trestleOpen = GameRules.isTrestleOpen(state)
+        val hasCharter = GameRules.hasHarborCharter(state)
+        val smokeBuilt = FacilityId.HARBOR_SMOKEHOUSE in state.facilities
+        val dockBuilt = FacilityId.SKIFF_REPAIR_DOCK in state.facilities
+        val outpostDone = smokeBuilt && dockBuilt
+        val hasLens = hasLighthouseLensOwned(state)
+        val beaconLit = GameRules.isCapeBeaconLit(state)
+        val hasCompass = GameRules.hasToolAnywhere(state, ItemId.BRASS_COMPASS)
+
+        steps.add(
+            ObjectiveStep(
+                id = "south_rail_trestle",
+                title = L10n.t("Rebuild South Rail Trestle", "Bangun Jembatan Rel Selatan"),
+                summary = L10n.t(
+                    "Contribute Planks, Iron Bars, Scrap & $60 at Lowwater Rail Yard to open Tidewater Coast!",
+                    "Setor Papan, Besi Bar, Rongsok & $60 di Rail Yard untuk membuka Pesisir Tidewater!"
+                ),
+                progressText = when {
+                    trestleOpen -> L10n.t("Open! Tidewater Coast unlocked", "Terbuka! Pesisir Tidewater aktif")
+                    !trestleUnlocked -> L10n.t("Unlocks after Footbridge or Hydro Dam", "Terbuka setelah Jembatan atau Bendungan")
+                    GameRules.isTrestleReadyToComplete(state) -> L10n.t("Ready! Complete at Lowwater Rail Yard", "Lengkap! Selesaikan di Rail Yard")
+                    else -> "P:${state.trestleLumber}/10 · Bar:${state.trestleIronBar}/6 · Sc:${state.trestleScrap}/6 · $${state.trestleCash}/$60"
+                },
+                locationHint = LocationId.RAIL_YARD,
+                status = when {
+                    trestleOpen -> ObjectiveStatus.COMPLETED
+                    trestleUnlocked -> ObjectiveStatus.ACTIVE
+                    else -> ObjectiveStatus.LOCKED
+                },
+                chapter = 3
+            )
+        )
+        steps.add(
+            ObjectiveStep(
+                id = "civic_rank_2",
+                title = L10n.t("Earn Harbor Charter (Civic Rank 2)", "Raih Piagam Pelabuhan (Sipil Lv.2)"),
+                summary = L10n.t(
+                    "Complete cross-region Civic Contracts at Tidewater Town Hall for Civic Rank 2, High-Roller tables & $4 Barge!",
+                    "Selesaikan Kontrak Sipil di Balai Kota Tidewater untuk Peringkat Sipil Lv.2, High-Roller & Tongkang $4!"
+                ),
+                progressText = when {
+                    hasCharter -> L10n.t("Harbor Charter Earned (CR Lv.${state.civicRank})", "Piagam Pelabuhan Diraih (Sipil Lv.${state.civicRank})")
+                    !trestleOpen -> L10n.t("Open South Rail Trestle first", "Buka Jembatan Rel Selatan dulu")
+                    else -> "CR Lv.${state.civicRank} · ${state.civicXp}/100 XP"
+                },
+                locationHint = LocationId.TOWN_HALL,
+                status = when {
+                    hasCharter -> ObjectiveStatus.COMPLETED
+                    trestleOpen -> ObjectiveStatus.ACTIVE
+                    else -> ObjectiveStatus.LOCKED
+                },
+                chapter = 3
+            )
+        )
+        steps.add(
+            ObjectiveStep(
+                id = "coast_outpost",
+                title = L10n.t("Build Tidewater Outpost", "Bangun Pos Dermaga Tidewater"),
+                summary = L10n.t(
+                    "Build Harbor Smokehouse & Skiff Repair Dock at Tidewater Wharf for coastal seafood cooking & ocean gear.",
+                    "Bangun Rumah Asap & Galangan Perahu di Dermaga Tidewater untuk masak hasil laut & alat pesisir."
+                ),
+                progressText = when {
+                    outpostDone -> L10n.t("Smokehouse & Skiff Dock Built!", "Rumah Asap & Galangan Terbangun!")
+                    !trestleOpen -> L10n.t("Open South Rail Trestle first", "Buka Jembatan Rel Selatan dulu")
+                    else -> "${L10n.t("Smokehouse", "Rumah Asap")}: ${if (smokeBuilt) "✓" else "☐"} · ${L10n.t("Skiff Dock", "Galangan")}: ${if (dockBuilt) "✓" else "☐"}"
+                },
+                locationHint = LocationId.TIDEWATER_WHARF,
+                status = when {
+                    outpostDone -> ObjectiveStatus.COMPLETED
+                    trestleOpen -> ObjectiveStatus.ACTIVE
+                    else -> ObjectiveStatus.LOCKED
+                },
+                chapter = 3
+            )
+        )
+        steps.add(
+            ObjectiveStep(
+                id = "lighthouse_lens",
+                title = L10n.t("Salvage Lighthouse Lens", "Ambil Lensa Mercusuar"),
+                summary = L10n.t(
+                    "Salvage the Barnacle Cove shipwreck during Low Tide to recover the Fresnel Lighthouse Lens.",
+                    "Salvage bangkai kapal Teluk Teritip saat Air Surut untuk mengambil Lensa Mercusuar."
+                ),
+                progressText = when {
+                    beaconLit -> L10n.t("Installed in Cape Beacon", "Terpasang di Cape Beacon")
+                    hasLens -> L10n.t("Recovered! Bring to Cape Beacon", "Didapat! Bawa ke Cape Beacon")
+                    !trestleOpen -> L10n.t("Open South Rail Trestle first", "Buka Jembatan Rel Selatan dulu")
+                    GameRules.isLowTide(state) -> L10n.t("Low Tide NOW! Salvage Barnacle Cove", "Air Surut SEKARANG! Salvage Teluk Teritip")
+                    else -> L10n.t("High Tide — wait for Low Tide window", "Air Pasang — tunggu jadwal Air Surut")
+                },
+                locationHint = LocationId.BARNACLE_COVE,
+                status = when {
+                    hasLens -> ObjectiveStatus.COMPLETED
+                    trestleOpen -> ObjectiveStatus.ACTIVE
+                    else -> ObjectiveStatus.LOCKED
+                },
+                chapter = 3
+            )
+        )
+        steps.add(
+            ObjectiveStep(
+                id = "cape_beacon",
+                title = L10n.t("Restore Cape Beacon Lighthouse", "Nyalakan Mercusuar Cape Beacon"),
+                summary = L10n.t(
+                    "Contribute Lens, Brass, Glass, Batteries, Sailcloth & $180 at Cape Beacon to open Harbor Ferry & +15% seafood!",
+                    "Setor Lensa, Kuningan, Kaca, Baterai, Kain Layar & $180 di Cape Beacon untuk buka Feri & +15% hasil laut!"
+                ),
+                progressText = when {
+                    beaconLit -> L10n.t("Lit! Harbor Ferry & +15% seafood active", "Menyala! Feri & +15% hasil laut aktif")
+                    !trestleOpen -> L10n.t("Open South Rail Trestle first", "Buka Jembatan Rel Selatan dulu")
+                    GameRules.isCapeBeaconReadyToRestore(state) -> L10n.t("All parts staged! Light Cape Beacon!", "Lengkap! Nyalakan Mercusuar sekarang!")
+                    else -> "Lens ${state.beaconLens}/1 · Brass ${state.beaconBrass}/8 · Glass ${state.beaconGlass}/8 · Bat ${state.beaconBattery}/6 · Sail ${state.beaconSailcloth}/6 · $${state.beaconCash}/$180"
+                },
+                locationHint = LocationId.CAPE_BEACON,
+                status = when {
+                    beaconLit -> ObjectiveStatus.COMPLETED
+                    trestleOpen -> ObjectiveStatus.ACTIVE
+                    else -> ObjectiveStatus.LOCKED
+                },
+                chapter = 3
+            )
+        )
+        steps.add(
+            ObjectiveStep(
+                id = "brass_compass",
+                title = L10n.t("Win Brass Compass at Driftwood Lounge", "Raih Kompas Kuningan di Lounge"),
+                summary = L10n.t(
+                    "Earn 8 Lucky Tokens at Driftwood Lounge and redeem Brass Compass for tomorrow's tide forecast & fishing luck!",
+                    "Kumpulkan 8 Koin Keberuntungan di Driftwood Lounge lalu tukar Kompas Kuningan untuk ramalan pasang & hoki mancing!"
+                ),
+                progressText = when {
+                    hasCompass -> L10n.t("Brass Compass Owned!", "Kompas Kuningan Dimiliki!")
+                    !trestleOpen -> L10n.t("Open South Rail Trestle first", "Buka Jembatan Rel Selatan dulu")
+                    else -> "${GameRules.totalOwnedStock(state, ItemId.LUCKY_TOKEN)}/8 ${L10n.t("Lucky Tokens", "Koin Keberuntungan")}"
+                },
+                locationHint = LocationId.HARBOR_LOUNGE,
+                status = when {
+                    hasCompass -> ObjectiveStatus.COMPLETED
+                    trestleOpen -> ObjectiveStatus.ACTIVE
+                    else -> ObjectiveStatus.LOCKED
+                },
+                chapter = 3
+            )
+        )
         if (!smelterBuilt) {
             val sandOwned = GameRules.totalOwnedStock(state, ItemId.RIVER_SAND)
             steps.add(
@@ -525,6 +673,47 @@ object ObjectiveTracker {
                 body = L10n.t("Your Pine Ridge Woods snare caught supplies overnight!", "Jerat Kawat di Hutan Pine Ridge berhasil menangkap persediaan!"),
                 actionCue = L10n.t("Visit Pine Ridge Woods → Check Snare.", "Ke Hutan Pine Ridge → Periksa Jerat."),
                 targetLocation = LocationId.WOODS
+            )
+        }
+        if (state.crabPotReady) {
+            return SmartHint(
+                title = L10n.t("Crab Pot Catch Ready!", "Bubu Kepiting Ada Hasilnya!"),
+                body = L10n.t("Your Saltmarsh Flats crab pot caught coastal shellfish overnight!", "Bubu Kepiting di Rawa Garam menangkap hasil laut semalam!"),
+                actionCue = L10n.t("Visit Saltmarsh Flats → Haul Crab Pot.", "Ke Rawa Garam → Angkat Bubu Kepiting."),
+                targetLocation = LocationId.SALTMARSH_FLATS
+            )
+        }
+        if (GameRules.isSaltRackReady(state) && state.location.region == RegionId.COAST) {
+            return SmartHint(
+                title = L10n.t("Salt Drying Rack Ready!", "Rak Pengering Garam Siap!"),
+                body = L10n.t("Clear coastal sunshine dried 2–3 free Sea Salt at Saltmarsh Flats!", "Cuaca cerah mengeringkan 2–3 Garam Laut gratis di Rawa Garam!"),
+                actionCue = L10n.t("Visit Saltmarsh Flats → Collect Salt Rack.", "Ke Rawa Garam → Ambil Hasil Rak Garam."),
+                targetLocation = LocationId.SALTMARSH_FLATS
+            )
+        }
+        if (GameRules.isTrestleOpen(state) && state.location.region == RegionId.COAST && GameRules.isLowTide(state) && !hasLighthouseLensOwned(state)) {
+            return SmartHint(
+                title = L10n.t("Low Tide Open — Barnacle Cove Wreck!", "Air Surut — Bangkai Kapal Teluk Teritip!"),
+                body = L10n.t("Low Tide has exposed the shipwreck at Barnacle Cove with the Lighthouse Lens!", "Air Surut membuka bangkai kapal Teluk Teritip berisi Lensa Mercusuar!"),
+                actionCue = L10n.t("Travel to Barnacle Cove and Salvage the wreck!", "Pergi ke Teluk Teritip dan Salvage bangkai kapal!"),
+                targetLocation = LocationId.BARNACLE_COVE,
+                isUrgent = true
+            )
+        }
+        if (GameRules.isTrestleOpen(state) && state.location.region == RegionId.COAST && GameRules.isHarborFairActive(state)) {
+            return SmartHint(
+                title = L10n.t("Harbor Fair Active (+20% Seafood!)", "Harbor Fair Aktif (+20% Hasil Laut!)"),
+                body = L10n.t("Tidewater Wharf is paying +20% for all seafood, Silas is docked, and Civic Contracts give bonus XP!", "Dermaga Tidewater membayar +20% untuk hasil laut, Silas berlabuh, dan Kontrak Sipil dapat bonus XP!"),
+                actionCue = L10n.t("Sell seafood at Tidewater Wharf before 5:00 PM.", "Jual hasil laut di Dermaga Tidewater sebelum jam 17:00."),
+                targetLocation = LocationId.TIDEWATER_WHARF
+            )
+        }
+        if (GameRules.isTrestleOpen(state) && state.location.region == RegionId.COAST && GameRules.isPokerNightActive(state)) {
+            return SmartHint(
+                title = L10n.t("Poker Night at Driftwood Lounge!", "Poker Night di Driftwood Lounge!"),
+                body = L10n.t("12 table rounds open tonight with +1 bonus Lucky Token on token-winning hands!", "12 ronde meja terbuka malam ini dengan +1 Koin Keberuntungan ekstra saat menang koin!"),
+                actionCue = L10n.t("Visit Driftwood Lounge before 11:30 PM.", "Mampir ke Driftwood Lounge sebelum jam 23:30."),
+                targetLocation = LocationId.HARBOR_LOUNGE
             )
         }
         if (state.cp > 0) {
